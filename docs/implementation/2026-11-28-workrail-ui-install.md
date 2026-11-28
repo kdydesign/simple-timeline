@@ -24,4 +24,6 @@
 
 `beed640`의 변경 작업 트리에서 Linux x64·Node 24.22.1, 일회성 사용자 프로필과 Electron sandbox로 하네스 7개와 앱 전체 검사 7단계를 통과했다. 이 실행에서 릴리스 37개, 각 시간대의 단위 테스트 780개, UI 426개, 네이티브 103개, Electron E2E 133개가 통과했다. E2E의 건너뜀·재시도 통과는 각각 0개였다. 저장 직후 읽기 실패를 다룬 마지막 수정은 타입 검사와 DeviceRail·Home 관련 단위 52개 및 UI 52개로 확인했다.
 
+`06e6643`의 깨끗한 체크아웃에서는 UI 429개가 통과했고, Electron 133개 중 창 분할 손잡이 검사 한 건이 실패했다. 실패 시점의 창에는 도움말 목차가 표시되어 있었다. 테스트가 앱에서 다음으로 생성되는 임의의 창을 기다리던 중 도움말 사전 로딩과 터미널 분리가 겹쳤다. 분할·SSH 검사에서 메인 페이지의 팝업 이벤트로 분리 터미널을 식별하도록 바꾸고 두 검사를 실제 Electron에서 통과시켰다. [분할 손잡이 검사](../../tests/e2e/pane-dividers.spec.ts) · [분리 창과 SSH 세션 검사](../../tests/e2e/termrail-ssh.spec.ts)
+
 고정 버전 electron-builder로 NSIS 설치·제거 템플릿을 각각 컴파일했다. 설치 경로 확인과 신·구 버전 설치·업데이트는 GitHub Actions의 일회성 Windows VM에서 실제 실행한다. 작업 표시줄과 시작 메뉴에서 Windows가 합성한 아이콘의 육안 인수 기준은 [Windows 실기 확인](../release/manual-checklist.md#workrail-120-설치아이콘-실기-확인)에 있다.

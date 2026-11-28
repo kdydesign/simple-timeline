@@ -103,7 +103,7 @@ test('TermRail authenticates, renders remote output, and retains its PTY while h
     // READY on screen after the move requires retaining the live emulator.
     shell!.write('x\b'.repeat(140_000) + 'streamed\r\n')
     await expect(rows).toContainText('streamed')
-    const detached = app.waitForEvent('window')
+    const detached = page.waitForEvent('popup')
     await page.getByRole('tab', {name:'Loopback'}).click({button:'right'})
     await page.getByRole('menuitem', {name:'별도 창으로 열기'}).click()
     const child = await detached

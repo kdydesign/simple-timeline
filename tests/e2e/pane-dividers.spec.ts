@@ -24,7 +24,7 @@ async function gripColors(page: Page, vertical: boolean, hitSize: number) {
   return [resting.color, accent]
 }
 
-test('shares the PostRail grip across terminal split axes and detached windows', async ({desktop:{page, app}}) => {
+test('shares the PostRail grip across terminal split axes and detached windows', async ({desktop:{page}}) => {
   // This fixture only supplies a loopback endpoint. Release both socket halves
   // immediately so an unread SSH greeting cannot keep server.close() pending.
   const server = createServer(socket => socket.destroy())
@@ -47,7 +47,8 @@ test('shares the PostRail grip across terminal split axes and detached windows',
     const expected = await gripColors(page, true, 5)
     expect(await gripColors(page, false, 5)).toEqual(expected)
     await page.getByRole('tablist', {name:'작업 탭'}).getByRole('tab').click({button:'right'})
-    const childWindow = app.waitForEvent('window')
+    // The independent help window can prewarm while the main renderer opens its terminal popup.
+    const childWindow = page.waitForEvent('popup')
     await page.getByRole('menuitem', {name:'별도 창으로 열기'}).click()
     const child = await childWindow
     expect(await gripColors(child, true, 5)).toEqual(expected)
