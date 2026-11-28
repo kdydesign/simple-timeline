@@ -41,7 +41,6 @@
 .pr-sidebar .pr-star { display: grid; place-items: center; color: var(--muted); }
 .pr-sidebar .pr-star[aria-pressed=true] { border: none; background: transparent; }
 .pr-sidebar .pr-star[aria-pressed=true]:hover { background: var(--hover); }
-.pr-star[aria-pressed=true] svg { fill: #dba84c; }
 .pr-sidebar .pr-more { width: 21px; color: var(--muted); font-weight: 700; }
 .pr-copy-status:not(:empty) { margin-top: 4px; }
 .pr-env-manager { display: inline-flex; align-items: center; gap: 5px; }

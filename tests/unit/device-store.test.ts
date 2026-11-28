@@ -125,6 +125,23 @@ it('preserves claims across metadata edits and resets only the changed probe tar
   expect(check()).toEqual([])
 })
 
+it('updates only the favorite field and preserves storage order, edited settings and incident claims', () => {
+  const first = store.save({...device, alertsEnabled:true})
+  const second = store.save({...device, name:'다음 장비'})
+  const edited = store.save({...first, name:'새 이름', host:'new.example', macros:[]})
+  const check = () => store.recordObservations(first.id, bothFailed, true)
+  expect(check()).toEqual([])
+  store.setFavorite(first.id, false)
+  expect(check()).toEqual(['ssh','service'])
+  store.setFavorite(first.id, true)
+  expect(check()).toEqual([])
+  store.setFavorite(first.id, false)
+  expect(() => store.setFavorite('unknown', true)).toThrow()
+  store.close()
+  store = new DeviceStore(profile)
+  expect(store.read()).toEqual([{...edited, favorite:false},second])
+})
+
 it('resets the TCP service on a host change but preserves it on an SSH port change', () => {
   const saved = store.save({...device, alertsEnabled:true})
   const check = () => store.recordObservations(saved.id, bothFailed, true)

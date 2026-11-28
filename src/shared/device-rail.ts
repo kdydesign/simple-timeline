@@ -16,13 +16,19 @@ export interface DeviceMacroRun {
   fingerprint?:string; previousFingerprint?:string; account?:string; message?:string; exitCode?:number
   stdout:string; stderr:string; truncated:boolean
 }
-export interface DeviceMacroState {account?:string; runs:DeviceMacroRun[]}
+export interface DeviceMacroState {
+  account?:string
+  /** Last run of each macro in execution order, oldest first. */
+  runs:DeviceMacroRun[]
+}
 export interface DeviceSnapshot {
   devices:RailDevice[]; health:Record<string,DeviceHealth>; macroState:Record<string,DeviceMacroState>
 }
+export interface DeviceSnapshotEntry { device:RailDevice; health:DeviceHealth; macroState:DeviceMacroState }
 export interface DeviceRailApi {
   snapshot():Promise<DeviceSnapshot>
-  save(device:RailDevice):Promise<void>
+  save(device:RailDevice):Promise<DeviceSnapshotEntry>
+  setFavorite(deviceId:string, favorite:boolean):Promise<DeviceSnapshotEntry>
   remove(deviceId:string):Promise<void>
   refresh(deviceId?:string):Promise<void>
   runMacro(deviceId:string,macroId:string):Promise<void>

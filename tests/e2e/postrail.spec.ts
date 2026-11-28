@@ -94,6 +94,10 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       const star = page.getByRole('button', {name:name + ' 즐겨찾기', exact:true})
       await star.click()
       await expect(star).toHaveAttribute('aria-pressed', 'true')
+      const starIcon = star.locator('svg')
+      const fill = await starIcon.evaluate(icon => getComputedStyle(icon).fill)
+      expect(fill).not.toBe('none')
+      await expect(starIcon).toHaveCSS('stroke',fill)
       await page.getByRole('button', {name:'보내기', exact:true}).click()
       await expect(page.getByLabel('응답 본문 편집')).toHaveValue(/loopback-1/)
       await page.getByLabel('응답 본문 편집').fill('{"value":"Draft draft"}')
@@ -329,5 +333,144 @@ test('sends native-selected binary and repeated multipart files to a loopback se
     server.closeAllConnections()
     await new Promise<void>((resolve,reject)=>server.close(error=>error ? reject(error) : resolve()))
     await rm(path,{force:true})
+  }
+})
+
+test('scrolls long requests and responses independently after resizing and opening the console', async ({desktop:{app,page}}) => {
+  const rows = Array.from({length:60}, (_,i) => 'field-' + i)
+  const longValue = 'w'.repeat(320) + 'marker'
+  const body = JSON.stringify({rows, last:longValue}, null, 2)
+  const headers = Object.fromEntries(rows.map(name => ['x-' + name, name]))
+  const server = createServer((_req,res) => res.writeHead(200, {'Content-Type':'application/json', ...headers}).end(body))
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  try {
+    const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/scroll'
+    await observeConsent(app,[url])
+    await page.evaluate(async ({url,body,headers,longValue}) => {
+      const api = window.postRail!
+      await api.mutate({type:'env.save', environment:{
+        id:'', name:'로컬', variables:{sample:'value'}, apiOrigin:'', loginUrl:'', loginHeaders:{},
+        loginBody:'', tokenPath:'', tokenHeader:'', tokenPrefix:'', hasPassword:false,
+      }})
+      const fields = Object.entries(headers).map(([name,value]) => ({name,value,enabled:true}))
+      await api.mutate({type:'request.save', request:{
+        id:'', name:'스크롤 확인', groupId:null, method:'POST', url, headers, body, favorite:false,
+        queryRows:fields.map(row => ({...row,enabled:false})), formRows:fields,
+        rawBody:fields.map(row => row.name).join('\n') + '\n' + longValue + '${sample}',
+        useAuth:false, timeoutMs:null, nextIndex:'1',
+      }})
+    },{url,body,headers,longValue})
+    await page.setViewportSize({width:1200,height:780})
+    await page.getByRole('navigation',{name:'WorkRail 도구'}).getByRole('button',{name:'PostRail',exact:true}).click()
+    await page.getByRole('button',{name:'보내기',exact:true}).click()
+    const request = page.getByRole('region',{name:'요청',exact:true})
+    const response = page.getByRole('region',{name:'응답',exact:true})
+    const editor = request.getByLabel('JSON 요청 본문')
+    const view = response.locator('.pr-response-viewport')
+    const search = response.getByLabel('응답 본문 검색')
+    const splitter = page.getByRole('separator',{name:'요청과 응답 영역 크기'})
+    const layout = () => page.locator('.pr-compose,.pr-bar,.pr-resizer,.pr-response-tools,.pr-footer')
+      .evaluateAll(items => items.map(el => el.getBoundingClientRect().top))
+    const offset = (el:Locator) => el.evaluate(e => e.scrollTop)
+    const remaining = (el:Locator) => el.evaluate(e => e.scrollHeight - e.clientHeight - e.scrollTop)
+    const thumb = (el:Locator) => el.evaluate(e => getComputedStyle(e,'::-webkit-scrollbar-thumb').backgroundColor)
+    await expect(response.getByLabel('응답 본문 편집')).toHaveValue(/marker/)
+    const requestHeight = (await request.boundingBox())!.height, responseHeight = (await response.boundingBox())!.height
+    expect(requestHeight/(requestHeight+responseHeight)).toBeCloseTo(.3,2)
+    const initial = await layout()
+    await editor.hover()
+    await expect.poll(() => thumb(editor)).toBe('rgba(180, 196, 210, 0.42)')
+    await page.mouse.wheel(0,6000)
+    await expect.poll(() => remaining(editor)).toBeLessThanOrEqual(1)
+    expect(await offset(view)).toBe(0)
+    expect(await layout()).toEqual(initial)
+    await search.focus()
+    await page.mouse.move(5,5)
+    await expect.poll(() => thumb(editor)).toBe('rgba(0, 0, 0, 0)')
+
+    // Drag the native response scrollbar all the way down. The request stays at its last line.
+    const box = (await view.boundingBox())!
+    await page.mouse.move(box.x+box.width-4,box.y+9)
+    await page.mouse.down()
+    await page.mouse.move(box.x+box.width-4,box.y+box.height-10,{steps:8})
+    await page.mouse.up()
+    await expect.poll(() => remaining(view)).toBeLessThanOrEqual(1)
+    expect(await remaining(editor)).toBeLessThanOrEqual(1)
+    expect(await layout()).toEqual(initial)
+    await splitter.press('ArrowDown')
+    await page.setViewportSize({width:590,height:640})
+    await page.getByRole('button',{name:'console',exact:true}).click()
+    await expect(page.getByLabel('console 로그')).toBeVisible()
+    const narrow = await layout()
+    for (const mode of ['원문','편집본']) {
+      await response.getByRole('button',{name:mode,exact:true}).click()
+      await search.fill('marker')
+      // Leave the end of the match under the vertical scrollbar before searching again.
+      await view.evaluate(el => {
+        const mark = Array.from(CSS.highlights.get('postrail-response-current')!)[0] as Range
+        el.scrollLeft += mark.getBoundingClientRect().right - (el.getBoundingClientRect().left + el.clientWidth + 4)
+      })
+      await search.fill('')
+      await search.fill('marker')
+      const hit = await view.evaluate(el => {
+        const mark = Array.from(CSS.highlights.get('postrail-response-current') ?? [])[0]
+        if (!(mark instanceof Range)) return null
+        const r = mark.getBoundingClientRect(), bounds = el.getBoundingClientRect()
+        return r.left >= bounds.left && r.right <= bounds.left+el.clientWidth &&
+          r.top >= bounds.top && r.bottom <= bounds.top+el.clientHeight ? {x:r.left+1,y:r.top+r.height/2} : null
+      })
+      expect(hit).toBeTruthy()
+      await page.mouse.click(hit!.x,hit!.y)
+      const field = response.getByLabel(mode==='원문'?'응답 본문 원문':'응답 본문 편집')
+      expect(await field.evaluate((el:HTMLTextAreaElement) => el.selectionStart)).toBe((await field.inputValue()).indexOf('marker'))
+      expect(await view.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+      expect(await layout()).toEqual(narrow)
+      await search.fill('')
+    }
+    await response.getByRole('tab',{name:'헤더'}).click()
+    const responseHeaders = response.getByLabel('응답 헤더')
+    await responseHeaders.press('End')
+    await expect.poll(() => remaining(responseHeaders)).toBeLessThanOrEqual(1)
+
+    const bodyMode = request.getByLabel('본문 방식')
+    await bodyMode.selectOption('raw')
+    const raw = request.getByLabel('raw 요청 본문')
+    const rawLayout = await layout()
+    await raw.press('Control+End')
+    await expect.poll(() => thumb(raw)).toBe('rgba(180, 196, 210, 0.42)')
+    expect(await raw.evaluate(e => e.scrollLeft > 0 && e.scrollTop > 0)).toBe(true)
+    const ink = request.locator('.pr-raw-editor .pr-template-ink')
+    await expect.poll(() => ink.evaluate(e => [e.scrollLeft,e.scrollTop])).toEqual(
+      await raw.evaluate(e => [e.scrollLeft,e.scrollTop]))
+    expect(await layout()).toEqual(rawLayout)
+    await bodyMode.selectOption('urlencoded')
+    for (const [tab,label] of [['본문','폼'],['파라미터','쿼리'],['헤더','헤더']]) {
+      await request.getByRole('tab',{name:tab,exact:true}).click()
+      const list = request.locator('.pr-param-table')
+      const headerOffset = await offset(responseHeaders)
+      await list.press('End')
+      await expect.poll(() => remaining(list)).toBeLessThanOrEqual(1)
+      const lastRow = label === '폼' ? 60 : 61
+      await expect(request.getByLabel(label+' '+lastRow+'행 값')).toBeInViewport()
+      expect(await offset(responseHeaders)).toBe(headerOffset)
+    }
+    await request.getByRole('button',{name:'raw',exact:true}).click()
+    const rawHeaders = request.getByLabel('raw 요청 헤더')
+    await rawHeaders.press('Control+End')
+    await expect.poll(() => remaining(rawHeaders)).toBeLessThan(25)
+    await page.emulateMedia({forcedColors:'active'})
+    const systemText = await page.evaluate(() => {
+      const sample = document.createElement('span')
+      sample.style.color = 'ButtonText'
+      document.body.append(sample)
+      const color = getComputedStyle(sample).color
+      sample.remove()
+      return color
+    })
+    await expect.poll(() => thumb(rawHeaders)).toBe(systemText)
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()))
   }
 })

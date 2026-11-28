@@ -17,15 +17,18 @@
   font-size:12px;line-height:1.4;box-shadow:var(--popup-shadow);
 }
 .pr-request-pane .pr-content {gap:4px;padding:7px 12px}
-.pr-request-pane .pr-content > * {flex-shrink:0}
-.pr-request-pane .pr-body-editor {min-height:68px;flex:1 0 68px}
+.pr-request-pane :is(.pr-body-settings,.pr-modes,.pr-error) {flex:none}
+.pr-content > :is(.pr-field-list,.pr-body-editor,.pr-raw-editor) {contain:size}
+.pr-request-pane :is(.pr-body-editor,.pr-raw-editor) {flex:1 1 0;min-height:32px}
 .pr-request-pane .pr-body-editor .pr-json-variable {color:#ffa9ad}
-.pr-raw-editor {min-height:60px;flex:1 0 60px}
-.pr-raw-editor.pr-template > textarea {height:100%;min-height:60px;resize:none}
-.pr-param-table {min-width:275px}
-.pr-param-row {display:grid;grid-template-columns:28px minmax(76px,2fr) minmax(90px,3fr) 24px;align-items:center;gap:6px}
-.pr-part-table {min-width:460px}
-.pr-part-table .pr-param-row {grid-template-columns:25px minmax(65px,1.4fr) 53px minmax(68px,1.7fr) minmax(70px,1fr) 24px}
+.pr-raw-editor.pr-template > textarea {height:100%;resize:none;overscroll-behavior:contain}
+/* The mirror needs the same native scrollbar gutters to reach the last column and line. */
+.pr-raw-editor .pr-template-ink {overflow:auto}
+.pr-raw-editor .pr-template-ink::-webkit-scrollbar {visibility:hidden}
+.pr-field-list {flex:1 1 0;min-height:30px;min-width:0;overflow:auto}
+.pr-path-field + .pr-path-field {margin-top:4px}
+.pr-param-row {display:grid;min-width:275px;grid-template-columns:28px minmax(76px,2fr) minmax(90px,3fr) 24px;align-items:center;gap:6px}
+.pr-part-table .pr-param-row {min-width:460px;grid-template-columns:25px minmax(65px,1.4fr) 53px minmax(68px,1.7fr) minmax(70px,1fr) 24px}
 .pr-param-head {color:var(--muted);font-size:11px}
 .pr-param-row button {width:23px;height:22px;padding:2px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted)}
 .pr-param-row button .icon {width:14px;height:14px}
@@ -36,8 +39,9 @@
 .pr-param-row .pr-file-cell button,.pr-file-cell button {display:block;width:auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 8px;color:var(--text);background:var(--control);border:1px solid var(--control-border);border-radius:4px}
 .pr-body-settings {display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;margin-bottom:3px}
 .pr-body-settings label,.pr-path-field {display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px}
-.pr-body-settings label:has(.pr-template) {flex:1;min-width:min(100%,200px);white-space:nowrap}
+.pr-body-settings label:has(.pr-template) {flex:1;min-width:min(100%,145px);white-space:nowrap}
 .pr-body-settings select,.pr-param-row select,.pr-part-table input:not([type="checkbox"]) {min-width:0;max-width:100%}
+.pr-body-settings select {padding:3px 6px;font:inherit}
 .pr-path-field .pr-template {width:min(320px,70%)}
 .pr-path-field {flex-wrap:wrap}
 .postrail-workspace[data-pointer-focus="true"] :is(.pr-address,.pr-request-pane) :is(input,textarea):focus {outline:none;box-shadow:none}

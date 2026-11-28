@@ -187,7 +187,8 @@ export function Sidebar({postrail, selectedId, onSelect}: {
               onContextMenu={e => {e.preventDefault(); showMenu(e.currentTarget,request,{x:e.clientX,y:e.clientY})}}>
               <b className={'pr-list-method ' + request.method}>{request.method}</b> <span>{request.name}</span>
             </button>
-            <button type="button" className="pr-star" aria-label={request.name + ' 즐겨찾기'} aria-pressed={request.favorite}
+            <button type="button" className="pr-star workrail-favorite" aria-label={request.name + ' 즐겨찾기'} aria-pressed={request.favorite}
+              title={request.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
               onClick={() => void save({type:'request.favorite',id:request.id,favorite:!request.favorite})}><Star size={15} aria-hidden="true"/></button>
             {menuButton(request.name + ' 요청 메뉴', request)}
           </div>)}

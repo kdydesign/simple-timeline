@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { ToolIcon } from '../workrail/ToolIcon'
 import { DeviceStatus, useObservationClock } from './DeviceStatus'
 import type { DeviceRailController } from './useDeviceRail'
@@ -22,12 +23,15 @@ export function DeviceWidget({ rail, onOpen }: { rail: DeviceRailController; onO
         </li>
       })}</ul>}
     {rail.error && <p role="alert" className="device-error">{rail.error}</p>}
-    {rail.ready && !favorites.length && <p className="workrail-muted">장비 상세에서 별표를 누르면 두 접속 상태가 여기에 표시됩니다.</p>}
+    {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
+    {rail.ready && !favorites.length && <p className="workrail-muted">DeviceRail에서 서버 이름 왼쪽의 별을 누르면 여기에 SSH와 제품 서비스 상태가 표시됩니다.</p>}
     {rail.ready && <p className="device-widget-total">전체 장비 중 점검 필요 {rail.needsAttention}대</p>}
     {!rail.ready && !rail.error && <p className="workrail-muted">{rail.available ? '장비를 불러오는 중…' : '장비 도구를 사용할 수 없습니다.'}</p>}
     <div className="workrail-widget-meta">
       <span>{rail.ready && '즐겨찾기 ' + favorites.length + '대'}</span>
-      <button type="button" className="workrail-link" onClick={onOpen}>DeviceRail 열기</button>
+      <button type="button" className="workrail-link workrail-widget-open" onClick={onOpen}>
+        DeviceRail 열기<ChevronRight size={12} aria-hidden="true"/>
+      </button>
     </div>
   </section>
 }

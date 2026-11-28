@@ -1,5 +1,9 @@
 # 진행 상태
 
+2026-11-28 **WorkRail 1.2.0 화면·설치 통합.** 서버 목록과 상세는 수정 A안을 사용한다. PostRail의 요청·응답은 각각 스크롤하며, 새 설치는 사용자별 프로그램 폴더의 `Workrail`을 기본으로 제시한다. 제목 표시줄·Windows 셸·설치 프로그램은 승인된 민트 글래스 아이콘을 사용한다. [설계](../superpowers/specs/2026-11-28-workrail-ui-install-design.md) · [구현과 검증](../implementation/2026-11-28-workrail-ui-install.md)
+
+2026-11-28 **WorkRail 1.2.0 · DeviceRail 서버 UI 후속 구현.** 서버 목록의 행에서 즐겨찾기·수정·삭제를 조작하고, 상세에서 SSH와 제품 서비스의 검사 시각 및 최근 매크로 결과를 확인한다. 장비 편집기와 매크로 추가 창에도 확정 설계를 적용했다. [항목별 반영과 검증](../implementation/2026-11-24-devicerail.md#서버-ui-후속-설계-반영) · [설계와 시안](../superpowers/specs/2026-11-28-devicerail-server-ui-design.md)
+
 2026-11-28 **WorkRail 1.2.0 · Home 서버 상태 즐겨찾기와 PostRail 메뉴 수정.** Home에는 즐겨찾는 서버를 최대 5대까지 표시하고, PostRail 즐겨찾기와 같은 형태로 오른쪽 아래에 DeviceRail 열기를 배치했다. 앱에서 PostRail을 먼저 열면 추가·그룹·요청 메뉴가 화면 하단에 표시되던 원인은 TermRail 화면을 열어야 불러오는 메뉴 스타일이었다. 두 화면이 같은 메뉴 컴포넌트와 스타일을 함께 불러오도록 수정했다. [Home 사용 안내](../release/user-guide.md#devicerail에서-장비-확인하기) · [PostRail 메뉴 위치 검사](../../tests/e2e/postrail.spec.ts)
 
 2026-11-28 **WorkRail 1.2.0 · DeviceRail UI 후속 설계 확정.** 서버 이름 왼쪽의 즐겨찾기 토글, 수정 A안의 두 상태 카드, Home 최대 5대 표시를 정했다. 매크로 결과는 서버마다 각 매크로의 마지막 실행 한 건을 보관하고, 선택한 서버에서 가장 최근에 실행한 결과를 자동으로 펼친다. [설계와 인수 기준](../superpowers/specs/2026-11-28-devicerail-server-ui-design.md) · [목록·Home 조작 시안](../design/mockups/device-monitor/favorites.html)

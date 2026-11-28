@@ -236,6 +236,8 @@ export class DeviceMacros {
       macroId:macro.id, macroName:macro.name, startedAt:Date.now(), phase:'connecting', stdout:'',stderr:'',truncated:false,
     }
     const results = this.results.get(device.id) ?? new Map<string,DeviceMacroRun>()
+    // Move a replacement to the newest position even when the system clock repeats or goes backwards.
+    results.delete(macro.id)
     results.set(macro.id,run)
     this.results.set(device.id,results)
     connection.start(run,macro.commands)

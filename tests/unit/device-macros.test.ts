@@ -184,12 +184,14 @@ it('isolates accounts on two registrations at the same endpoint and invalidates 
     expect(() => f.macros.login(f.device.id, second, 'other-user', 'fixture-password')).toThrow()
     f.macros.login(other.id, second, 'other-user', 'fixture-password')
     await vi.waitFor(() => expect(f.macros.state(other.id).runs[0]?.phase).toBe('succeeded'))
+    expect(f.macros.state(f.device.id).runs.map(run => run.id)).toEqual([first])
 
     f.macros.remove(f.device.id)
     expect(f.macros.state(f.device.id)).toMatchObject({runs:[],account:undefined})
     expect(f.macros.state(other.id).account).toBe('other-user')
-    f.macros.start(other, f.macro)
-    await vi.waitFor(() => expect(f.macros.state(other.id).runs[0]?.phase).toBe('succeeded'))
+    const replacement = f.macros.start(other, f.macro)
+    await vi.waitFor(() => expect(f.macros.state(other.id).runs).toMatchObject([{id:replacement,phase:'succeeded'}]))
+    expect(f.macros.state(other.id).runs).toHaveLength(1)
     expect(f.users).toEqual(['first-user','other-user'])
 
     const again = f.macros.start(f.device, f.macro)

@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
+import { shellIconName } from '../../scripts/release/shell-icon-name.mjs'
 const require=createRequire(import.meta.url)
 const {load}=require('js-yaml')
 test('per-user assisted installer exposes checked launch without deleting data',()=>{
@@ -18,14 +20,18 @@ test('installer configuration conforms to the installed builder schema',async()=
   const {validateConfiguration}=require('app-builder-lib/out/util/config/config.js')
   await validateConfiguration(load(readFileSync('electron-builder.yml','utf8')),{add(){}})
 })
-test('the rail icon provides native Windows sizes for window, tray and installer',()=>{
+test('window, tray, title bar, installer and Windows shell use the same icon set',async()=>{
   const c=load(readFileSync('electron-builder.yml','utf8'))
   assert.equal(c.win.icon,'resources/icon.ico')
   assert.ok(c.files.includes('resources/icon.png'), 'package the window icon referenced by main')
   assert.ok(c.files.includes('resources/icon.ico'), 'package the native Windows icon referenced by main')
   assert.equal(c.nsis.installerIcon,c.win.icon)
   assert.equal(c.nsis.uninstallerIcon,c.win.icon)
+  assert.ok(c.extraResources.some(r=>r.from===c.win.icon && r.to==='${env.ST_SHELL_ICON_NAME}'))
   const ico=readFileSync(c.win.icon)
+  assert.equal(shellIconName,`WorkRail-${createHash('sha256').update(ico).digest('hex')}.ico`)
+  const {default:config}=await import('../../electron.vite.config.mts')
+  assert.equal(JSON.parse(config.main.define.__WORKRAIL_SHELL_ICON_NAME__),shellIconName)
   assert.equal(ico.readUInt16LE(2),1)
   assert.equal(ico.readUInt16LE(4),9)
   const sizes=Array.from({length:ico.readUInt16LE(4)},(_,i)=>ico[6+i*16]||256)
@@ -34,8 +40,9 @@ test('the rail icon provides native Windows sizes for window, tray and installer
   assert.match(bootstrap,/import windowsIcon from '..\/..\/resources\/icon.ico\?asset'/)
   assert.match(bootstrap,/const desktopIcon = process.platform === 'win32' \? windowsIcon : icon/)
   assert.match(bootstrap,/createTray\)\(desktopIcon,/)
-  const png=readFileSync('resources/icon.png')
-  assert.equal(png.subarray(1,4).toString(),'PNG')
+  const titlebar=readFileSync('src/renderer/components/Titlebar.tsx','utf8')
+  assert.match(titlebar,/import brandIcon from '.*\/resources\/icon\.png'/)
+  assert.match(titlebar,/<img src=\{brandIcon\}/)
 })
 
 test('WorkRail rename preserves installer identity and offers directory selection without elevation',()=>{

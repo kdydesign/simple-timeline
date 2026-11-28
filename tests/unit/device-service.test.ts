@@ -11,6 +11,58 @@ import {createDeviceService} from '../../src/main/devicerail/service'
 
 afterEach(() => vi.useRealTimers())
 
+it('keeps the last run per macro in execution order until its target, command or app session changes', async () => {
+  const profile = mkdtempSync(join(tmpdir(), 'workrail-device-history-'))
+  const server = createServer(socket => socket.end())
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const device: RailDevice = {id:'', name:'QA-03', host:'127.0.0.1', port:(server.address() as AddressInfo).port,
+    service:{kind:'none'}, favorite:false, description:'', location:'',
+    macros:[{id:'health', name:'상태 확인', commands:'hostname'}, {id:'version', name:'버전 확인', commands:'date'}]}
+  let service = createDeviceService(profile, () => {})
+  const runs = (id: string) => service.snapshot().macroState[id].runs
+  function cancelRun(id: string, macroId: string) {
+    service.runMacro(id, macroId)
+    service.disconnect(id)
+    return runs(id).find(run => run.macroId === macroId)!.id
+  }
+  try {
+    service.suspend()
+    const registration = service.save(device)
+    service.save({...device, name:'DEV-API'})
+    const [qa, dev] = service.snapshot().devices
+    expect(registration).toEqual({device:qa, health:service.snapshot().health[qa.id], macroState:{runs:[]}})
+    cancelRun(qa.id, 'version')
+    const health = cancelRun(qa.id, 'health')
+    cancelRun(qa.id, 'version')
+    const version = cancelRun(qa.id, 'version')
+    const other = cancelRun(dev.id, 'version')
+    expect(runs(qa.id).map(run => run.id)).toEqual([health, version])
+    expect(runs(dev.id).map(run => run.id)).toEqual([other])
+
+    service.setFavorite(qa.id, true)
+    service.save({...qa, favorite:true, name:'QA 수정'})
+    expect(runs(qa.id).map(run => [run.id, run.deviceName])).toEqual([[health, qa.name],[version, qa.name]])
+    const edited = {...qa, favorite:true, name:'QA 수정', macros:[qa.macros[0], {...qa.macros[1], commands:'uname'}]}
+    const savedEdit = service.save(edited)
+    expect(runs(qa.id).map(run => run.id)).toEqual([health])
+    expect(savedEdit).toEqual({device:edited, health:service.snapshot().health[qa.id], macroState:{runs:runs(qa.id)}})
+    cancelRun(qa.id, 'version')
+    service.save({...edited, macros:[edited.macros[0]]})
+    expect(runs(qa.id).map(run => run.id)).toEqual([health])
+    service.save({...edited, host:'localhost'})
+    expect(runs(qa.id)).toEqual([])
+    expect(runs(dev.id).map(run => run.id)).toEqual([other])
+    service.close()
+    service = createDeviceService(profile, () => {})
+    expect(runs(qa.id)).toEqual([])
+    expect(runs(dev.id)).toEqual([])
+  } finally {
+    service.close()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(profile, {recursive:true,force:true})
+  }
+})
+
 it('checks registered devices at startup and every 30 seconds until closed; favorites and snapshots share the same observations', async () => {
   vi.useFakeTimers({toFake:['setInterval','clearInterval']})
   const profile = mkdtempSync(join(tmpdir(), 'workrail-device-service-'))
@@ -32,7 +84,11 @@ it('checks registered devices at startup and every 30 seconds until closed; favo
     await service.refresh()
     const saved = service.snapshot().devices[0]
     expect(service.snapshot().health[saved.id]).toMatchObject({ssh:{state:'ok'}, service:{state:'unconfigured'}})
-    service.save({...saved,favorite:false})
+    const before = service.snapshot()
+    expect(service.setFavorite(saved.id, false)).toEqual({
+      device:{...saved, favorite:false}, health:before.health[saved.id], macroState:before.macroState[saved.id],
+    })
+    expect(service.snapshot().devices[0].favorite).toBe(false)
     expect(service.snapshot().health[saved.id].ssh.state).toBe('ok')
     const scheduledProbe = once(server, 'connection')
     vi.advanceTimersByTime(30_000)

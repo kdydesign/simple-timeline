@@ -1,5 +1,22 @@
 !include nsDialogs.nsh
 
+!ifndef BUILD_UNINSTALLER
+  Var WorkRailDirectoryInitialized
+!endif
+
+# The assisted install-mode page recalculates $INSTDIR whenever a mode is selected.
+!macro customInstallMode
+  !ifndef BUILD_UNINSTALLER
+    StrCpy $WorkRailDirectoryInitialized ""
+  !endif
+!macroend
+
+!macro customInit
+  ${If} ${Silent}
+    Call WorkRailDefaultDirectory
+  ${EndIf}
+!macroend
+
 # Inline commands work with the Windows default script-file policy without
 # changing policy, requesting elevation, or bypassing language/application controls.
 # Environment variables carry paths without interpreting them as PowerShell code.
@@ -37,6 +54,25 @@ Var PlanrailStartupCheckbox
 Var PlanrailStartupInitial
 Var PlanrailStartupChecked
 Var PlanrailStartupChoice
+
+Function WorkRailDefaultDirectory
+  # Going Back from startup options must retain the user's directory edit.
+  ${If} $WorkRailDirectoryInitialized == "1"
+    Return
+  ${EndIf}
+  StrCpy $WorkRailDirectoryInitialized "1"
+  ${If} $installMode == "CurrentUser"
+  ${AndIf} $perUserInstallationFolder == ""
+    Push $0
+    !insertmacro GetDParameter $0
+    ${If} $0 == ""
+      # Builder resolved UserProgramFiles (including redirection) and its fallback.
+      ${GetParent} "$INSTDIR" $0
+      StrCpy $INSTDIR "$0\Workrail"
+    ${EndIf}
+    Pop $0
+  ${EndIf}
+FunctionEnd
 
 # Update only the icon on the builder's retained Start link. A missing or
 # customized link, or a shell error, must never block product installation.
@@ -111,6 +147,7 @@ FunctionEnd
 
 # Keep the standard directory page: builder's sanitizer changes custom paths.
 !macro customPageAfterChangeDir
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE WorkRailDefaultDirectory
   !insertmacro MUI_PAGE_DIRECTORY
   Page custom PlanrailStartupPage PlanrailStartupLeave
 !macroend

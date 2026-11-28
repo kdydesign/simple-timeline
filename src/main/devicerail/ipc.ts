@@ -75,6 +75,9 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
       switch (method) {
         case 'snapshot': if (!args.length) return service.snapshot(); break
         case 'save': if (args.length === 1) return service.save(args[0]); break
+        case 'setFavorite':
+          if (args.length === 2 && isId(deviceId) && typeof args[1] === 'boolean') return service.setFavorite(deviceId, args[1])
+          break
         case 'refresh':
           if (!args.length) return await service.refresh()
           if (args.length === 1 && isId(deviceId)) return await service.refresh(deviceId)

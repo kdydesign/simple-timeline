@@ -64,7 +64,7 @@ export function ResponseBody({received, jsonType, hidden}: {received:string, jso
         }}/>
       {query && <span role="status">{hits ? (index+1)+'/'+hits : '0건'}</span>}
     </div>
-    <div className="pr-response-viewport">
+    <div className="pr-response-viewport pr-scroll">
       {received && <div className="pr-response-canvas">
         <pre aria-hidden="true" ref={mirror}>{jsonType || !initial.error ? <JsonText text={shown}/> : shown}</pre>
         <textarea aria-label={original?'응답 본문 원문':'응답 본문 편집'} readOnly={original} value={shown}

@@ -1,5 +1,5 @@
 # Drives actual assisted NSIS controls only on the disposable Windows CI desktop.
-param([Parameter(Mandatory=$true)][string]$Installer,[Parameter(Mandatory=$true)][string]$Directory,[ValidateSet('On','Off','Keep')][string]$Startup='Keep',[switch]$ExpectFailure,[Parameter(Mandatory=$true)][string]$EvidenceDirectory)
+param([Parameter(Mandatory=$true)][string]$Installer,[string]$Directory,[string]$SelectDirectory,[ValidateSet('On','Off','Keep')][string]$Startup='Keep',[switch]$ExpectFailure,[Parameter(Mandatory=$true)][string]$EvidenceDirectory)
 $ErrorActionPreference='Stop'
 if(-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Disposable GitHub Windows VM required'}
 Add-Type -TypeDefinition @'
@@ -38,10 +38,21 @@ public static class PlanrailInstallerUI {
  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",ExactSpelling=true,SetLastError=true)] static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,UIntPtr w,IntPtr l,uint flags,uint timeout,out UIntPtr result);
+ [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",ExactSpelling=true,CharSet=CharSet.Unicode)] static extern IntPtr ReadEdit(IntPtr h,uint msg,UIntPtr w,StringBuilder value,uint flags,uint timeout,out UIntPtr result);
+ [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",ExactSpelling=true,CharSet=CharSet.Unicode)] static extern IntPtr WriteEdit(IntPtr h,uint msg,UIntPtr w,string value,uint flags,uint timeout,out UIntPtr result);
  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  public static string Text(IntPtr h){var s=new StringBuilder(2048);GetWindowText(h,s,s.Capacity);return s.ToString();}
  public static string ClassName(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,s.Capacity);return s.ToString();}
  public static int ProcessId(IntPtr h){int pid;GetWindowThreadProcessId(h,out pid);return pid;}
+ public static string DirectoryText(IntPtr edit){
+  var text=new StringBuilder(32768);UIntPtr result;
+  if(ReadEdit(edit,0x000D,new UIntPtr((uint)text.Capacity),text,2,1000,out result)==IntPtr.Zero)throw new TimeoutException("Directory field read failed");
+  return text.ToString();
+ }
+ public static void SelectDirectory(IntPtr edit,string path){
+  UIntPtr result;
+  if(WriteEdit(edit,0x000C,UIntPtr.Zero,path,2,1000,out result)==IntPtr.Zero||DirectoryText(edit)!=path)throw new InvalidOperationException("Directory field edit failed");
+ }
  public static bool NotifyButton(IntPtr button,out bool attempted){
   attempted=false;var parent=GetParent(button);int id=GetDlgCtrlID(button);
   if(parent==IntPtr.Zero||id<=0||ClassName(button)!="Button"||!IsWindowVisible(button)||!IsWindowEnabled(button)||!IsWindowEnabled(parent))return false;
@@ -56,7 +67,8 @@ public static class PlanrailInstallerUI {
 }
 '@
 $start=[Diagnostics.ProcessStartInfo]::new()
-$start.FileName=$Installer;$start.Arguments='/D='+$Directory;$start.UseShellExecute=$false
+$start.FileName=$Installer;$start.UseShellExecute=$false
+if($Directory){$start.Arguments='/D='+$Directory}
 [void][IO.Directory]::CreateDirectory($EvidenceDirectory)
 $process=[Diagnostics.Process]::Start($start)
 # Retain process objects/handles for only the installer tree created by this driver.
@@ -77,7 +89,7 @@ function Failure-Evidence($errorRecord) {
  $refreshError=$null
  try{$ids=Update-OwnedProcesses}catch{$refreshError=[string]$_}
  $windows=@(foreach($handle in [PlanrailInstallerUI]::AllWindows([int[]]@($owned.Keys))){@{window=Window-Record $handle;controls=@(foreach($control in [PlanrailInstallerUI]::AllChildren($handle)){Window-Record $control})}})
- $data=@{failedAt=[DateTime]::UtcNow.ToString('o');error=[string]$errorRecord;rootPid=$process.Id;installer=$Installer;directory=$Directory;lastAction=$lastAction;startupVisited=$visited;initialChecked=$initial;foreground=Window-Record ([PlanrailInstallerUI]::GetForegroundWindow());processes=@($script:lastProcesses|Where-Object {$_.ProcessId -in @($owned.Keys)}|Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine,CreationDate);windows=$windows;history=$history.ToArray();processRefreshError=$refreshError}
+ $data=@{failedAt=[DateTime]::UtcNow.ToString('o');error=[string]$errorRecord;rootPid=$process.Id;installer=$Installer;directory=$Directory;initialDirectory=$initialDirectory;selectedDirectory=$SelectDirectory;lastAction=$lastAction;startupVisited=$visited;initialChecked=$initial;foreground=Window-Record ([PlanrailInstallerUI]::GetForegroundWindow());processes=@($script:lastProcesses|Where-Object {$_.ProcessId -in @($owned.Keys)}|Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine,CreationDate);windows=$windows;history=$history.ToArray();processRefreshError=$refreshError}
  try{
   Add-Type -AssemblyName System.Drawing
   $x=[PlanrailInstallerUI]::GetSystemMetrics(76);$y=[PlanrailInstallerUI]::GetSystemMetrics(77);$width=[PlanrailInstallerUI]::GetSystemMetrics(78);$height=[PlanrailInstallerUI]::GetSystemMetrics(79)
@@ -94,7 +106,7 @@ function Stop-OwnedInstallerTree {
  foreach($child in @($owned.Values)){try{if(-not $child.HasExited){$remaining=[Math]::Max(0,[int]($deadline-[DateTime]::UtcNow).TotalMilliseconds);if(-not $child.WaitForExit($remaining)){$errors.Add("Installer child remained live: $($child.Id)")}}}catch{$errors.Add([string]$_)}}
  return ,($errors.ToArray())
 }
-$initial=$null;$visited=$false;$completed=$false;$lastAction='';$runUnchecked=$false;$runLabel=$null;$advance=[PlanrailPageAdvance]::new()
+$initial=$null;$initialDirectory=$null;$visited=$false;$completed=$false;$lastAction='';$runUnchecked=$false;$runLabel=$null;$advance=[PlanrailPageAdvance]::new()
 try {
  $deadline=[DateTime]::UtcNow.AddSeconds(120)
  do {
@@ -119,6 +131,13 @@ try {
     # inner dialog and never rearm that HWND after one advance, even if text changes.
     $pages=@($children|Where-Object {[PlanrailInstallerUI]::ClassName($_) -eq '#32770' -and [PlanrailInstallerUI]::GetParent($_) -eq $window})
     if($pages.Count -ne 1){continue}
+    # MUI's Directory.nsh uses edit control 1019. Read the live cross-process control before editing it.
+    $edit=[PlanrailInstallerUI]::GetDlgItem($pages[0],1019)
+    if(-not $initialDirectory -and $edit -ne [IntPtr]::Zero -and [PlanrailInstallerUI]::ClassName($edit) -eq 'Edit'){
+     $initialDirectory=[PlanrailInstallerUI]::DirectoryText($edit)
+     if(-not $initialDirectory){continue}
+     if($SelectDirectory){[PlanrailInstallerUI]::SelectDirectory($edit,$SelectDirectory)}
+    }
     $next=[PlanrailInstallerUI]::GetDlgItem($window,1);$pageToken='page:'+$pages[0].ToInt64()
    }
    $mayAdvance=$modal -or $visited -or [PlanrailInstallerUI]::Text($next).Trim() -ne '설치'
@@ -152,9 +171,10 @@ try {
  }while([DateTime]::UtcNow -lt $deadline)
  if(-not $completed){throw "NSIS UI lifecycle timed out; last=$lastAction; startupVisited=$visited"}
  $process.WaitForExit()
+ if(-not $initialDirectory){throw 'Actual directory page was not visited'}
  if(-not $visited){throw 'Actual startup options page was not visited'}
  if($ExpectFailure){if($process.ExitCode -eq 0){throw 'Installer unexpectedly succeeded'}}elseif($process.ExitCode -ne 0){throw "Installer failed: $($process.ExitCode)"}elseif(-not $runUnchecked){throw 'Finish run-now choice was not verified unchecked'}
- @{initialChecked=$initial;startupPageVisited=$visited;exitCode=$process.ExitCode;startup=$Startup;finishRunUnchecked=$runUnchecked;finishRunLabel=$runLabel}|ConvertTo-Json -Compress
+ @{initialChecked=$initial;initialDirectory=$initialDirectory;selectedDirectory=$SelectDirectory;startupPageVisited=$visited;exitCode=$process.ExitCode;startup=$Startup;finishRunUnchecked=$runUnchecked;finishRunLabel=$runLabel}|ConvertTo-Json -Compress -EscapeHandling EscapeNonAscii
 }catch{
  $primary=$_;$diagnostic=$null
  try{$diagnostic=Failure-Evidence $primary}catch{[Console]::Error.WriteLine("Installer diagnostic capture failed: $_")}

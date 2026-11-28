@@ -47,6 +47,7 @@ WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRai
 Electron sandbox를 끄지 않는다. 앱 검사를 겹쳐 실행하면 artifact 정리가 충돌하므로 순차 실행한다.
 검사 순서·시간 제한·플랫폼 준비는 [검증 안내](docs/harness/validation.md)를 따른다.
 패키지 검사는 실제 AppData·방화벽을 사용하므로 기존 프로필 없는 일회성 Windows CI VM에서만 실행한다.
+신규 설치 기본값은 경로 인수 없이 확인하고, 업데이트는 등록된 기존 경로에서 검증한다. [설치 경로와 아이콘 기준](docs/superpowers/specs/2026-11-28-workrail-ui-install-design.md)
 
 ## 완료 기준
 

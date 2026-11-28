@@ -98,7 +98,9 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
     {(failure || error) && <p className="workrail-note" role="alert">{(failure && failure.message) || error}</p>}
     <div className="workrail-widget-meta">
       <span>{available && '즐겨찾기 ' + favorites.length + '개'}</span>
-      {onOpen && <button type="button" className="workrail-link" onClick={onOpen}>PostRail 열기</button>}
+      {onOpen && <button type="button" className="workrail-link workrail-widget-open" onClick={onOpen}>
+        PostRail 열기<ChevronRight size={12} aria-hidden="true"/>
+      </button>}
     </div>
   </section>
 }

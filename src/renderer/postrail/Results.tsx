@@ -56,7 +56,7 @@ export function ResponsePane({postrail, selected, active, bodyFocusKey}: {
     </div>
     <ResponseBody key={responseId + (response ? '/received' : '/pending')} received={response?.body ?? ''}
       jsonType={!!json} hidden={headers}/>
-    {headers && <div className="pr-content"><pre aria-label="응답 헤더">{
+    {headers && <div className="pr-content pr-scroll" role="region" aria-label="응답 헤더" tabIndex={0}><pre>{
       Object.entries(response?.headers ?? {}).map(([key,value])=>key+': '+value).join('\n') || '응답 헤더 없음'
     }</pre></div>}
   </section>

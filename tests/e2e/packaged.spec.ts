@@ -1,9 +1,10 @@
 import {openPackagedPlanrail} from './packaged-navigation'
+import { runNsis, userProgramsDirectory } from './packaged-installer'
 import { probeNetwork } from "./network-probe";
 import { migrations } from "../../src/main/db/migrations";
 import { test, expect } from "@playwright/test";
 import { _electron, type ElectronApplication, type Page } from "playwright";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   readFile,
   writeFile,
@@ -13,7 +14,7 @@ import {
   rm,
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { release, arch } from "node:os";
 const ps = (args: string[]) =>
@@ -21,12 +22,21 @@ const ps = (args: string[]) =>
     encoding: "utf8",
     timeout: 30000,
   }).trim();
-const run = (file: string, args: string[]) => {
-  const r = spawnSync(file, args, { encoding: "utf8", timeout: 90000 });
-  if (r.error) throw r.error;
-  if (r.status !== 0)
-    throw Error(`Installer ${file} (PID ${r.pid}) exited with ${r.status ?? r.signal}: ${r.stderr ?? ""}`);
-};
+const releaseInfo = (installer: string) => JSON.parse(ps([
+  "-File", resolve("scripts/testing/windows-release-info.ps1"), "-Installer", installer,
+]));
+function expectRegistration(system: {
+  userInstalls: {PSChildName: string; DisplayVersion: string}[];
+  installLocation: string | null;
+  machineInstallCount: number;
+}, version: string, directory: string) {
+  expect(system.userInstalls).toHaveLength(1);
+  expect(system.userInstalls[0].PSChildName).toBe("6545ffc5-62cd-55bc-a62b-49835abcaf5b");
+  expect(system.userInstalls[0].DisplayVersion).toBe(version);
+  expect(system.installLocation?.toLowerCase()).toBe(directory.toLowerCase());
+  expect(basename(system.installLocation ?? "")).toBe(basename(directory));
+  expect(system.machineInstallCount).toBe(0);
+}
 async function waitUntil(condition: () => Promise<boolean>) {
   await expect.poll(condition, { timeout: 30000 }).toBe(true);
 }
@@ -47,13 +57,14 @@ test("real production package installs, works offline, updates and retains DB af
     profile = join(appData, "SimpleTimeline");
   if (existsSync(profile))
     throw Error("Refusing to touch an existing production profile");
-  const installDir = join(
-      process.env.RUNNER_TEMP!,
-      "SimpleTimeline-installed-" + Date.now(),
-    ),
+  const programs = userProgramsDirectory(),
+    installDir = join(programs, "Planrail"),
+    freshDir = join(programs, "Workrail"),
     legacyDir = join(process.env.RUNNER_TEMP!, "SimpleTimeline-legacy-" + Date.now()),
     legacyInstalled = join(legacyDir, "Simple Timeline.exe"),
     db = join(profile, "data/timeline.sqlite3");
+  if (existsSync(installDir) || existsSync(freshDir))
+    throw Error("Refusing to touch an existing Windows installation directory");
   const base = JSON.parse(
       await readFile("release/release-manifest.json", "utf8"),
     ),
@@ -61,6 +72,9 @@ test("real production package installs, works offline, updates and retains DB af
       await readFile("artifacts/windows-update/release-manifest.json", "utf8"),
     );
   const legacy = JSON.parse(await readFile("artifacts/windows-legacy/release-manifest.json", "utf8"));
+  const initial = releaseInfo(resolve("release", base.installer));
+  if (initial.installLocation || initial.userInstalls.length || initial.machineInstallCount)
+    throw Error("Refusing to touch an existing Windows installation registration");
   expect(legacy.version).toBe("0.2.1");
   expect(legacy.sourceSha).toBe("5c41982ee23e1f0f76f1aa0875c5361bd94a865b");
   const installed = join(installDir, "Planrail.exe"),
@@ -169,7 +183,7 @@ test("real production package installs, works offline, updates and retains DB af
     return result.data;
   };
   try {
-    run(resolve("artifacts/windows-legacy", legacy.installer), ["/S", "/D=" + legacyDir]);
+    runNsis(resolve("artifacts/windows-legacy", legacy.installer), ["/S", "/D=" + legacyDir]);
     await waitUntil(async () => existsSync(legacyInstalled));
     let page = await launch(legacyInstalled, legacy.version);
     await page
@@ -207,33 +221,28 @@ test("real production package installs, works offline, updates and retains DB af
     );
     expect(await snapshot(page)).toEqual(before);
     await close();
-    run(resolve("release", base.installer), ["/S", "/D=" + installDir]);
+    runNsis(resolve("release", base.installer), ["/S", "/D=" + installDir]);
     await waitUntil(async () => existsSync(installed));
     await waitUntil(async () => !existsSync(legacyInstalled));
     evidence.legacyUpgradeWithChangedDirectory = true;
     evidence.installed = true;
-    const releaseInfo = (installer: string) => JSON.parse(ps([
-      "-File", resolve("scripts/testing/windows-release-info.ps1"), "-Installer", installer,
-    ]));
     const system = releaseInfo(resolve("release", base.installer));
-    const verifyStartIcon = async (manifest: typeof base, shortcuts: {startMenu: boolean; appId: string; iconLocation: string; target: string}[]) => {
+    const verifyStartIcon = async (directory: string, manifest: typeof base, shortcuts: {startMenu: boolean; appId: string; iconLocation: string; target: string}[]) => {
       // Load the ESM inspector with Node's native loader from this CommonJS Playwright suite.
       const { inspectPackage } = await import("../../scripts/testing/packaged-smoke.mjs");
-      const inspection = await inspectPackage(installDir, {sourceSha: manifest.sourceSha, version: manifest.version});
+      const inspection = await inspectPackage(directory, {sourceSha: manifest.sourceSha, version: manifest.version});
       const starts = shortcuts.filter(link => link.startMenu);
       expect(starts).toHaveLength(1);
       expect(starts[0].appId).toBe("com.kdydesign.simpletimeline");
-      expect(starts[0].target.toLowerCase()).toBe(installed.toLowerCase());
+      expect(starts[0].target.toLowerCase()).toBe(join(directory, "Planrail.exe").toLowerCase());
       expect(starts[0].iconLocation.replace(/,\s*0$/, "").replace(/^"|"$/g, "").toLowerCase())
-        .toBe(join(installDir, "resources", inspection.shellIcon.file).toLowerCase());
+        .toBe(join(directory, "resources", inspection.shellIcon.file).toLowerCase());
       expect(starts[0].iconLocation).toMatch(/,\s*0$/);
       return inspection.shellIcon;
     };
-    evidence.installedIcon = await verifyStartIcon(base, system.shortcuts);
+    evidence.installedIcon = await verifyStartIcon(installDir, base, system.shortcuts);
     expect(system.installerSignature).toBe("NotSigned");
-    expect(system.userInstalls).toHaveLength(1);
-    expect(system.userInstalls[0].DisplayVersion).toBe(base.version);
-    expect(system.machineInstallCount).toBe(0);
+    expectRegistration(system, base.version, installDir);
     expect(system.shortcuts.length).toBeGreaterThanOrEqual(2);
     for (const shortcut of system.shortcuts) {
       expect(shortcut.name).toBe('WorkRail');
@@ -296,7 +305,7 @@ test("real production package installs, works offline, updates and retains DB af
     ].join(";")]);
     const updatePath = resolve("artifacts/windows-update", update.installer);
     try {
-      run(updatePath, ["/S", "/D=" + installDir]);
+      runNsis(updatePath, ["/S"]);
     } catch (error) {
       // Take this before cleanup. WER may have no event for a silent NSIS exit.
       try {
@@ -308,7 +317,10 @@ test("real production package installs, works offline, updates and retains DB af
       throw error;
     }
     const upgraded = releaseInfo(resolve("artifacts/windows-update", update.installer));
-    evidence.upgradedIcon = await verifyStartIcon(update, upgraded.shortcuts);
+    expectRegistration(upgraded, update.version, installDir);
+    expect(existsSync(freshDir)).toBe(false);
+    evidence.legacyDefaultAfterUpdate = upgraded.installLocation;
+    evidence.upgradedIcon = await verifyStartIcon(installDir, update, upgraded.shortcuts);
     expect(upgraded.shortcuts.find((link: {startMenu: boolean}) => link.startMenu).description).toBe("WorkRail upgrade fixture");
     page = await launch(installed, update.version);
     expect(await page.evaluate(async () => (await window.timelineWindow!.command("state")).runtimeVersion)).toBe(update.version);
@@ -323,27 +335,33 @@ test("real production package installs, works offline, updates and retains DB af
         (s) => s.startsWith("Uninstall") && s.endsWith(".exe"),
       );
     if (!uninstaller) throw Error("Actual NSIS uninstaller missing");
-    run(join(installDir, uninstaller), ["/S"]);
+    runNsis(join(installDir, uninstaller), ["/S"]);
     await waitUntil(async () => !existsSync(installed));
     expect(
       createHash("sha256")
         .update(await readFile(db))
         .digest("hex"),
     ).toBe(hashBefore);
-    const removedSystem = JSON.parse(ps(['-File',resolve('scripts/testing/windows-release-info.ps1'),'-Installer',resolve('release',base.installer)]));
+    const removedSystem = releaseInfo(updatePath);
     expect(removedSystem.shortcuts).toHaveLength(0);
     expect(removedSystem.userInstalls).toHaveLength(0);
+    expect(removedSystem.installLocation).toBeNull();
     evidence.uninstallShortcutsRemoved = true;
     evidence.uninstallPreserved = true;
-    run(resolve("artifacts/windows-update", update.installer), [
-      "/S",
-      "/D=" + installDir,
-    ]);
-    page = await launch(installed, update.version);
+    const productionInstaller = resolve("release", base.installer);
+    runNsis(productionInstaller, ["/S"]);
+    const fresh = releaseInfo(productionInstaller);
+    expectRegistration(fresh, base.version, freshDir);
+    expect(existsSync(installed)).toBe(false);
+    evidence.freshDefault = {directory: fresh.installLocation, registrations: fresh.userInstalls, shortcuts: fresh.shortcuts};
+    evidence.freshDefaultIcon = await verifyStartIcon(freshDir, base, fresh.shortcuts);
+    page = await launch(join(freshDir, "Planrail.exe"), base.version);
     expect(await snapshot(page)).toEqual(persisted);
     evidence.reinstalled = true;
     await close();
     evidence.dbBytes = (await stat(db)).size;
+    runNsis(join(freshDir, uninstaller), ["/S"]);
+    await waitUntil(async () => !existsSync(join(freshDir, "Planrail.exe")));
     evidence.pass = true;
   } finally {
     await close().catch(() => {});

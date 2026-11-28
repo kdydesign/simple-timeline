@@ -6,6 +6,8 @@
 
 ## 배포 범위
 
+WorkRail 1.2.0의 신규 설치는 Windows 사용자별 프로그램 폴더 아래 `Workrail`을 기본으로 사용한다. 일반 경로는 `%LOCALAPPDATA%\Programs\Workrail`이다. 수동·LAN 업데이트는 등록된 기존 설치 경로를 이어 쓰며 앱 ID와 `Planrail.exe`를 보존한다. [확정한 설치·아이콘 기준](../superpowers/specs/2026-11-28-workrail-ui-install-design.md)
+
 사용자는 이번 채팅 Q1~Q3에 다음을 선택했다. 기존 도메인·저장·화면 승인을 변경하지 않는다.
 
 - 대상: Windows 11 x64. Windows Server CI는 자동 검증 환경이며 Windows 11 실기 확인을 대신하지 않는다.
@@ -36,7 +38,7 @@ Windows 11 수동 업데이트 확인에는 UPDATE-TEST-ONLY 비공개 fixture�
 
 [Planrail 승인 설계](../design/planrail-improvements.md)에 따라 표시명·실행 파일·설치 파일·바로가기는 Planrail이다.
 기존 사용자 데이터와 설정을 이어 쓰기 위해 내부 package/appId·프로필·설정 키는 유지한다.
-새 기본 설치 위치는 `%LOCALAPPDATA%\Programs\Planrail`, 기존 설치는 이전 위치를 재사용한다.
+0.3.0 당시 새 기본 설치 위치는 `%LOCALAPPDATA%\Programs\Planrail`이었고 기존 설치는 이전 위치를 재사용했다.
 표준 폴더 선택 화면을 제공하되 선택한 경로 뒤에 제품명을 강제로 덧붙이지 않는다.
 사용자별 설치·비승격·완료 후 기본 체크 실행·제거 후 DB 보존 정책은 그대로다.
 

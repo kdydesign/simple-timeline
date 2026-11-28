@@ -46,7 +46,9 @@ it('shows the first five saved favorites in group order and promotes the next wh
   expect(names()).toEqual(['삭제 즉시 실행', '조회 즉시 실행', '상태 즉시 실행', '로그 즉시 실행', '분류 전 즉시 실행'])
   view.rerender(<Dashboard saved={{...library, requests: []}} open={open} />)
   expect(widget().getByText(/☆/)).toBeVisible()
-  fireEvent.click(widget().getByRole('button', {name: 'PostRail 열기'}))
+  const openLink = widget().getByRole('button', {name: 'PostRail 열기'})
+  expect(openLink.querySelector('svg.lucide-chevron-right')).toHaveAttribute('aria-hidden', 'true')
+  fireEvent.click(openLink)
   expect(open).toHaveBeenCalledOnce()
 })
 

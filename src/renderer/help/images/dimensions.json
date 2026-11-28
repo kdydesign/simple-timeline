@@ -9,7 +9,11 @@
   },
   "device-favorites.png": {
     "width": 303,
-    "height": 144
+    "height": 141
+  },
+  "device-macro-editor.png": {
+    "width": 440,
+    "height": 434
   },
   "device-status.png": {
     "width": 1280,

@@ -5,6 +5,7 @@
 
 | 확인할 내용 | 기준과 읽을 문서 |
 | --- | --- |
+| WorkRail 1.2.0 서버 화면·PostRail 스크롤·새 아이콘·Windows 설치 기본값 | [통합 확정 설계](../superpowers/specs/2026-11-28-workrail-ui-install-design.md) · [서버 UI 상세](../superpowers/specs/2026-11-28-devicerail-server-ui-design.md) · [배포 정책](../release/policy.md) |
 | PostRail REST 요청·환경별 인증·반복 POST·Home 즐겨찾기 | [1.1.0 구현·검증](../implementation/2026-11-21-postrail-editor.md) · [편집기·Home 승인 설계](../superpowers/specs/2026-11-20-postrail-editor-design.md) · [기존 작업 화면 설계](../design/postrail-workspace.md) · [확정 시안](../design/mockups/postrail-workspace.html) · [첫 버전 Q1~Q12와 인수 기준](../design/postrail.md) · [구현과 검증](../implementation/2026-11-20-postrail.md). |
 | NodeRail 로그·Home 5개 목록·TermRail 입력·도움말 | [승인 설계 및 Q1~Q3 결정](../design/workrail-log-home-termrail-help.md) · [구현 및 검사 범위](../implementation/2026-11-20-workrail-log-home-termrail-help.md) |
 | 설치본 NodeRail·TermRail 피드백 | [ZIP 권한 진단, 터미널 표시와 작업 탭 설계](../design/noderail-termrail-installed-feedback.md) · [구현과 검사 범위](../implementation/2026-11-20-installed-feedback.md) |

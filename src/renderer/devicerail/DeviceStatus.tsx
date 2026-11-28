@@ -24,15 +24,16 @@ export function useObservationClock() {
   return now
 }
 
-export function DeviceStatus({ observation, configured = true, prefix = '', now }: {
+export function DeviceStatus({ observation, configured = true, prefix = '', statusText, now }: {
   observation?: DeviceObservation
   configured?: boolean
   prefix?: string
+  statusText?: string
   now: number
 }) {
   const state = configured ? observation?.state ?? 'unknown' : 'unconfigured'
   const stale = state !== 'unconfigured' && observation?.checkedAt != null && now - observation.checkedAt >= staleAfterMs
-  const label = (prefix && prefix + ' ') + stateLabels[state]
+  const label = (prefix && prefix + ' ') + (statusText ?? stateLabels[state])
   return <span className="device-status-group">
     <span className="device-status" data-tone={state === 'failed' ? 'bad' : state}>{label}</span>
     {stale && <span className="device-stale">오래됨</span>}

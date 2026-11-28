@@ -1,10 +1,11 @@
 import {openPackagedPlanrail} from './packaged-navigation'
+import {runNsis,userProgramsDirectory} from './packaged-installer'
 import {test,expect} from '@playwright/test'
 import {_electron,type ElectronApplication} from 'playwright'
 import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {existsSync,realpathSync} from 'node:fs'
 import {readFile,writeFile,mkdir,readdir,rm} from 'node:fs/promises'
-import {join,resolve} from 'node:path'
+import {basename,join,resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import {runInstallerProcess} from './installer-process'
 import {windowsPowerShellEnvironment} from '../../src/main/windows-login-startup'
@@ -26,9 +27,18 @@ test('actual0.8.0 manual migration and assisted startup choices preserve OS disa
  const contaminated=(extra:NodeJS.ProcessEnv={})=>({...windowsPowerShellEnvironment(envFor(extra)),PSModulePath:foreignModules})
  const startup=(action:string)=>JSON.parse(command(startupSource,{PLANRAIL_STARTUP_ACTION:action,PLANRAIL_STARTUP_TARGET:exe}))
  const gate=(manual:boolean)=>spawnSync(powershell,['-NoLogo','-NoProfile','-NonInteractive','-Command',gateSource],{env:contaminated({PLANRAIL_INSTALL_TARGET:exe,PLANRAIL_INSTALL_MANUAL:manual?'1':'0'}),encoding:'utf8',timeout:55000})
- const silent=(file=installer,args:string[]=[])=>{const result=spawnSync(file,['/S',...args,'/D='+directory],{env:windowsPowerShellEnvironment(envFor()),timeout:90000,encoding:'utf8'});expect(result.status,result.stderr).toBe(0)}
+ const silent=(file=installer,args:string[]=[])=>runNsis(file,['/S',...args],windowsPowerShellEnvironment(envFor()))
  let interactiveAttempt=0
- const interactive=async(startup:'On'|'Off'|'Keep'='Keep',expectFailure=false)=>JSON.parse((await runInstallerProcess('pwsh.exe',['-NoProfile','-NonInteractive','-File',resolve('scripts/testing/windows-installer-ui.ps1'),'-Installer',installer,'-Directory',directory,'-Startup',startup,'-EvidenceDirectory',info.outputPath('installer-ui-'+(++interactiveAttempt)),...(expectFailure?['-ExpectFailure']:[])],{encoding:'utf8',timeout:140000})).stdout)
+ const interactive=async(startup:'On'|'Off'|'Keep'='Keep',expectFailure=false,selectDirectory?:string)=>{
+  const args=['-NoProfile','-NonInteractive','-File',resolve('scripts/testing/windows-installer-ui.ps1'),'-Installer',installer,'-Startup',startup,'-EvidenceDirectory',info.outputPath('installer-ui-'+(++interactiveAttempt))]
+  if(expectFailure)args.push('-ExpectFailure')
+  if(selectDirectory)args.push('-SelectDirectory',selectDirectory)
+  const result=JSON.parse((await runInstallerProcess('pwsh.exe',args,{encoding:'utf8',timeout:140000})).stdout)
+  const expected=selectDirectory?join(userProgramsDirectory(),'Workrail'):directory
+  expect(result.initialDirectory.toLowerCase()).toBe(expected.toLowerCase())
+  expect(basename(result.initialDirectory)).toBe(basename(expected))
+  return result
+ }
  const windowsVersion=command('$PSVersionTable.PSVersion.ToString()');expect(windowsVersion).toMatch(/^5\.1\./)
  const evidence:Record<string,unknown>={sourceSha:base.sourceSha,legacySourceSha:legacy.sourceSha,legacyInstallerSha256:legacy.sha256,executionPolicy:command('Get-ExecutionPolicy'),windowsPowerShell:windowsVersion,inheritedModulePath:process.env.PSModulePath??null,foreignModules,nativeModuleCommands:JSON.parse(command('Get-Command Add-Type,Get-CimInstance,Get-ExecutionPolicy,Get-Acl,Set-Acl,ConvertTo-Json | Select-Object Name,ModuleName,@{Name="ModulePath";Expression={$_.Module.Path}} | ConvertTo-Json -Compress')),windowsAnsiCodePage:command('[Text.Encoding]::Default.CodePage'),unicodeInstallationPath:directory,cases:[]}
  const cases=evidence.cases as unknown[]
@@ -46,7 +56,7 @@ test('actual0.8.0 manual migration and assisted startup choices preserve OS disa
   return installation.value
  }
  const snapshot=async()=>{const page=await instance!.firstWindow();return page.evaluate(async()=>{const result=await window.simpleTimeline.getSnapshot();if(!result.ok)throw Error('DB unavailable');return result.data})}
- const uninstall=async()=>{const file=(await readdir(directory)).find(p=>p.startsWith('Uninstall')&&p.endsWith('.exe'));if(!file)throw Error('Uninstaller missing');const result=spawnSync(join(directory,file),['/S'],{timeout:90000,encoding:'utf8'});expect(result.status,result.stderr).toBe(0);await expect.poll(()=>existsSync(exe),{timeout:30000}).toBe(false)}
+ const uninstall=async()=>{const file=(await readdir(directory)).find(p=>p.startsWith('Uninstall')&&p.endsWith('.exe'));if(!file)throw Error('Uninstaller missing');runNsis(join(directory,file),['/S']);await expect.poll(()=>existsSync(exe),{timeout:30000}).toBe(false)}
  await mkdir(info.outputDir,{recursive:true})
  try{
   const gateRegression=await runInstallerProcess(powershell,['-NoLogo','-NoProfile','-NonInteractive','-File',resolve('scripts/testing/windows-install-gate-state.test.ps1')],{env:windowsPowerShellEnvironment(envFor()),encoding:'utf8',timeout:30000})
@@ -57,7 +67,7 @@ test('actual0.8.0 manual migration and assisted startup choices preserve OS disa
   expect(contaminatedRead.status,contaminatedRead.stderr).toBe(0)
   expect(JSON.parse(contaminatedRead.stdout)).toMatchObject({selected:null,registered:false});cases.push('WindowsPS native modules under inherited pwsh module path')
   expect(startup('Read')).toMatchObject({selected:null,registered:false})
-  silent(resolve('artifacts/windows-legacy-startup',legacy.installer));expect(startup('Read').registered).toBe(false)
+  silent(resolve('artifacts/windows-legacy-startup',legacy.installer),['/D='+directory]);expect(startup('Read').registered).toBe(false)
   // A real old binary from a different path remains alive; helper only scopes its target.
   let page=await launch(resolve('artifacts/windows-legacy-startup/win-unpacked/Planrail.exe'))
   const otherMainPid=await instance!.evaluate(()=>process.pid)
@@ -128,7 +138,11 @@ try {
   await launch();expect((await snapshot()).projects.map(p=>p.name)).toEqual(['commit before manual install']);await close()
   const db=join(profile,'data/timeline.sqlite3'),dbHash=createHash('sha256').update(await readFile(db)).digest('hex')
   await uninstall();expect(startup('Read')).toMatchObject({selected:null,registered:false});expect(createHash('sha256').update(await readFile(db)).digest('hex')).toBe(dbHash)
-  expect((await interactive('Off')).initialChecked).toBe(true);expect(startup('Read')).toMatchObject({selected:false,registered:false});await uninstall();cases.push('actual uninstall cleans registration, retains DB; fresh unchecked install persists OFF')
+  const freshUi=await interactive('Off',false,directory)
+  expect(freshUi.initialChecked).toBe(true);expect(existsSync(exe)).toBe(true)
+  expect(startup('Read')).toMatchObject({selected:false,registered:false});await uninstall()
+  evidence.freshUiDirectories={initial:freshUi.initialDirectory,selected:freshUi.selectedDirectory}
+  cases.push('actual uninstall cleans registration, retains DB; fresh default is editable to a space/Unicode path and unchecked install persists OFF')
   evidence.pass=true
  }catch(error){
   hadFailure=true

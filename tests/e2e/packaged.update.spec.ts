@@ -1,7 +1,8 @@
 import {openPackagedPlanrail} from './packaged-navigation'
+import {runNsis} from './packaged-installer'
 import {test,expect} from '@playwright/test'
 import {_electron,type ElectronApplication} from 'playwright'
-import {execFileSync,spawnSync} from 'node:child_process'
+import {execFileSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
@@ -11,8 +12,9 @@ test('actual updater waits for safe exit, installs per-user and automatically re
  const appData=execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',"[Environment]::GetFolderPath('ApplicationData')"],{encoding:'utf8'}).trim(),profile=join(appData,'SimpleTimeline')
  if(existsSync(profile))throw Error('Refusing existing profile')
  const base=JSON.parse(await readFile('release/release-manifest.json','utf8')),next=JSON.parse(await readFile('artifacts/windows-update/release-manifest.json','utf8'))
- const installDir=join(process.env.RUNNER_TEMP!,'Planrail-real-updater-'+Date.now()),exe=join(installDir,'Planrail.exe'),harness=resolve('artifacts/packaged-harness/update.cjs'),handoff=info.outputPath('handoff.json')
- await mkdir(info.outputDir,{recursive:true});const installed=spawnSync(resolve('release',base.installer),['/S','/D='+installDir],{timeout:90000,encoding:'utf8'});expect(installed.status).toBe(0)
+ const installDir=join(process.env.RUNNER_TEMP!,'Planrail real updater '+Date.now()),exe=join(installDir,'Planrail.exe'),harness=resolve('artifacts/packaged-harness/update.cjs'),handoff=info.outputPath('handoff.json')
+ const installer=resolve('release',base.installer)
+ await mkdir(info.outputDir,{recursive:true});runNsis(installer,['/S','/D='+installDir])
  let instance:ElectronApplication|null=null,launched=false
  const evidence:Record<string,unknown>={sourceSha:base.sourceSha,targetVersion:next.version,scope:'production adapter/loopback updater/cache/NSIS + real bootstrap shutdown; synthetic installer bypass confined to test harness',autoRelaunched:false}
  try{

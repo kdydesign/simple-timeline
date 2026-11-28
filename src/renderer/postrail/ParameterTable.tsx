@@ -57,7 +57,8 @@ export function ParameterTable<T extends PrField>({rows,onChange,label,newRow,pa
     if (entryRow) document.getElementById(entryId)?.focus()
     else onChange([...rows,newRow()])
   }
-  return <div className={'pr-param-table'+(multipart?' pr-part-table':'')} aria-label={label}>
+  return <div className={'pr-param-table pr-field-list pr-scroll'+(multipart?' pr-part-table':'')}
+    role="region" aria-label={label} tabIndex={0}>
     <div className="pr-param-row pr-param-head">
       <span>사용</span><span>이름</span>{multipart && <span>유형</span>}<span>값</span>{multipart && <span>MIME</span>}
       <button type="button" aria-label={label+' 추가'} onClick={addRow}><Icon name="plus"/></button>

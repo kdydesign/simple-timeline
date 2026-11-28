@@ -4,6 +4,7 @@ import {deviceRailChanged, deviceRailChannel, type DeviceRailApi} from '../share
 const deviceRail: DeviceRailApi = {
   snapshot: () => ipcRenderer.invoke(deviceRailChannel,'snapshot'),
   save: device => ipcRenderer.invoke(deviceRailChannel,'save',device),
+  setFavorite: (id,favorite) => ipcRenderer.invoke(deviceRailChannel,'setFavorite',id,favorite),
   remove: id => ipcRenderer.invoke(deviceRailChannel,'remove',id),
   refresh: id => id === undefined ? ipcRenderer.invoke(deviceRailChannel,'refresh') : ipcRenderer.invoke(deviceRailChannel,'refresh',id),
   runMacro: (id,macroId) => ipcRenderer.invoke(deviceRailChannel,'runMacro',id,macroId),

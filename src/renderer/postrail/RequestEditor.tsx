@@ -240,7 +240,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
         </div>
         {environment && <small>{environment.name} · {run?.authenticatedEnvironmentIds.includes(environment.id)?'인증됨':environment.loginUrl?'로그인 필요':'로그인 미설정'}</small>}
       </div>
-      <div className="pr-content" ref={content}>
+      <div className="pr-content pr-scroll" ref={content}>
         {!request ? <p>왼쪽 ＋에서 요청을 추가하세요.</p>
         : tab==='body' ? <RequestBody key={request.id} request={input} change={edit} mime={mime} changeMime={changeMime}
             headersInvalid={!!parsed?.error} explicitMime={mimeRow>=0} id={id+'body'} error={errors.body} fileError={sendError?.message ?? ''}/>
@@ -249,7 +249,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
             <button aria-pressed={!view.raw} disabled={!!parsed?.error} onClick={()=>{if (parsed) changeRows(headerRows);viewAs({raw:false})}}>Key / Value</button>
             <button aria-pressed={!!view.raw} onClick={()=>{if (tableIssue && rawText===undefined) edit({rawText:raw});viewAs({raw:true})}}>raw</button>
           </div>
-          {view.raw ? <TemplateField {...fieldProps('headers')} className="pr-raw-editor" multiline value={raw} aria-label="raw 요청 헤더"
+          {view.raw ? <TemplateField {...fieldProps('headers')} className="pr-raw-editor pr-scroll" multiline value={raw} aria-label="raw 요청 헤더"
             placeholder="Accept: application/json" onValueChange={rawText=>edit({rawText:rawText===rawHeaders(rows)?undefined:rawText})}/> :
             <ParameterTable key={request.id+'-headers'} entryRow rows={headerRows} label="헤더" newRow={emptyField} onChange={changeRows} issue={tableIssue}/>}
           {(!tableIssue || view.raw) && fieldError('headers')}
@@ -258,10 +258,13 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
             <button aria-pressed={!view.path} onClick={()=>viewAs({path:false})}>쿼리</button>
             <button aria-pressed={!!view.path} onClick={()=>viewAs({path:true})}>경로</button>
           </div>
-          {view.path ? (paths.length ? paths.map(name=><label className="pr-path-field" key={name}>:{name}
-            <TemplateField aria-label={name+' 경로 값'} id={name===badPath?id+'params':undefined} aria-invalid={!!pathIssue(name)}
-              value={input.pathValues && Object.hasOwn(input.pathValues,name) ? input.pathValues[name] : ''} onValueChange={value=>edit({pathValues:{...input.pathValues,[name]:value}})}/>
-            {pathIssue(name) && <small className="pr-error">{pathIssue(name)}</small>}</label>) : <p>URL의 경로에 :id처럼 이름을 입력하세요.</p>):
+          {view.path ? <div className="pr-field-list pr-scroll" role="region" aria-label="경로" tabIndex={paths.length ? 0 : undefined}>
+            {paths.length ? paths.map(name=><label className="pr-path-field" key={name}>:{name}
+              <TemplateField aria-label={name+' 경로 값'} id={name===badPath?id+'params':undefined} aria-invalid={!!pathIssue(name)}
+                value={input.pathValues && Object.hasOwn(input.pathValues,name) ? input.pathValues[name] : ''} onValueChange={value=>edit({pathValues:{...input.pathValues,[name]:value}})}/>
+              {pathIssue(name) && <small className="pr-error">{pathIssue(name)}</small>}</label>)
+              : <p>URL의 경로에 :id처럼 이름을 입력하세요.</p>}
+          </div> :
             <ParameterTable key={request.id+'-query'} entryRow label="쿼리" rows={queryRows} newRow={emptyField} onChange={queryRows=>edit({
               queryRows:queryRows.length || base.queryRows ? queryRows : undefined,url:urlWithQuery(input.url,queryRows),
             })}/>}

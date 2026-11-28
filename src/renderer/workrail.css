@@ -10,6 +10,11 @@
   min-height: 0;
 }
 
+.workrail-favorite[aria-pressed="true"] svg {
+  stroke: var(--workrail-favorite);
+  fill: var(--workrail-favorite);
+}
+
 .workrail-plan, .workrail-screen {
   grid-area: 1 / 1;
   min-height: 0;
@@ -573,6 +578,7 @@
   text-align: start;
 }
 .workrail-link:hover:enabled { background: transparent; color: var(--text); text-decoration: underline; }
+.workrail-widget-open { display: inline-flex; align-items: center; gap: 2px; }
 .workrail-widget > .workrail-link { font-size: 12px; }
 .workrail-widget-data, .workrail-widget-data dd, .workrail-widget ul { margin: 0; padding: 0; }
 .workrail-widget-data { font-size: 12px; }

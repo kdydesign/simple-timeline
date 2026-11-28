@@ -98,6 +98,17 @@
       "synthetic": true,
       "scope": "Home favorite servers widget with one reachable loopback device and the DeviceRail footer link.",
       "files": ["device-favorites.png"]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-11-28",
+      "source": "beed640712efca424ea7d83641df63fe487f0edd",
+      "dirty": true,
+      "platform": "linux",
+      "command": "tests/e2e/devicerail.spec.ts",
+      "synthetic": true,
+      "scope": "Signed-off server UI and mint app icon in the isolated Electron renderer. The favorite server has alerts enabled, SSH responds and the product service returns HTTP 503. The macro editor shows the same loopback endpoint. After the service recovers, Home shows the server and the DeviceRail footer link.",
+      "files": ["device-status.png", "device-macro-editor.png", "device-favorites.png"]
     }
   ]
 }

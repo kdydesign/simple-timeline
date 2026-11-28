@@ -1,49 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, vi } from 'vitest'
-import type { DeviceMacroRun, DeviceObservation, DeviceRailApi, DeviceSnapshot, RailDevice } from '../../src/shared/device-rail'
-import { DeviceRail } from '../../src/renderer/devicerail/DeviceRail'
-import { DeviceWidget } from '../../src/renderer/devicerail/DeviceWidget'
-import { useDeviceRail } from '../../src/renderer/devicerail/useDeviceRail'
-
-const device: RailDevice = {
-  id: 'qa', name: '검증 API', host: 'qa.example', port: 22, favorite: true, location: '검증실',
-  description: '배포 검증', service: { kind: 'http', url: 'https://qa.example/status' },
-  macros: [{ id: 'info', name: '작업 경로', commands: 'pwd' }],
-}
-function observation(state: DeviceObservation['state'], time: number | null = Date.now()): DeviceObservation {
-  return { state, checking: false, checkedAt: time, lastSuccessAt: state === 'ok' ? time : null, message: '' }
-}
-function snapshot(): DeviceSnapshot {
-  return {
-    devices: [device, { ...device, id: 'second', name: '대기 장비', favorite: false, service: { kind: 'none' }, macros: [] }],
-    health: { qa: { ssh: observation('ok', Date.now() - 10 * 60_000), service: { ...observation('failed'), message: 'HTTP 503', checking: true } } },
-    macroState: {},
-  }
-}
-function setup(value = snapshot()) {
-  let listener = () => {}
-  const api = {
-    snapshot: vi.fn(async () => structuredClone(value)),
-    onChange: vi.fn((fn: () => void) => { listener = fn; return () => {} }),
-    save: vi.fn(async (next: RailDevice) => {
-      value.devices = next.id ? value.devices.map(item => item.id === next.id ? next : item) : [...value.devices, {...next, id:'new'}]
-    }),
-    remove: vi.fn(async (id: string) => { value.devices = value.devices.filter(d => d.id !== id) }),
-    refresh: vi.fn(async () => {}), runMacro: vi.fn(async () => {}),
-    trust: vi.fn(async () => {}), login: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),
-  } satisfies DeviceRailApi
-  window.deviceRail = api
-  const open = vi.fn()
-  const ssh = vi.fn()
-  function Harness() {
-    const rail = useDeviceRail()
-    return <><DeviceWidget rail={rail} onOpen={open}/><DeviceRail rail={rail} onOpenSsh={ssh}/></>
-  }
-  render(<Harness/>)
-  return { api, open, ssh, changed: () => listener() }
-}
-afterEach(() => { delete window.deviceRail })
+import { expect, it } from 'vitest'
+import type { DeviceMacroRun } from '../../src/shared/device-rail'
+import { device, observation, setup, snapshot } from './devicerail-fixture'
 
 it('shows separate observations, stale times and unconfigured services and opens favorites without running a command', async () => {
   const { open, api } = setup()
@@ -79,15 +38,123 @@ it('shows at most five favorite servers in saved order and promotes the next one
   value.devices = []
   changed()
   await waitFor(() => expect(home.queryByRole('list')).toBeNull())
-  fireEvent.click(home.getByRole('button', { name: 'DeviceRail 열기' }))
+  expect(home.getByText(/서버 이름 왼쪽의 별/)).toBeVisible()
+  const openLink = home.getByRole('button', { name: 'DeviceRail 열기' })
+  expect(openLink.querySelector('svg.lucide-chevron-right')).toHaveAttribute('aria-hidden', 'true')
+  fireEvent.click(openLink)
   expect(open).toHaveBeenCalledOnce()
 })
 
 it('only requests the selected macro preview on click, and prompts for credentials only during login', async () => {
   const { api } = setup()
-  fireEvent.click(await screen.findByRole('button', { name: '작업 경로' }))
+  fireEvent.click(await screen.findByRole('button', { name: /작업 경로 실행$/ }))
   expect(api.runMacro).toHaveBeenCalledWith('qa', 'info')
   expect(screen.queryByLabelText('비밀번호')).toBeNull()
+})
+
+it('shows a favorite save error in Home with the last saved server still visible', async () => {
+  const { api } = setup()
+  const table = within(await screen.findByRole('table', {name: '등록 장비'}))
+  api.setFavorite.mockRejectedValueOnce(new Error('즐겨찾기를 저장할 수 없습니다.'))
+  fireEvent.click(table.getByRole('button', {name: device.name + ' 즐겨찾기 해제'}))
+  const home = within(screen.getByRole('region', {name: '서버 상태 즐겨찾기'}))
+  expect(await home.findByRole('alert')).toHaveTextContent('즐겨찾기를 저장할 수 없습니다.')
+  expect(home.getByRole('button', {name: device.name})).toBeVisible()
+})
+
+it('returns keyboard focus to the surviving server or the register button after a row is deleted', async () => {
+  const user = userEvent.setup()
+  setup()
+  const page = within(screen.getByRole('main', { name: 'DeviceRail' }))
+  for (const name of [device.name, '대기 장비']) {
+    const table = within(await page.findByRole('table', { name: '등록 장비' }))
+    await user.click(table.getByRole('button', { name: name + ' 삭제' }))
+    await user.click(within(screen.getByRole('dialog', { name: '장비 삭제' })).getByRole('button', { name: '삭제' }))
+    const next = name === device.name ? '대기 장비' : '장비 등록'
+    await waitFor(() => expect(page.getByRole('button', { name: next })).toHaveFocus())
+  }
+})
+
+it('removes confirmed devices immediately and keeps focus on the next server or registration after a failed refresh', async () => {
+  const user = userEvent.setup()
+  const {api} = setup()
+  const page = within(screen.getByRole('main', {name:'DeviceRail'}))
+  const table = within(await page.findByRole('table', {name:'등록 장비'}))
+  for (const [name, next] of [[device.name, '대기 장비'], ['대기 장비', '장비 등록']]) {
+    const deleted = table.getByRole('button', {name:name + ' 삭제'})
+    await user.click(deleted)
+    api.snapshot.mockRejectedValueOnce(new Error('조회 실패'))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', {name:'삭제'}))
+    await waitFor(() => expect(deleted).not.toBeInTheDocument())
+    await waitFor(() => expect(page.getByRole('button', {name:next})).toHaveFocus())
+  }
+  expect(page.queryByRole('region', {name:'장비 상세'})).toBeNull()
+  expect(page.getByText(/등록한 장비가 없습니다/)).toBeVisible()
+})
+
+it.each([false, true])('returns focus to add macro after deletion, including after a failed reload (%s)', async failedReload => {
+  const user = userEvent.setup()
+  const { api, changed } = setup()
+  const detail = within(await screen.findByRole('region', {name: '장비 상세'}))
+  const opener = detail.getByRole('button', {name: '작업 경로 삭제'})
+  await user.click(opener)
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '취소'}))
+  expect(opener).toHaveFocus()
+  await user.click(opener)
+  if (failedReload) api.snapshot.mockRejectedValueOnce(new Error('조회 실패'))
+  await user.click(within(screen.getByRole('dialog', {name: '매크로 삭제'})).getByRole('button', {name: '삭제'}))
+  const add = detail.getByRole('button', {name: '매크로 추가'})
+  await waitFor(() => expect(add).toHaveFocus())
+  if (failedReload) {
+    expect(opener).not.toBeInTheDocument()
+    changed()
+    await waitFor(() => expect(screen.queryByText('조회 실패')).not.toBeInTheDocument())
+    expect(add).toHaveFocus()
+  }
+})
+
+it('preserves saved macro commands on a subsequent rename when the post-save snapshot fails', async () => {
+  const {api} = setup()
+  const page = within(screen.getByRole('main', {name:'DeviceRail'}))
+  fireEvent.click(await page.findByRole('button', {name:'작업 경로 수정'}))
+  let dialog = within(screen.getByRole('dialog', {name:'매크로 수정'}))
+  fireEvent.change(dialog.getByLabelText('셸 명령'), {target:{value:'date -u'}})
+  api.snapshot.mockRejectedValueOnce(new Error('조회 실패'))
+  fireEvent.click(dialog.getByRole('button', {name:'저장'}))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(page.getByRole('button', {name:'장비 수정'}))
+  dialog = within(screen.getByRole('dialog', {name:'장비 수정'}))
+  fireEvent.change(dialog.getByLabelText('장비 이름'), {target:{value:'QA-04'}})
+  fireEvent.click(dialog.getByRole('button', {name:'저장'}))
+  await page.findByRole('heading', {name:'QA-04'})
+  fireEvent.click(page.getByRole('button', {name:'작업 경로 수정'}))
+  expect(screen.getByLabelText('셸 명령')).toHaveValue('date -u')
+})
+
+it('selects the ID assigned by the write when registering a matching endpoint and the next snapshot is unavailable', async () => {
+  const value = snapshot()
+  const {api} = setup(value)
+  const page = within(screen.getByRole('main', {name:'DeviceRail'}))
+  await page.findByRole('heading', {name:device.name})
+  fireEvent.click(page.getByRole('button', {name:'장비 등록'}))
+  const dialog = within(screen.getByRole('dialog', {name:'장비 등록'}))
+  fireEvent.change(dialog.getByLabelText('장비 이름'), {target:{value:device.name}})
+  fireEvent.change(dialog.getByLabelText('SSH 주소'), {target:{value:device.host}})
+  api.snapshot.mockRejectedValueOnce(new Error('조회 실패'))
+  fireEvent.click(dialog.getByRole('button', {name:'저장'}))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const list = within(page.getByRole('table', {name:'등록 장비'}))
+  const saved = list.getAllByRole('button', {name:device.name})
+  expect(saved).toHaveLength(2)
+  const newId = value.devices[2].id
+  expect(newId).toBeTruthy()
+  expect(saved[1]).toHaveAttribute('data-device-id', newId)
+  expect(saved[1]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(page.getByRole('button', {name:'장비 수정'}))
+  fireEvent.change(screen.getByLabelText('장비 이름'), {target:{value:'새 등록 장비'}})
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name:'저장'}))
+  await page.findByRole('heading', {name:'새 등록 장비'})
+  expect(value.devices.map(row => row.id)).toEqual([device.id, 'second', newId])
 })
 
 it('registers a TCP service with a separate SSH port and keeps the device dialog open after a failed save', async () => {
@@ -99,7 +166,9 @@ it('registers a TCP service with a separate SSH port and keeps the device dialog
   fireEvent.change(form.getByLabelText('장비 이름'), { target: { value: '신규 장비' } })
   fireEvent.change(form.getByLabelText('SSH 주소'), { target: { value: 'new.example' } })
   fireEvent.change(form.getByLabelText('SSH 포트'), { target: { value: '2222' } })
-  fireEvent.change(form.getByLabelText('제품 서비스 검사'), { target: { value: 'tcp' } })
+  const user = userEvent.setup()
+  await user.click(form.getByRole('combobox', { name: '제품 서비스 검사' }))
+  await user.click(screen.getByRole('option', { name: 'TCP 포트' }))
   fireEvent.change(form.getByLabelText('제품 포트'), { target: { value: '8443' } })
   api.save.mockRejectedValueOnce(new Error('저장 공간 부족'))
   fireEvent.click(form.getByRole('button', { name: '저장' }))
@@ -122,7 +191,7 @@ it('saves keyboard changes to device alerts independently of favorites and disca
   expect(alerts).toHaveFocus()
   await user.keyboard('[Space]')
   expect(alerts).toBeChecked()
-  expect(form.getByLabelText('Home 즐겨찾기')).toBeChecked()
+  expect(form.getByRole('switch', { name: '즐겨찾기' })).toBeChecked()
   expect(api.save).not.toHaveBeenCalled()
   await user.click(form.getByRole('button', { name: '저장' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -146,7 +215,7 @@ it('scopes credentials to one pending run and disables another macro on that dev
   value.macroState.qa = { runs: [run] }
   const { api } = setup(value)
   const password = await screen.findByLabelText('비밀번호')
-  expect(screen.getByRole('button', {name:'작업 경로'})).toBeDisabled()
+  expect(screen.getByRole('button', {name:/작업 경로 실행$/})).toBeDisabled()
   fireEvent.change(screen.getByLabelText('SSH 계정'), {target:{value:'operator'}})
   fireEvent.change(password, {target:{value:'local-test-only'}})
   fireEvent.click(screen.getByRole('button', {name:'로그인'}))
@@ -156,7 +225,8 @@ it('scopes credentials to one pending run and disables another macro on that dev
 it('saves macros and favorites independently, preserves the device on cancelled deletion, and removes it on confirmation', async () => {
   const {api} = setup()
   await screen.findByRole('heading', {name:device.name})
-  fireEvent.click(screen.getByRole('button', {name:'Home 즐겨찾기'}))
+  const table = within(screen.getByRole('table', {name:'등록 장비'}))
+  fireEvent.click(table.getByRole('button', {name:device.name + ' 즐겨찾기 해제'}))
   const home = within(screen.getByRole('region', {name:'서버 상태 즐겨찾기'}))
   await waitFor(() => expect(home.queryByRole('button', {name:device.name})).toBeNull())
   fireEvent.click(screen.getByRole('button', {name:'매크로 추가'}))
@@ -164,7 +234,7 @@ it('saves macros and favorites independently, preserves the device on cancelled 
   fireEvent.change(form.getByLabelText('매크로 이름'), {target:{value:'시간 확인'}})
   fireEvent.change(form.getByLabelText('셸 명령'), {target:{value:'date\npwd'}})
   fireEvent.click(form.getByRole('button', {name:'저장'}))
-  await screen.findByRole('button', {name:'시간 확인'})
+  await screen.findByRole('button', {name:/시간 확인 실행$/})
   fireEvent.click(screen.getByRole('button', {name:'시간 확인 수정'}))
   form = within(screen.getByRole('dialog', {name:'매크로 수정'}))
   fireEvent.change(form.getByLabelText('셸 명령'), {target:{value:'date -u'}})
@@ -173,8 +243,8 @@ it('saves macros and favorites independently, preserves the device on cancelled 
   expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({favorite:false,macros:expect.arrayContaining([expect.objectContaining({commands:'date -u'})])}))
   fireEvent.click(screen.getByRole('button', {name:'시간 확인 삭제'}))
   fireEvent.click(within(screen.getByRole('dialog', {name:'매크로 삭제'})).getByRole('button', {name:'삭제'}))
-  await waitFor(() => expect(screen.queryByRole('button', {name:'시간 확인'})).toBeNull())
-  expect(screen.getByRole('button', {name:'작업 경로'})).toBeEnabled()
+  await waitFor(() => expect(screen.queryByRole('button', {name:/시간 확인 실행$/})).toBeNull())
+  expect(screen.getByRole('button', {name:/작업 경로 실행$/})).toBeEnabled()
   fireEvent.click(screen.getByRole('button', {name:'장비 삭제'}))
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name:'취소'}))
   expect(api.remove).not.toHaveBeenCalled()
@@ -202,8 +272,8 @@ it('binds changed host-key approval to the pending fingerprint and shows uncerta
   value.macroState.qa = { runs:[{...run, phase:'uncertain', finishedAt:Date.now(), stdout:'일부 출력', stderr:'연결 종료', truncated:true}] }
   changed()
   await waitFor(() => expect(screen.queryByRole('form', {name:'호스트 키 확인'})).toBeNull())
-  const summary = within(screen.getByRole('region', {name:'매크로 실행 기록'})).getByText(/작업 경로 · 연결 종료 · 결과 확인 필요/)
-  fireEvent.click(summary)
+  const history = within(screen.getByRole('region', {name:'매크로 실행 기록'}))
+  expect(history.getByText('결과 확인 필요', { selector: 'summary *' })).toBeVisible()
   expect(await screen.findByText('일부 출력')).toBeVisible()
   expect(screen.getByText('출력이 길어 일부만 표시합니다.')).toBeVisible()
   expect(within(screen.getByRole('region', {name:'SSH 검사 결과'})).getByText('가능')).toBeVisible()

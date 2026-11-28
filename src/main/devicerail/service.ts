@@ -1,7 +1,7 @@
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import type {ReminderSender} from '../reminders/engine'
-import type {DeviceHealth, DeviceSnapshot, RailDevice} from '../../shared/device-rail'
+import type {DeviceHealth, DeviceSnapshot, DeviceSnapshotEntry, RailDevice} from '../../shared/device-rail'
 import {DeviceMacros} from './macros'
 import {DeviceMonitor, type ProbeResult} from './monitor'
 import {DeviceInputError, DeviceStore} from './store'
@@ -76,6 +76,10 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     return device
   }
 
+  function entry(device: RailDevice): DeviceSnapshotEntry {
+    return {device, health:monitor.health(device.id), macroState:macros.state(device.id)}
+  }
+
   return {
     snapshot(): DeviceSnapshot {
       ensureOpen()
@@ -86,7 +90,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
         macroState:Object.fromEntries(saved.map(({id}) => [id, macros.state(id)])),
       }
     },
-    save(value: unknown) {
+    save(value: unknown): DeviceSnapshotEntry {
       ensureOpen()
       const device = store.save(value)
       const previous = devices.get(device.id)
@@ -101,6 +105,15 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       }
       monitor.set(device)
       changed()
+      return entry(device)
+    },
+    setFavorite(id: string, favorite: boolean): DeviceSnapshotEntry {
+      const device = {...registered(id), favorite}
+      store.setFavorite(id, favorite)
+      devices.set(id, device)
+      monitor.set(device)
+      changed()
+      return entry(device)
     },
     remove(id: string) {
       registered(id)

@@ -31,7 +31,7 @@ export function BodyEditor({value, onChange, ...field}: {value:string, onChange:
   const ink = useRef<HTMLPreElement>(null)
   return <div className="pr-body-editor">
     <pre aria-hidden="true" ref={ink}><JsonText text={value} templates/></pre>
-    <textarea {...field} aria-label="JSON 요청 본문" value={value} wrap="off" spellCheck={false}
+    <textarea {...field} className="pr-scroll" aria-label="JSON 요청 본문" value={value} wrap="off" spellCheck={false}
       onChange={e=>onChange(e.target.value)} onScroll={e=>{
         if (ink.current) ink.current.style.transform = `translate(${-e.currentTarget.scrollLeft}px, ${-e.currentTarget.scrollTop}px)`
       }}/>

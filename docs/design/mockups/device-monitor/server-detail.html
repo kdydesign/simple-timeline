@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeviceRail 서버 상세 시안</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 14px/1.5 "Segoe UI", Arial, "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+      --text: #f1f3f5;
+      --muted: #bec8d2;
+      --soft: #aab5c0;
+      --line: #a6b6c435;
+      --edge: #677581;
+      --blue: #a3d2f4;
+      --green: #a3ddb3;
+      --red: #f1a3a7;
+      --star: #ffd24e;
+      --mono: Consolas, "Liberation Mono", "Malgun Gothic", "Noto Sans CJK KR", monospace;
+      color: var(--text);
+      background: #1c2228;
+      -webkit-font-smoothing: antialiased;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 25% 0%, #34434e66, transparent 56rem), #1c2228;
+    }
+    h1, h2, h3, h4, h5, p, dl, dd, pre { margin: 0; }
+    a, button, input, textarea { font: inherit; color: inherit; }
+    a { text-decoration: none; }
+    button { cursor: pointer; }
+    button, a, summary, input, textarea { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    svg.icon { display: inline-block; width: 16px; height: 16px; flex: none; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    code, time, pre { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    code, pre { overflow-wrap: anywhere; }
+
+    .review { width: min(100%, 1320px); margin: auto; padding: 26px clamp(16px, 3vw, 40px) 34px; }
+    .review-header { display: flex; gap: 16px; align-items: end; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid #7e919e66; }
+    .product { display: inline-flex; align-items: center; gap: 6px; color: #b7d1e3; font-size: 13px; font-weight: 600; }
+    .product .icon { width: 15px; height: 15px; }
+    .review-header h1 { margin: 3px 0 2px; font-size: clamp(25px, 3vw, 34px); line-height: 1.28; letter-spacing: -.05em; }
+    .introduction, .concept-title p { color: var(--muted); font-size: 13px; }
+    .review-links { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 14px; }
+    .review-link, .back { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; border-radius: 4px; color: #cfe2ee; font-size: 12px; }
+    .review-link .icon, .back .icon { width: 14px; height: 14px; }
+    .review-link:hover, .back:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+    .back { margin-bottom: 9px; }
+    .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 22px; margin-top: 17px; align-items: start; }
+    .concept { min-width: 0; container-type: inline-size; }
+    .concept-title { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; }
+    .concept-title h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1.25; letter-spacing: -.035em; }
+    .concept-title .letter { color: var(--soft); font-size: .95em; font-weight: 550; }
+    .concept-title p { grid-column: 1 / -1; }
+    .chosen { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid #86b8da77; border-radius: 4px; color: #b9ddf5; background: #3f69843b; font-size: 11px; font-weight: 550; letter-spacing: 0; }
+    .chosen .icon { width: 12px; height: 12px; }
+    .expand { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 5px; color: var(--muted); }
+    .expand:hover { background: #ffffff12; color: var(--text); }
+    .solo.review { max-width: 732px; padding-top: 17px; }
+    .solo .board { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+    .solo .review-header { border: 0; padding: 0; }
+    .solo .review-header h1, .solo .introduction, .solo .review-links, .solo .expand { display: none; }
+    .solo .back { margin: 0; }
+
+    .panel {
+      min-width: 0;
+      padding: 14px 16px 13px;
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      background: linear-gradient(150deg, #37414b 0%, #2d343b 33%, #292f35 78%);
+      box-shadow: inset 0 1px 0 #ffffff1f, 0 3px 9px #12171b55;
+    }
+    .concept[data-layout="a"] .panel { border-color: #88aecc; }
+    .server-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 13px; }
+    .identity { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 5px; align-items: center; }
+    .identity h3 { display: flex; align-items: center; gap: 7px; font-size: 24px; line-height: 1.18; letter-spacing: -.045em; }
+    .identity code { grid-column: 2; color: #c1cbd4; font-size: 12px; }
+    .favorite, .add, .close { border: 0; background: transparent; padding: 0; border-radius: 5px; }
+    .favorite { display: grid; place-items: center; width: 24px; height: 25px; color: var(--muted); }
+    .favorite .icon { width: 19px; height: 19px; }
+    .favorite[aria-pressed="true"] { color: var(--star); }
+    .favorite[aria-pressed="true"] .icon, .bell .icon { fill: currentColor; }
+    .favorite:hover, .close:hover { background: #c8d8e71c; }
+    .bell { display: inline-flex; color: #88c9f5; }
+    .bell .icon { width: 14px; height: 14px; }
+    .head-tools { display: flex; align-items: center; gap: 7px; }
+    .manage-icon { display: inline-flex; padding: 2px; color: #b6c2cd; }
+    .manage-icon .icon { width: 14px; height: 14px; }
+    .glass {
+      display: inline-flex; justify-content: center; align-items: center; gap: 5px;
+      min-height: 29px; padding: 3px 10px; border: 1px solid #9eaab477; border-radius: 6px;
+      background: linear-gradient(155deg, #454f58, #363d44 75%);
+      box-shadow: inset 0 1px 0 #ffffff21, 0 1px 2px #0003;
+      color: #edf0f3; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .primary { border-color: #8db9d9; background: linear-gradient(155deg, #456b8b, #304e67 75%); color: #f4f8fb; }
+    .glass .icon { width: 14px; height: 14px; }
+    .head-tools .glass { margin-left: 4px; }
+    .observations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .observation { min-width: 0; padding: 8px 11px 9px; border: 1px solid #abbdcc4a; border-radius: 7px; background: linear-gradient(152deg, #dceaf80a 0%, #181d221c 80%); box-shadow: inset 0 1px 0 #ffffff0c; }
+    .observation h4 { display: flex; align-items: center; gap: 5px; color: #d0d9e1; font-size: 12px; font-weight: 600; }
+    .observation h4 .icon { width: 13px; height: 13px; color: #b1c0ce; }
+    .status { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .status::before { content: ""; box-sizing: border-box; width: 7px; height: 7px; flex: none; border: 1px solid currentColor; border-radius: 50%; }
+    .status.ok, .chip.ok { color: var(--green); }
+    .status.bad, .chip.bad { color: var(--red); }
+    .status.neutral { color: #c6ccd3; }
+    .status:is(.ok, .bad)::before { background: currentColor; }
+    .observation .status { margin: 3px 0 0; font-size: 19px; line-height: 1.32; font-weight: 650; }
+    .target-address { display: block; min-height: 15px; margin-top: 1px; color: var(--muted); font-size: 11.5px; }
+    .observation dl { display: grid; gap: 1px; margin-top: 6px; }
+    .observation dl > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; }
+    .observation dt { color: var(--soft); font-size: 11px; }
+    .observation dd { font-size: 11.5px; }
+    .macros, .history, .later-observations { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .section-head h4, .history h4 { font-weight: 650; font-size: 15px; letter-spacing: -.025em; }
+    .add { display: inline-flex; align-items: center; gap: 3px; min-height: 25px; padding-inline: 3px; color: #b6d7ec; font-size: 12px; }
+    .add:hover { background: #a7d3f211; color: #d4ecff; }
+    .add .icon { width: 13px; height: 13px; }
+    .macro-list { margin: 0; padding: 0; list-style: none; }
+    .macro-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 3px 0; }
+    .macro-row + .macro-row { border-top: 1px solid #a6b6c41a; }
+    .macro-label { min-width: 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+    .macro-label code { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 400; white-space: pre-wrap; }
+    .run { min-height: 25px; padding: 2px 8px; font-size: 11.5px; }
+    .run .icon { width: 11px; height: 11px; }
+    .macro-tools { display: inline-flex; align-items: center; gap: 7px; }
+    .macro-tools .manage-icon .icon { width: 12px; height: 12px; }
+    .history { margin-top: 9px; padding-top: 8px; }
+    .history h4 { margin-bottom: 3px; color: var(--muted); font-size: 12px; }
+    .record + .record { border-top: 1px solid var(--line); }
+    .record summary { display: flex; align-items: center; gap: 7px; min-height: 33px; padding: 4px 2px; border-radius: 3px; cursor: pointer; list-style: none; }
+    .record summary::-webkit-details-marker { display: none; }
+    .record summary:hover { background: #cddcea0b; }
+    .record summary .chevron { width: 13px; height: 13px; color: var(--muted); }
+    .record[open] > summary .chevron { transform: rotate(90deg); }
+    .record-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+    .chip { flex: none; border: 1px solid; border-radius: 4px; padding: 0 4px; font-size: 10px; font-weight: 550; line-height: 16px; }
+    .chip.ok { background: #5c9a7030; border-color: #8fc49a88; }
+    .chip.bad { background: #ae68702c; border-color: #d58c9588; }
+    .record summary time { margin-left: auto; color: #d1d9e0; font-size: 12px; }
+    .record-body { margin: 1px 0 8px 7px; padding: 1px 0 3px 12px; border-left: 1px solid #70849388; }
+    .record-facts { display: grid; gap: 3px; }
+    .record-facts > div { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 6px; align-items: baseline; }
+    .record-facts dt, .output-label { color: var(--soft); font-size: 11px; }
+    .record-facts dd { font-size: 12px; }
+    .record-facts code, .record-facts time { font-size: 11.5px; }
+    .record-target { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+    .record-target strong { font-weight: 600; }
+    .record-target code { color: var(--muted); }
+    .periods { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 15px; }
+    .periods span { white-space: nowrap; }
+    .periods small { margin-right: 4px; color: var(--muted); font-size: 11px; }
+    .outputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 7px; }
+    .outputs pre { min-height: 25px; margin-top: 2px; padding: 3px 7px; border: 1px solid #74889850; border-radius: 4px; background: #1b2329b8; color: #e3eaf0; font-size: 11.5px; white-space: pre-wrap; }
+    .outputs pre.empty { color: var(--soft); font-family: inherit; font-size: 11px; }
+
+    .execution .macros, .records-first .history { margin: 0; padding: 0; border: 0; }
+    .execution .macro-list { padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: #17232b47; }
+    .execution .macro-row { min-height: 47px; }
+    .execution .history { margin-top: 12px; }
+    .records-first .history h4 { margin: 0 0 3px; color: var(--text); font-size: 15px; }
+    .records-first .record[open] { padding-inline: 8px; border: 1px solid #8197a750; border-radius: 6px; background: #1c272f6b; }
+    .records-first .record + .record { border-top: none; }
+    .records-first .record-body { margin-bottom: 6px; }
+    .records-first .later-observations { margin-top: 8px; }
+    .matrix { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; font-size: 12px; }
+    .matrix th, .matrix td { padding: 4px 7px; border-bottom: 1px solid #acbecc30; overflow-wrap: anywhere; vertical-align: top; }
+    .matrix th { color: var(--muted); font-weight: 550; }
+    .matrix thead th { background: #a8bbcb13; color: #d7e1e9; }
+    .matrix code, .matrix time { font-size: 11.5px; }
+    .observation-table th:first-child { width: 39%; }
+    .observation-table th:nth-child(2) { width: 23%; }
+    .observation-table tbody th { color: var(--text); }
+    .observation-table tbody th code { display: block; margin-top: 1px; color: var(--muted); font-weight: 400; }
+    .command-table th:first-child { width: 27%; }
+    .command-table th:last-child { width: 119px; }
+    .command-table td:last-child { padding-right: 0; text-align: right; vertical-align: middle; }
+    .command-table td { vertical-align: middle; }
+    .command-table td:first-child { font-weight: 550; }
+    .command-table td code { white-space: pre-wrap; }
+    .table-heading { margin-bottom: 5px; color: var(--muted); font-size: 12px; }
+    .compact .macros { margin-top: 10px; padding: 0; border: 0; }
+    .compact .matrix :is(td, th) { padding-block: 3px; }
+    .compact .record summary { min-height: 28px; }
+    .compact .record-body { margin: 0 0 5px 2px; padding-block: 0; }
+    .compact .record-facts { gap: 1px; }
+    .compact .outputs { margin-top: 4px; }
+
+    dialog {
+      width: min(440px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 40px);
+      padding: 16px; border: 1px solid #8b99a6; border-radius: 12px;
+      background: linear-gradient(155deg, #39434c, #2d343b 65%);
+      color: var(--text); box-shadow: 0 16px 42px #090d1373, inset 0 1px #ffffff29;
+    }
+    dialog::backdrop { background: #171c22b5; }
+    .dialog-head { display: flex; align-items: center; justify-content: space-between; }
+    .dialog-head h2 { font-size: 17px; font-weight: 650; }
+    .close { display: grid; place-items: center; width: 26px; height: 26px; color: var(--muted); }
+    .target-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 12px; margin: 12px 0; padding: 8px 10px; border: 1px solid #8d9da857; border-radius: 6px; background: #171f253d; }
+    .target-group dt { color: var(--muted); font-size: 12px; }
+    .target-group dd { display: grid; gap: 0; }
+    .target-group strong { font-size: 15px; font-weight: 650; }
+    .target-group code { color: var(--muted); font-size: 12px; }
+    .field { display: grid; gap: 3px; color: #d3dbe2; font-size: 12px; }
+    .field + .field { margin-top: 10px; }
+    .field :is(input, textarea) { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #8998a677; border-radius: 5px; background: #20272d; color: var(--text); font-size: 13px; }
+    .field textarea { min-height: 73px; resize: vertical; font: 12px/1.55 var(--mono); }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 13px; }
+    .dialog-actions .glass { min-width: 52px; }
+    .dialog-actions button:hover { filter: brightness(1.09); }
+
+    @container (max-width: 465px) {
+      .observations { grid-template-columns: minmax(0, 1fr); }
+      .observation { display: grid; grid-template-columns: minmax(105px, 1fr) auto; column-gap: 9px; align-items: start; }
+      .observation h4, .observation .status, .observation .target-address { grid-column: 1; }
+      .observation .target-address { grid-column: 1 / -1; }
+      .observation dl { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: center; }
+      .observation dl > div { justify-content: end; }
+    }
+    @container (max-width: 380px) {
+      .panel { padding: 12px; }
+      .head-tools, .macro-tools { gap: 4px; }
+      .server-head { gap: 6px; }
+      .head-tools .glass { margin-left: 0; }
+      .matrix th, .matrix td { padding-inline: 3px; }
+      .observation-table th:first-child { width: 32%; }
+      .observation-table th:nth-child(2) { width: 24%; }
+      .observation-table thead th { font-size: 10.5px; }
+      .observation-table .status { font-size: 11px; gap: 3px; }
+      .observation-table code, .observation-table time { font-size: 10.5px; }
+      .command-table th:last-child { width: 104px; }
+      .record-facts > div { grid-template-columns: 45px minmax(0, 1fr); }
+      .periods { gap: 2px 7px; }
+    }
+    @media (max-width: 960px) {
+      .review { max-width: 722px; padding-top: 17px; }
+      .board { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 575px) {
+      .review { padding: 16px 12px 24px; }
+      .review-header { align-items: start; flex-direction: column; gap: 7px; padding-bottom: 12px; }
+      .solo .review-header { flex-direction: row; align-items: center; }
+      .board { gap: 21px; }
+      .concept-title p, .introduction { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- DeviceRail shapes mirror WorkRail ToolIcon, Icon, and the server-list mockup. Activity, Play, and Maximize2 come from Lucide. -->
+  <script type="text/plain" id="lucide-license">
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  </script>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-device" viewBox="0 0 24 24"><path d="M3 3h18v7H3z M3 14h18v7H3z M6 6.5h1m3 0h1 M6 17.5h1m3 0h1"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M3 4h18v16H3z M6 8l3 3-3 3 M12 15h5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.1 6.6.9-4.8 4.7 1.2 6.6-5.9-3.1-5.9 3.1 1.2-6.6-4.8-4.7 6.6-.9z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 4.8-1.2 12-12-3.6-3.6-12 12zM15.7 4.9l3.5 3.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+  </svg>
+  <main class="review">
+    <header class="review-header">
+      <div>
+        <div class="product"><svg class="icon" aria-hidden="true"><use href="#i-device"/></svg>DeviceRail</div>
+        <h1>서버 상세 시안</h1>
+        <p class="introduction">같은 서버의 검사 결과와 매크로 실행 기록으로 네 가지 배치를 비교합니다.</p>
+      </div>
+      <nav class="review-links" aria-label="관련 시안">
+        <a class="review-link" href="#failure">접속 실패 예시 <svg class="icon" aria-hidden="true"><use href="#i-open"/></svg></a>
+        <a class="review-link" href="#macro-add">매크로 추가 시안 <svg class="icon" aria-hidden="true"><use href="#i-open"/></svg></a>
+      </nav>
+      <a class="back" href="#compare" hidden><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>시안 비교</a>
+    </header>
+    <div class="board"></div>
+  </main>
+  <dialog id="macro-add" aria-labelledby="macro-title">
+    <form>
+      <header class="dialog-head">
+        <h2 id="macro-title">매크로 추가</h2>
+        <button type="button" class="close" data-close aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <dl class="target-group">
+        <dt>대상 서버</dt>
+        <dd><strong id="dialog-server"></strong><code id="dialog-address"></code></dd>
+      </dl>
+      <label class="field">매크로 이름<input name="macroName" required maxlength="256" autocomplete="off" spellcheck="false"></label>
+      <label class="field">셸 명령<textarea name="command" required maxlength="65536" rows="5" spellcheck="false" autocapitalize="none"></textarea></label>
+      <footer class="dialog-actions">
+        <button class="glass" type="button" data-close>취소</button>
+        <button class="glass primary" type="submit">저장</button>
+      </footer>
+    </form>
+  </dialog>
+  <script>
+    const variants = [
+      { id: 'a', title: '요약형', description: 'SSH와 제품 서비스의 마지막 검사 결과를 먼저 확인합니다.' },
+      { id: 'b', title: '실행형', description: '자주 쓰는 매크로 이름과 셸 명령을 위에 둡니다.' },
+      { id: 'c', title: '기록형', description: '가장 최근에 실행한 매크로의 결과와 출력을 먼저 읽습니다.' },
+      { id: 'd', title: '표형', description: '검사 대상과 시각을 표의 같은 행에서 비교합니다.' }
+    ];
+    const qa = {
+      key: 'qa', name: 'QA-03', address: '10.0.0.23:22', favorite: true, alerts: true,
+      checks: [
+        { name: 'SSH', icon: 'terminal', status: '가능', tone: 'ok', target: '10.0.0.23:22', checked: '15:43:08', succeeded: '15:43:08' },
+        { name: '제품 서비스', icon: 'pulse', status: 'HTTP 503', tone: 'bad', target: 'http://10.0.0.23:8080/health', checked: '15:43:10', succeeded: '15:38:10' }
+      ],
+      macros: [{ name: '버전 확인', command: 'node --version' }, { name: '상태 확인', command: 'systemctl is-active api' }],
+      runs: [
+        { name: '버전 확인', status: '성공', tone: 'ok', server: 'QA-03', address: '10.0.0.23:22', start: '15:42:08', end: '15:42:10', result: '종료 코드 0', stdout: 'v24.22.3', stderr: '' },
+        { name: '상태 확인', status: '실패', tone: 'bad', server: 'QA-03', address: '10.0.0.23:22', start: '15:37:53', end: '15:37:54', result: '종료 코드 3', stdout: 'inactive', stderr: '' }
+      ]
+    };
+    const connectionFailure = {
+      key: 'failure', name: '123123', address: '127.0.0.1:12222', favorite: false, alerts: false,
+      checks: [
+        { name: 'SSH', icon: 'terminal', status: '미확인', tone: 'neutral', target: '127.0.0.1:12222' },
+        { name: '제품 서비스', icon: 'pulse', status: '미설정', tone: 'neutral', target: '' }
+      ],
+      macros: [{ name: '버전 확인', command: 'node --version' }],
+      runs: [{ name: '버전 확인', status: '실패', tone: 'bad', server: '123123', address: '127.0.0.1:12222', start: '15:40:26', end: '15:40:26', result: 'SSH 연결 또는 인증에 실패했습니다.', stdout: '', stderr: '' }]
+    };
+
+    const review = document.querySelector('.review');
+    const board = document.querySelector('.board');
+    const dialog = document.querySelector('dialog');
+    const form = dialog.querySelector('form');
+    let dialogServer;
+    let dialogTrigger;
+
+    function escapeText(value) {
+      return value.replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
+    }
+    function icon(name, extraClass = '') {
+      return `<svg class="icon ${extraClass}" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
+    }
+    function clock(value) {
+      return value ? `<time datetime="${value}">${value}</time>` : '없음';
+    }
+    function manageIcons(subject) {
+      return `<span class="manage-icon" role="img" aria-label="${subject} 수정" title="${subject} 수정">${icon('edit')}</span>
+        <span class="manage-icon" role="img" aria-label="${subject} 삭제" title="${subject} 삭제">${icon('trash')}</span>`;
+    }
+    function primary(label, glyph, extraClass = '') {
+      return `<span class="glass primary ${extraClass}" role="img" aria-label="${label} 버튼 예시">${icon(glyph)}${label}</span>`;
+    }
+    function favoriteLabel(server) {
+      return `${server.name} 즐겨찾기 ${server.favorite ? '해제' : '추가'}`;
+    }
+    function serverHeading(server) {
+      return `<header class="server-head">
+        <div class="identity">
+          <button type="button" class="favorite" aria-label="${favoriteLabel(server)}" aria-pressed="${server.favorite}" title="${favoriteLabel(server)}">${icon('star')}</button>
+          <h3>${server.name}${server.alerts ? `<span class="bell" role="img" aria-label="장비 이상 알림 켜짐" title="장비 이상 알림 켜짐">${icon('bell')}</span>` : ''}</h3>
+          <code>${server.address}</code>
+        </div>
+        <div class="head-tools">${manageIcons('장비')}${primary('SSH 열기', 'terminal')}</div>
+      </header>`;
+    }
+    function status(check) {
+      return `<span class="status ${check.tone}">${check.status}</span>`;
+    }
+    function observationCards(server) {
+      return `<section class="observations" aria-label="서버 검사 결과">${server.checks.map(check => `
+        <section class="observation">
+          <h4>${icon(check.icon)}${check.name}</h4>${status(check)}
+          ${check.target ? `<code class="target-address">${check.target}</code>
+            <dl>
+              <div><dt>마지막 검사</dt><dd>${clock(check.checked)}</dd></div>
+              <div><dt>마지막 성공</dt><dd>${clock(check.succeeded)}</dd></div>
+            </dl>` : ''}
+        </section>`).join('')}</section>`;
+    }
+    function observationTable(server) {
+      return `<section>
+        <h4 class="table-heading">서버 상태</h4>
+        <table class="matrix observation-table" aria-label="서버 검사 결과">
+          <thead><tr><th scope="col">검사 대상</th><th scope="col">상태</th><th scope="col">마지막 검사</th><th scope="col">마지막 성공</th></tr></thead>
+          <tbody>${server.checks.map(check => `<tr>
+            <th scope="row">${check.name}<code>${check.target || '미설정'}</code></th>
+            <td>${status(check)}</td><td>${clock(check.checked)}</td><td>${clock(check.succeeded)}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </section>`;
+    }
+    function macroSection(server, variant) {
+      const entries = server.macros.map(macro => {
+        const name = escapeText(macro.name);
+        const command = escapeText(macro.command);
+        const tools = `<span class="macro-tools">${manageIcons(name)}${primary('실행', 'play', 'run')}</span>`;
+        if (variant === 'd') {
+          return `<tr><td>${name}</td><td><code>${command}</code></td><td>${tools}</td></tr>`;
+        }
+        return `<li class="macro-row"><span class="macro-label"><span>${name}</span>${variant === 'b' ? `<code>${command}</code>` : ''}</span>${tools}</li>`;
+      }).join('');
+      const list = variant === 'd' ? `<table class="matrix command-table" aria-label="등록 매크로">
+        <thead><tr><th scope="col">이름</th><th scope="col">셸 명령</th><th scope="col" aria-label="매크로 동작"></th></tr></thead><tbody>${entries}</tbody>
+      </table>` : `<ul class="macro-list">${entries}</ul>`;
+      return `<section class="macros" aria-label="매크로">
+        <header class="section-head"><h4>매크로</h4><button type="button" class="add">${icon('plus')}매크로 추가</button></header>
+        ${list}
+      </section>`;
+    }
+    function output(label, value) {
+      return `<div><h5 class="output-label">${label}</h5><pre class="${value ? '' : 'empty'}">${value || '출력 없음'}</pre></div>`;
+    }
+    function historySection(server, heading = '실행 기록') {
+      const records = server.runs.map((run, index) => `<details class="record" ${index === 0 ? 'open' : ''}>
+        <summary>${icon('right', 'chevron')}<span class="record-title">${run.name}</span><span class="chip ${run.tone}">${run.status}</span>${clock(run.end)}</summary>
+        <div class="record-body">
+          <dl class="record-facts">
+            <div><dt>대상</dt><dd class="record-target"><strong>${run.server}</strong><code>${run.address}</code></dd></div>
+            <div><dt>실행 시각</dt><dd class="periods"><span><small>시작</small>${clock(run.start)}</span><span><small>종료</small>${clock(run.end)}</span></dd></div>
+            <div><dt>실행 결과</dt><dd>${run.result}</dd></div>
+          </dl>
+          <div class="outputs">${output('표준 출력', run.stdout)}${output('표준 오류', run.stderr)}</div>
+        </div>
+      </details>`).join('');
+      return `<section class="history" aria-label="매크로 실행 기록"><h4>${heading}</h4>${records}</section>`;
+    }
+    function panel(server, id) {
+      const macros = macroSection(server, id);
+      const history = historySection(server, id === 'c' ? '매크로 실행 기록' : '실행 기록');
+      const checks = id === 'd' ? observationTable(server) : observationCards(server);
+      const lowerChecks = `<div class="later-observations">${checks}</div>`;
+      const order = { a: [checks, macros, history], b: [macros, lowerChecks, history], c: [history, lowerChecks, macros], d: [checks, macros, history] };
+      const styles = { a: '', b: 'execution', c: 'records-first', d: 'compact' };
+      return `<section class="panel ${styles[id]}" aria-label="${server.name} 서버 상세">
+        ${serverHeading(server)}${order[id].join('')}
+      </section>`;
+    }
+    function concept(variant, server = qa) {
+      const failed = server === connectionFailure;
+      const title = failed ? '접속 실패 예시' : `<span class="letter">${variant.id.toUpperCase()}</span> ${variant.title}`;
+      const chosen = !failed && variant.id === 'a' ? `<span class="chosen">${icon('check')}채택안</span>` : '';
+      const description = failed ? 'SSH 연결 또는 인증 단계에서 종료된 매크로 실행 기록입니다.' : variant.description;
+      return `<article class="concept" data-layout="${variant.id}" data-server="${server.key}">
+        <header class="concept-title"><h2>${title}${chosen}</h2>
+          <a href="#${variant.id}" class="expand" aria-label="${variant.title} 단독 보기" title="단독 보기">${icon('open')}</a>
+          <p>${description}</p>
+        </header>
+        ${panel(server, variant.id)}
+      </article>`;
+    }
+    function openDialog(server, trigger) {
+      dialogServer = server;
+      dialogTrigger = trigger;
+      document.getElementById('dialog-server').textContent = server.name;
+      document.getElementById('dialog-address').textContent = server.address;
+      form.elements.macroName.value = '버전 확인';
+      form.elements.command.value = 'hostname\nnode --version';
+      dialog.showModal();
+      form.elements.macroName.focus({preventScroll: true});
+      form.elements.macroName.setSelectionRange(form.elements.macroName.value.length, form.elements.macroName.value.length);
+    }
+    function displayRoute() {
+      const route = location.hash.slice(1);
+      const variant = variants.find(item => item.id === route);
+      const failed = route === 'failure';
+      const popup = route === 'macro-add';
+      const single = Boolean(variant || failed || popup);
+      if (dialog.open && !popup) dialog.close();
+      review.classList.toggle('solo', single);
+      review.querySelector('.back').hidden = !single;
+      board.innerHTML = single ? concept(variant || variants[0], failed ? connectionFailure : qa) : variants.map(item => concept(item)).join('');
+      window.scrollTo(0, 0);
+      if (popup && !dialog.open) openDialog(qa, board.querySelector('.add'));
+    }
+
+    board.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const server = button.closest('.concept').dataset.server === 'failure' ? connectionFailure : qa;
+      if (button.classList.contains('add')) {
+        openDialog(server, button);
+      } else if (button.classList.contains('favorite')) {
+        server.favorite = !server.favorite;
+        for (const star of board.querySelectorAll(`[data-server="${server.key}"] .favorite`)) {
+          star.setAttribute('aria-pressed', String(server.favorite));
+          star.setAttribute('aria-label', favoriteLabel(server));
+          star.title = favoriteLabel(server);
+        }
+      }
+    });
+    dialog.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const name = form.elements.macroName.value.trim();
+      const command = form.elements.command.value;
+      if (!name || !command.trim()) {
+        const field = !name ? form.elements.macroName : form.elements.command;
+        field.setCustomValidity(!name ? '매크로 이름을 입력하세요.' : '셸 명령을 입력하세요.');
+        field.reportValidity();
+        return;
+      }
+      dialogServer.macros.push({ name, command });
+      for (const sample of board.querySelectorAll(`[data-server="${dialogServer.key}"]`)) {
+        const triggeredHere = sample.contains(dialogTrigger);
+        sample.querySelector('.macros').outerHTML = macroSection(dialogServer, sample.dataset.layout);
+        if (triggeredHere) dialogTrigger = sample.querySelector('.add');
+      }
+      dialog.close();
+    });
+    form.addEventListener('input', event => event.target.setCustomValidity(''));
+    dialog.addEventListener('close', () => {
+      for (const field of [form.elements.macroName, form.elements.command]) field.setCustomValidity('');
+      if (location.hash === '#macro-add') history.replaceState(null, '', '#a');
+      dialogTrigger?.focus({preventScroll: true});
+    });
+    window.addEventListener('hashchange', displayRoute);
+    displayRoute();
+  </script>
+</body>
+</html>

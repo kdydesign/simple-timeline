@@ -1,6 +1,6 @@
 # DeviceRail 서버 목록·상세와 Home 위젯
 
-2026-11-28 · 대상 버전 **WorkRail 1.2.0** · 설계 확정. 대화에서 선택한 화면과 동작을 기준 커밋 `42d28ca`의 구현과 대조했다. [목록·Home 즐겨찾기 조작 시안](../../design/mockups/device-monitor/favorites.html) · [기존 DeviceRail 설계](../../design/device-monitor.md) · [장비별 알림 정책](2026-11-25-devicerail-alerts-design.md)
+2026-11-28 · 대상 버전 **WorkRail 1.2.0** · 설계 확정. 대화에서 선택한 화면과 동작을 기준 커밋 `42d28ca`의 구현과 대조했다. [서버 상세 네 가지 시안](../../design/mockups/device-monitor/server-detail-comparison.png) · [매크로 추가 팝업](../../design/mockups/device-monitor/macro-add.png) · [상세·팝업 조작 시안](../../design/mockups/device-monitor/server-detail.html) · [목록·Home 즐겨찾기 조작 시안](../../design/mockups/device-monitor/favorites.html) · [기존 DeviceRail 설계](../../design/device-monitor.md) · [장비별 알림 정책](2026-11-25-devicerail-alerts-design.md)
 
 ## 화면 선택
 
@@ -64,6 +64,8 @@
 서버 이름·주소는 실행 당시 값을 쓴다. 두 출력 영역을 각각 표시하고 줄바꿈, 부분 출력, 기존 잘림 안내를 보존한다. 명령 실행 후 실패면 실제 종료 코드나 종료 신호를 표시한다. SSH 연결·인증 단계에서 끝난 경우 숫자 종료 코드를 만들어 내지 않는다. 실행 도중 연결이 끊겨 종료를 확인할 수 없으면 **결과 확인 필요**와 수신한 출력을 보여준다. 서버 검사 결과로 명령의 성공 여부를 추정하지 않는다.
 
 서버마다 **각 매크로의 마지막 실행 한 건**을 앱 메모리에 보관한다. 같은 서버에서 같은 매크로를 다시 시작하면 해당 기록을 새 실행으로 교체한다. 다른 매크로나 다른 서버의 기록은 각각 유지되며, 앱을 종료하면 실행 기록이 비워진다.
+
+기존 보관 기준은 실행 대상과 명령에 결합된다. 서버의 주소·포트를 바꾸면 그 서버의 결과를, 매크로의 명령을 수정하거나 삭제하면 해당 매크로의 결과를 비운다. 이름만 수정하면 상세에서 실행 당시 이름을 볼 수 있다. [서버 저장과 기록 갱신](../../../src/main/devicerail/service.ts)
 
 ### 매크로 추가 팝업
 

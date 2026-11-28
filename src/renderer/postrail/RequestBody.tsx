@@ -82,7 +82,7 @@ export function RequestBody({request,change,mime,explicitMime,changeMime,headers
     </div>
     {mode==='json' && <BodyEditor id={id} aria-invalid={!!error} aria-describedby={error?id+'-error':undefined}
       value={request.body} onChange={body=>change({body})}/>}
-    {mode==='raw' && <TemplateField id={id} multiline className="pr-raw-editor" value={request.rawBody ?? ''}
+    {mode==='raw' && <TemplateField id={id} multiline className="pr-raw-editor pr-scroll" value={request.rawBody ?? ''}
       aria-label="raw 요청 본문" aria-invalid={!!error} onValueChange={rawBody=>change({rawBody})}/>}
     {mode==='urlencoded' && <ParameterTable label="폼" newRow={emptyField} rows={formRows} onChange={formRows=>change({formRows})}/>}
     {mode==='multipart' && <ParameterTable label="파트" rows={parts} newRow={()=>({...emptyField(),kind:'text' as const,mime:''})}

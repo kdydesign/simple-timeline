@@ -22,7 +22,7 @@ const device: RailDevice = {id:'d1', name:'실험 장비', host:'127.0.0.1', por
   macros:[{id:'m1',name:'작업 위치',commands:'pwd\ndate'}]}
 const service = {
   snapshot:vi.fn(), refresh:vi.fn(), suspend:vi.fn(), resume:vi.fn(), save:vi.fn(), remove:vi.fn(), runMacro:vi.fn(),
-  trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
+  setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
 }
 let blocked: boolean
 let ipc: ReturnType<typeof registerDeviceRailIpc>
@@ -49,6 +49,22 @@ describe('DeviceRail IPC', () => {
     expect(service.login).not.toHaveBeenCalled()
     expect(mocks.showMessageBox).not.toHaveBeenCalled()
     expect(await invoke('snapshot')).toHaveProperty('devices',[device])
+  })
+
+  it('accepts only a registered ID and boolean shape for a favorite write and returns the committed server', async () => {
+    for (const args of [[device, true], ['', true], [device.id, 'false'], [device.id, false, device]]) {
+      await expect(invoke('setFavorite', ...args)).rejects.toThrow()
+    }
+    blocked = true
+    await expect(invoke('setFavorite', device.id, false)).rejects.toThrow()
+    expect(service.setFavorite).not.toHaveBeenCalled()
+    blocked = false
+    const checking = {state:'unknown', checking:true, checkedAt:null, lastSuccessAt:null, message:''}
+    const committed = {device:{...device, name:'변경된 장비', favorite:false},
+      health:{ssh:checking, service:checking}, macroState:{runs:[]}}
+    service.setFavorite.mockReturnValue(committed)
+    await expect(invoke('setFavorite', device.id, false)).resolves.toEqual(committed)
+    expect(service.setFavorite).toHaveBeenCalledExactlyOnceWith(device.id, false)
   })
 
   it('shows the stored endpoint and script and runs only after native confirmation', async () => {

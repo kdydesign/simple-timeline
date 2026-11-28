@@ -124,6 +124,12 @@ export class DeviceStore {
     return device
   }
 
+  setFavorite(id: string, favorite: boolean) {
+    const result = this.db.prepare("UPDATE devices SET definition = json_set(definition, '$.favorite', json(?)) WHERE id = ?")
+      .run(JSON.stringify(favorite), id)
+    if (!result.changes) throw new DeviceInputError('수정할 장비를 찾을 수 없습니다.')
+  }
+
   recordObservations(deviceId: string, results: Partial<Record<Axis, ProbeResult>>, canNotify: boolean, claimId: string = randomUUID()): Axis[] {
     return this.transaction(() => {
       const device = this.db.prepare(`SELECT json_extract(definition, '$.service.kind') AS service

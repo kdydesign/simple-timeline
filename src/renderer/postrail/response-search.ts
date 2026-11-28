@@ -91,8 +91,9 @@ export function useResponseSearch(text:string, query:string, index:number, mirro
     CSS.highlights.set(activeHit,mark)
     const match = range.getBoundingClientRect()
     const bounds = viewport.getBoundingClientRect()
-    if (match.top<bounds.top || match.bottom>bounds.bottom) viewport.scrollTop += match.top-bounds.top-4
-    if (match.left<bounds.left || match.right>bounds.right) viewport.scrollLeft += match.left-bounds.left-4
+    const top = bounds.top + viewport.clientTop, left = bounds.left + viewport.clientLeft
+    if (match.top<top || match.bottom>top+viewport.clientHeight) viewport.scrollTop += match.top-top-4
+    if (match.left<left || match.right>left+viewport.clientWidth) viewport.scrollLeft += match.left-left-4
     return ()=>{ if (CSS.highlights.get(activeHit)===mark) CSS.highlights.delete(activeHit) }
   },[offsets,index,mirror])
   return offsets.length
