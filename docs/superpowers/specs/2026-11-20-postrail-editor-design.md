@@ -2,6 +2,8 @@
 
 2026-11-20 · 제품 기준 `08fa1a4`. **2026-11-21 Home 반복 입력 시안을 포함해 전체 설계를 승인했다.** 사용자가 새 요청의 인증 기본값, 환경 관리 창의 구성, 수동 토큰 폐기, console 보관 범위에 이어 쿼리·경로·POST 폼 지원과 같은 PC의 첨부 경로 기억을 선택했다. 헤더 입력 방식, 응답 본문 도구와 요청 이름 검색도 아래 검토안에 반영했다. [조작 시안](../../design/mockups/postrail-editor/index.html) · [작업 화면](../../design/mockups/postrail-editor/workspace.png) · [로그인 설정](../../design/mockups/postrail-editor/login.png) · [변수](../../design/mockups/postrail-editor/variables.png)
 
+환경별 HTTPS 인증서 검증, 일반 변수 `password`, 로그인 본문·헤더 표와 토큰 대상 자동 선택은 [2026-11-30 환경 관리 확정 설계](2026-11-30-postrail-environment-login.md)를 따른다.
+
 ## 1.1.0 현장 피드백으로 변경한 동작
 
 HTTP 실패를 조사할 때 console에서 실제 서버 응답과 연결 오류를 확인할 수 있어야 한다. 성공 및 진행 로그는 요약하고, HTTP 오류는 상태와 자격 정보를 마스킹한 서버 본문, 연결 오류는 실제 코드·메시지를 표시한다. 이후 본문에 나오는 고정 이벤트 규칙은 일반 진행 로그에 적용한다.
