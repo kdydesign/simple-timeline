@@ -462,3 +462,26 @@ it('leaves an unrecognized equipment prompt and privileged session under direct 
     await vi.waitFor(() => expect(input()).toBe('status\rfixture-response\r'))
   })
 })
+
+it.each(['장비명>', '장비명#>'])('accepts direct terminal input while %s waits without a password prompt', async prompt => {
+  await withStartupShell(async fixture => {
+    const {service, id, target, input, transcript} = fixture
+    let channel!: ServerChannel
+    fixture.openShell = accept => { channel = accept() }
+    service.open(id, target, {username, password, body:'fixture-command\nnever-send'})
+    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
+    service.trust(id, service.read(id, 0).fingerprint!)
+    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
+    channel.write(prompt.slice(0, -1))
+    await vi.waitFor(() => expect(transcript()).toContain(prompt.slice(0, -1)))
+    expect(input()).toBe('')
+    channel.write('>')
+    await vi.waitFor(() => expect(input()).toBe('fixture-command\r'))
+    await service.write(id, 'typed-response\r')
+    await vi.waitFor(() => expect(input()).toBe('fixture-command\rtyped-response\r'))
+    channel.write('\r\n#')
+    await vi.waitFor(() => expect(transcript()).toContain('\r\n#'))
+    await service.write(id, 'pwd\r')
+    await vi.waitFor(() => expect(input()).toBe('fixture-command\rtyped-response\rpwd\r'))
+  })
+})

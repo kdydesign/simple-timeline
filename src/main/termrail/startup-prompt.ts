@@ -6,16 +6,16 @@ const maxOutput = 1024 * 1024
 
 export interface StartupPromptSession {
   username?: string
-  equipmentName?: string
+  equipmentPrompt?: string
 }
 
-const devicePrompt = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]{0,252})> ?$/u
+const devicePrompt = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]{0,252})#?> ?$/u
 const credentialPrompt = /password|passwd|passphrase|verification|비밀번호|암호|인증|(?:^|[._-])(?:otp|pin|token)(?:$|[._-])/iu
 const reservedPrompt = /^(?:heredoc|d?quote|bquote|cmdsubst|pipe|prompt|if|then|else|elif|while|for|do|case|select|choose|confirm|continue|more|enter|input|debug|enable|login|user(?:name)?|계속|선택|확인|입력|질문)$/iu
 
-export function equipmentPromptName(line: string): string | undefined {
+function matchEquipmentPrompt(line: string): string | undefined {
   const name = devicePrompt.exec(line)?.[1]
-  if (name && /\p{L}/u.test(name) && !credentialPrompt.test(name) && !reservedPrompt.test(name)) return name
+  if (name && /\p{L}/u.test(name) && !credentialPrompt.test(name) && !reservedPrompt.test(name)) return line.trimEnd()
 }
 
 export function isStartupPasswordPrompt(line: string): boolean {
@@ -72,12 +72,12 @@ export class StartupPrompt {
       if (this.manual) return 'manual'
     }
     if (!chunk.length || this.control !== 'text') return
-    const equipment = this.session && equipmentPromptName(this.line)
+    const equipment = this.session && matchEquipmentPrompt(this.line)
     if (equipment && (this.phase === 'output' || this.phase === 'readline')) {
-      if (this.initial || equipment === this.session?.equipmentName) this.phase = 'ready'
+      if (this.initial || equipment === this.session?.equipmentPrompt) this.phase = 'ready'
       else this.manual = true
     } else if (this.phase === 'output' && this.matchesLoginPrompt()) this.phase = 'ready'
-    else if (this.requiresHandoff()) this.manual = true
+    else if (this.requiresHandoff() && !this.mayCompleteEquipmentPrompt()) this.manual = true
     if (this.phase === 'readline') {
       const match = conventionalPrompt.exec(this.line)
       if (match) {
@@ -85,15 +85,22 @@ export class StartupPrompt {
         else this.phase = 'ready'
       }
     }
-    if (this.phase === 'ready' && this.session?.equipmentName && equipment !== this.session.equipmentName) this.manual = true
+    if (this.phase === 'ready' && this.session?.equipmentPrompt && equipment !== this.session.equipmentPrompt) this.manual = true
     if (this.phase === 'ready' && !this.submitted) this.manual = true
     if (this.manual) return 'manual'
     // A partial UTF-8 character after a candidate can still become extra input.
     if (this.phase === 'ready' && chunk[chunk.length - 1] < 0x80) {
       // Learn the equipment's displayed name once; the registered SSH endpoint can be an IP or alias.
-      if (this.initial && equipment && this.session) this.session.equipmentName = equipment
+      if (this.initial && equipment && this.session) this.session.equipmentPrompt = equipment
       return 'prompt'
     }
+  }
+
+  private mayCompleteEquipmentPrompt(): boolean {
+    // A named CLI prompt may be split between '#' and '>'. A newline closes the line.
+    if (!this.session || (this.phase !== 'output' && this.phase !== 'readline') || !this.line.endsWith('#')) return false
+    const candidate = matchEquipmentPrompt(this.line + '>')
+    return !!candidate && (this.initial || candidate === this.session.equipmentPrompt)
   }
 
   private requiresHandoff(): boolean {
@@ -141,7 +148,7 @@ export class StartupPrompt {
         else if (char === '\r' || char === '\n') {
           // A packet may split the optional space following an appliance's '>' from its prompt.
           const echo = this.line === this.expectedEcho ||
-            (this.session?.equipmentName && this.expectedEcho !== undefined && this.line === ' ' + this.expectedEcho)
+            (this.session?.equipmentPrompt && this.expectedEcho !== undefined && this.line === ' ' + this.expectedEcho)
           if (this.phase === 'output' && echo) {
             if (char === '\n') this.submitted = true
             else this.echoAwaitingLf = true
@@ -157,7 +164,8 @@ export class StartupPrompt {
   }
 
   private csi(sequence: string): void {
-    if (/^[\d;:]*m$/.test(sequence)) return
+    if (/^[\d;:]*m$/.test(sequence) || sequence === '?25h' || sequence === '?25l') return
+    if (this.phase === 'output' && !this.line && /^(?:0|2)?K$/.test(sequence)) return
     if (sequence === '?2004h') {
       if (this.phase === 'output' && !this.line) this.phase = 'readline'
       else if (this.phase === 'output') this.manual = true

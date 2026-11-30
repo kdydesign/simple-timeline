@@ -102,7 +102,7 @@ it('hands over on excessive output and unterminated escape strings', () => {
 
 const login = {username:'alice'}
 
-it.each(['alice@build:~/work$ ', '[alice@build work]$ ', 'qa01>', 'qa01.example.test>', '장비명>', '3동-라우터>'])(
+it.each(['alice@build:~/work$ ', '[alice@build work]$ ', 'qa01>', 'qa01.example.test>', '장비명>', '3동-라우터>', '장비명#>', '\x1b[?25h\x1b[2K장비명#>'])(
   'recognizes an unmarked prompt with the SSH login or equipment identity across packets', sample => {
     const prompt = new StartupPrompt(undefined, {...login})
     const bytes = Buffer.from(sample)
@@ -136,4 +136,15 @@ it.each(['다른질문>', 'other>', '장비명#', 'alice@build:~$ ', start + 'ot
 it('does not follow an equipment prompt when the previous command started in a shell', () => {
   const next = new StartupPrompt('pwd', login)
   expect(next.push(Buffer.from('pwd\r\n장비명>'))).toBe('manual')
+})
+
+it('matches the complete initial equipment prompt and hands over at mode changes', () => {
+  const session = {username:'alice'}
+  expect(new StartupPrompt(undefined, session).push(Buffer.from('QA#>'))).toBe('prompt')
+  const next = new StartupPrompt('pwd', session)
+  expect(next.push(Buffer.from('pwd\r\nQA#'))).toBeUndefined()
+  expect(next.push(Buffer.from('>'))).toBe('prompt')
+  for (const changed of ['#', 'QA>', 'QA#\r\nQA#>', 'Password#>']) {
+    expect(new StartupPrompt('pwd', session).push(Buffer.from('pwd\r\n' + changed))).toBe('manual')
+  }
 })

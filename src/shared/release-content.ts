@@ -1,6 +1,9 @@
 export const releaseTypes={Feat:'기능 추가',Fix:'오류 수정',Perf:'성능 개선',Docs:'도움말·문서'} as const
 export interface ReleaseNote {version:string;summary:string;sections:{type:keyof typeof releaseTypes;items:string[]}[];notes?:string[]}
 export const releaseNotes:ReleaseNote[]=[
+ {version:'1.4.1',summary:'SSH 장비의 초기 프롬프트 인식 수정',sections:[
+  {type:'Fix',items:['SSH 로그인 직후 장비명#>가 표시되거나 커서 표시 제어 문자가 붙어도 시작 파일의 첫 명령이 전달됩니다. 추가 비밀번호는 TermRail 터미널에서 직접 입력할 수 있습니다.']},
+ ]},
  {version:'1.4.0',summary:'터미널 직접 입력과 장비 실행 결과 확인',sections:[
   {type:'Feat',items:['DeviceRail과 PostRail의 하단 console에서 Clear를 눌러 로그를 비울 수 있습니다. 비운 뒤에 발생한 작업부터 새로 표시합니다.']},
   {type:'Fix',items:['TermRail에서 시작 파일을 사용해도 터미널 안에서 바로 입력할 수 있습니다. 장비가 추가 인증을 요구하면 터미널에서 직접 응답하세요.','Home의 DeviceRail 즐겨찾기에서 서버 이름, SSH 상태, 서비스 상태와 작은 SSH 열기 버튼을 한 줄에 표시합니다.','DeviceRail 매크로를 실행하면 그 실행 결과가 바로 펼쳐집니다.']},
