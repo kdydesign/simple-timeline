@@ -219,6 +219,10 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     muted: () => appMutationBarrier.blocked() || (notificationPolicy?.state().muted ?? true),
     send: options.reminderSender ?? nativeReminders.send,
     open: () => { if (!exiting && !appMutationBarrier.blocked()) show() },
+  }, new TermRailStartupFiles(profile,safeStorage,'devicerail-startup'))
+  window.webContents.on('render-process-gone',deviceRailIpc.resetDocument)
+  window.webContents.on('did-start-navigation',details => {
+    if (details.isMainFrame && !details.isSameDocument) deviceRailIpc.resetDocument()
   })
   let evaluateReminders = () => {}
   let tray: ReturnType<typeof createTray> | undefined

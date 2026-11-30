@@ -1,5 +1,6 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
+  "originalCaptureVersion": "1.2.0",
   "previousCaptures": [
     {
       "source": "215622ceb9a89262944718941dce5961cf144a39",
@@ -109,6 +110,19 @@
       "synthetic": true,
       "scope": "Signed-off server UI and mint app icon in the isolated Electron renderer. The favorite server has alerts enabled, SSH responds and the product service returns HTTP 503. The macro editor shows the same loopback endpoint. After the service recovers, Home shows the server and the DeviceRail footer link.",
       "files": ["device-status.png", "device-macro-editor.png", "device-favorites.png"]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-11-30",
+      "source": "672d0ecf3a576d2bfc9be15db4668f8dbaf47b57",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "Isolated Electron Home with the four tool headings and navigation links. DeviceRail favorite with working loopback SSH and HTTP 204 shows its SSH shortcut. DeviceRail shows the JSON actions, console footer and macro startup attachment picker.",
+      "filesByTest": {
+        "tests/e2e/node-presentation.spec.ts": ["home-widgets.png"],
+        "tests/e2e/devicerail.spec.ts": ["device-favorites.png", "device-status.png", "device-macro-editor.png"]
+      }
     }
   ]
 }

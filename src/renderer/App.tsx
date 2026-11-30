@@ -809,7 +809,7 @@ export function App({
       {warning&&<div className="toast warning-toast" role="alert">{warning.message}</div>}
       <div className="toast" hidden={!!warning} role="status" aria-live="polite">{timeline.phase === "ready" && !timeline.error && !formError ? notice : ""}</div>
       </div>
-      {tool === "home" && <Home deviceWidget={<DeviceWidget rail={deviceRail} onOpen={()=>selectTool('devicerail')}/>} postrail={postrail} onPostRail={()=>selectTool("postrail")}
+      {tool === "home" && <Home deviceWidget={<DeviceWidget rail={deviceRail} onOpenSsh={openDeviceSsh} onOpen={()=>selectTool('devicerail')}/>} postrail={postrail} onPostRail={()=>selectTool("postrail")}
         onPostRailResult={target=>{if(!dockBlocked){setPostRailResult(target);selectTool("postrail")}}} date={workDate} snapshot={timeline.snapshot} phase={timeline.phase} timelineError={timeline.error}
         sharing={sharing.state} sharingError={sharing.error} node={node} version={runtimeVersion} onRefresh={() => void timeline.refresh()}
         onEnvironment={environmentPicker.openPicker} onSettings={sharing.state&&sharing.api?()=>sharing.openSettings('sharing'):undefined}

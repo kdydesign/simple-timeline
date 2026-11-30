@@ -4,12 +4,15 @@ import {isTrustedSender} from '../ipc-core'
 import {DeviceMacroError} from './macros'
 import {createDeviceService, type DeviceNotifications} from './service'
 import {DeviceInputError} from './store'
+import type {TermRailStartupFiles} from '../termrail/startup-files'
+import {deviceTransferDialogs} from './transfer-dialogs'
 
 function isId(value:unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && !value.includes('\0')
 }
 
-export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, profile:string, blocked:()=>boolean, notifications?:DeviceNotifications) {
+export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, profile:string, blocked:()=>boolean, notifications?:DeviceNotifications, files?:TermRailStartupFiles) {
+  const transfer = deviceTransferDialogs(window)
   const approvals = new Map<string, AbortController>()
   let closing = false
   let changeTimer: ReturnType<typeof setTimeout> | undefined
@@ -27,11 +30,14 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
     }, 100)
   }
   // A damaged private device database must leave the other WorkRail tools usable.
-  try { service = createDeviceService(profile, changed, notifications) } catch { /* Surface the storage error on request. */ }
+  try { service = createDeviceService(profile, changed, notifications, files) } catch { /* Surface the storage error on request. */ }
 
   function checkOpen(event:IpcMainInvokeEvent, writing:boolean) {
     if (closing || !isTrustedSender(event,window,rendererUrl)) throw new DeviceInputError('DeviceRail 접근이 허용되지 않았습니다.')
     if (writing && blocked()) throw new DeviceInputError('앱 종료 또는 업데이트가 진행 중입니다.')
+  }
+  function active(event:IpcMainInvokeEvent) {
+    return !closing && !blocked() && isTrustedSender(event,window,rendererUrl)
   }
   function preview(deviceId:string, macroId:string) {
     const snapshot = service!.snapshot()
@@ -41,8 +47,9 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
     if (snapshot.macroState[deviceId]?.runs.some(run => run.finishedAt === undefined)) {
       throw new DeviceInputError('이 장비에서 이미 매크로를 실행하고 있습니다.')
     }
+    if (macro.requiresStartup) throw new DeviceInputError('시작 파일을 다시 선택하세요.')
     const address = device.host.includes(':') ? `[${device.host}]:${device.port}` : `${device.host}:${device.port}`
-    return {name:device.name, address, macro:macro.name, commands:macro.commands}
+    return {name:device.name, address, macro:macro.name, commands:macro.commands, startup:macro.startup}
   }
 
   async function runMacro(event:IpcMainInvokeEvent, deviceId:string, macroId:string) {
@@ -53,15 +60,16 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
     try {
       const {response} = await dialog.showMessageBox(window, {
         type:'question', title:'장비 매크로 실행', message:`${target.name}에서 ‘${target.macro}’ 매크로를 실행할까요?`,
-        detail:`${target.address}\n\n${target.commands}`, buttons:['취소','실행'], defaultId:0, cancelId:0,
+        detail:[target.address, target.startup && `시작 파일 · ${target.startup.name}`, target.commands].filter(Boolean).join('\n\n'), buttons:['취소','실행'], defaultId:0, cancelId:0,
         noLink:true, signal:prompt.signal,
       })
       if (response !== 1 || prompt.signal.aborted) return
       checkOpen(event,true)
       const current = preview(deviceId,macroId)
       if (current.name !== target.name || current.address !== target.address || current.macro !== target.macro ||
-          current.commands !== target.commands) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
-      service!.runMacro(deviceId,macroId)
+          current.commands !== target.commands || current.startup?.id !== target.startup?.id) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
+      if (!target.startup) return service!.runMacro(deviceId,macroId)
+      await service!.runMacro(deviceId,macroId,() => !prompt.signal.aborted && active(event))
     } finally {
       approvals.delete(deviceId)
     }
@@ -69,12 +77,43 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
 
   ipcMain.handle(deviceRailChannel, async (event, method:unknown, ...args:unknown[]) => {
     try {
-      checkOpen(event,method !== 'snapshot')
+      checkOpen(event,method !== 'snapshot' && method !== 'consoleSince' && method !== 'finishStartup')
       if (!service) throw new DeviceInputError('장비 저장소를 열 수 없습니다. 사용자 데이터 폴더를 확인하세요.')
       const [deviceId] = args
       switch (method) {
+        case 'exportDevices':
+          if (args.length === 1) return await transfer.export(service,args[0],() => checkOpen(event,true))
+          break
+        case 'previewDeviceImport':
+          if (!args.length) return await transfer.preview(service,() => checkOpen(event,true))
+          break
+        case 'applyDeviceImport':
+          if (args.length === 2 && isId(args[0])) return transfer.apply(service,args[0],args[1])
+          break
+        case 'cancelDeviceImport':
+          if (args.length === 1 && isId(args[0])) return transfer.cancel(args[0])
+          break
         case 'snapshot': if (!args.length) return service.snapshot(); break
         case 'save': if (args.length === 1) return service.save(args[0]); break
+        case 'pickStartup': {
+          const [,macroId,editorId] = args
+          if (args.length === 3 && isId(deviceId) && isId(macroId) && isId(editorId)) {
+            return await service.pickStartup(deviceId,macroId,editorId,async () => {
+              const choice = await dialog.showOpenDialog(window,{title:'시작 파일 선택',properties:['openFile']})
+                .catch(() => {throw new DeviceInputError('시작 파일 선택 창을 열 수 없습니다.')})
+              return choice.canceled ? undefined : choice.filePaths[0]
+            },() => active(event))
+          }
+          break
+        }
+        case 'finishStartup':
+          if (args.length === 1 && isId(args[0])) return service.finishStartup(args[0])
+          break
+        case 'saveWithStartup':
+          if (args.length === 3 && isId(args[1]) && isId(args[2])) {
+            return await service.saveWithStartup(args[0],args[1],args[2],() => active(event))
+          }
+          break
         case 'setFavorite':
           if (args.length === 2 && isId(deviceId) && typeof args[1] === 'boolean') return service.setFavorite(deviceId, args[1])
           break
@@ -98,6 +137,22 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
         case 'runMacro': {
           const macroId = args[1]
           if (args.length === 2 && isId(deviceId) && isId(macroId)) return await runMacro(event,deviceId,macroId)
+          break
+        }
+        case 'consoleSince': {
+          const [after] = args
+          if (args.length === 1 && typeof after === 'number' && Number.isSafeInteger(after) && after >= 0)
+            return service.consoleSince(after)
+          break
+        }
+        case 'macroInput': {
+          const [,runId,token,action,value] = args
+          if (args.length < 4 || args.length > 5 || !isId(deviceId) || !isId(runId) || !isId(token)) break
+          if ((action === 'cancel' || action === 'ready') && value === undefined)
+            return service.macroInput(deviceId,runId,token,action)
+          if ((action === 'line' || action === 'password') && typeof value === 'string' && value.length > 0 &&
+              value.length <= 4096 && !/[\x00-\x1f\x7f]/u.test(value))
+            return service.macroInput(deviceId,runId,token,action,value)
           break
         }
         case 'trust': {
@@ -130,6 +185,10 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
   }
 
   return {
+    resetDocument: () => {
+      for (const prompt of approvals.values()) prompt.abort()
+      service?.clearStartupDrafts()
+    },
     suspend: () => { if (!closing) service?.suspend() },
     resume: () => { if (!closing) service?.resume() },
     shutdown,

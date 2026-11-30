@@ -1,9 +1,10 @@
-import { ArrowRightLeft, ChevronRight, LoaderCircle, Play } from 'lucide-react'
+import { ChevronRight, LoaderCircle, Play } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { PrEnv, PrRequest } from '../../shared/postrail'
 import { postRailBusy, validPostRailCount } from '../../shared/postrail-run'
 import { formatPostRailStatus } from '../postrail/status'
 import type { PostRailController } from '../postrail/usePostRail'
+import { HomeWidgetFooter, HomeWidgetHeading } from './HomeWidget'
 import './postrail-widget.css'
 
 export type HomePostRail = Pick<PostRailController, 'library' | 'run' | 'error' | 'start' | 'available' | 'submitting'>
@@ -42,7 +43,7 @@ function FavoriteRow({request, environment, disabled, loading, completedRunId, s
 }
 
 export function PostRailWidget({postrail,onOpen,onResult}: {
-  postrail:WidgetController; onOpen?:()=>void; onResult?:(target:PostRailResultTarget)=>void
+  postrail:WidgetController; onOpen:()=>void; onResult?:(target:PostRailResultTarget)=>void
 }) {
   const { library, run, available, submitting, error, start } = postrail
   const environment = library.environments.find(env => env.id === library.environmentId)
@@ -64,9 +65,7 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
   const failure = environment && attempt && postrail.sendError?.(attempt,environment.id)
   const authenticated = environment && run?.authenticatedEnvironmentIds.includes(environment.id)
   return <section className="workrail-surface workrail-widget postrail-home-widget" aria-labelledby="postrail-home-heading">
-    <header className="workrail-widget-heading workrail-favorites-heading">
-      <h3 id="postrail-home-heading">PostRail 즐겨찾기</h3><ArrowRightLeft size={17} aria-hidden="true" />
-    </header>
+    <HomeWidgetHeading tool="postrail" id="postrail-home-heading"/>
     {environment && <div className="postrail-home-environment">
       <strong>{environment.name}</strong><span>{!run ? '인증 상태 확인 중' : authenticated ? '인증됨' : environment.loginUrl.trim() ? '로그인 필요' : '로그인 미설정'}</span>
     </div>}
@@ -96,11 +95,6 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
       </button>}
     </div>}
     {(failure || error) && <p className="workrail-note" role="alert">{(failure && failure.message) || error}</p>}
-    <div className="workrail-widget-meta">
-      <span>{available && '즐겨찾기 ' + favorites.length + '개'}</span>
-      {onOpen && <button type="button" className="workrail-link workrail-widget-open" onClick={onOpen}>
-        PostRail 열기<ChevronRight size={12} aria-hidden="true"/>
-      </button>}
-    </div>
+    <HomeWidgetFooter tool="postrail" onOpen={onOpen}>{available && '즐겨찾기 ' + favorites.length + '개'}</HomeWidgetFooter>
   </section>
 }

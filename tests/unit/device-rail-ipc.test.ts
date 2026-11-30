@@ -22,7 +22,7 @@ const device: RailDevice = {id:'d1', name:'실험 장비', host:'127.0.0.1', por
   macros:[{id:'m1',name:'작업 위치',commands:'pwd\ndate'}]}
 const service = {
   snapshot:vi.fn(), refresh:vi.fn(), suspend:vi.fn(), resume:vi.fn(), save:vi.fn(), remove:vi.fn(), runMacro:vi.fn(),
-  setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
+  macroInput:vi.fn(), consoleSince:vi.fn(), setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
 }
 let blocked: boolean
 let ipc: ReturnType<typeof registerDeviceRailIpc>
@@ -67,6 +67,21 @@ describe('DeviceRail IPC', () => {
     expect(service.setFavorite).toHaveBeenCalledExactlyOnceWith(device.id, false)
   })
 
+  it('dispatches prompt-bound input and rejects multiline, long and malformed payloads', async () => {
+    const ids = ['d1','run','token']
+    for (const args of [['line','two\nlines'],['password','x'.repeat(4097)],['ready','extra'],['other']]) {
+      await expect(invoke('macroInput',...ids,...args)).rejects.toThrow()
+    }
+    expect(service.macroInput).not.toHaveBeenCalled()
+    await invoke('macroInput',...ids,'password','fixture')
+    expect(service.macroInput).toHaveBeenCalledWith(...ids,'password','fixture')
+    await invoke('macroInput',...ids,'cancel')
+    expect(service.macroInput).toHaveBeenCalledWith(...ids,'cancel')
+    await invoke('consoleSince',0)
+    expect(service.consoleSince).toHaveBeenCalledExactlyOnceWith(0)
+    await expect(invoke('consoleSince',-1)).rejects.toThrow()
+  })
+
   it('shows the stored endpoint and script and runs only after native confirmation', async () => {
     mocks.showMessageBox.mockResolvedValueOnce({response:0}).mockResolvedValueOnce({response:1})
     await invoke('runMacro',device.id,'m1')
@@ -89,6 +104,21 @@ describe('DeviceRail IPC', () => {
     service.snapshot.mockReturnValue({devices:[{...device,macros:[{...device.macros[0],commands:'uname'}]}],health:{},macroState:{}})
     confirm({response:1})
     await expect(pending).rejects.toThrow()
+    expect(service.runMacro).not.toHaveBeenCalled()
+  })
+
+  it('requires a fresh confirmation when an attachment is replaced under the same file name', async () => {
+    const attached = {id:crypto.randomUUID(),name:'startup.txt'}
+    const setFile = (id:string) => service.snapshot.mockReturnValue({devices:[{...device,
+      macros:[{...device.macros[0],startup:{...attached,id}}]}],health:{},macroState:{}})
+    setFile(attached.id)
+    let confirm!: (value:{response:number})=>void
+    mocks.showMessageBox.mockImplementation(() => new Promise(resolve => {confirm=resolve}))
+    const pending = invoke('runMacro',device.id,'m1')
+    expect(mocks.showMessageBox.mock.lastCall![1].detail).toContain('startup.txt')
+    setFile(crypto.randomUUID())
+    confirm({response:1})
+    await expect(pending).rejects.toThrow('변경되었습니다')
     expect(service.runMacro).not.toHaveBeenCalled()
   })
 

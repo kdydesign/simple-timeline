@@ -2,10 +2,12 @@ import type { SharingState } from '../../shared/sharing'
 import { sharingDescription } from '../../shared/sharing-status'
 import type { ApiError } from '../../shared/types'
 import { connectedMembers, SharingMembers, sharingRoles } from './SharingMembers'
+import { HomeWidgetFooter, HomeWidgetHeading } from './HomeWidget'
 
-export function SharingWidget({ sharing, error, onSettings, version }: {
+export function SharingWidget({ sharing, error, onSettings, onOpen, version }: {
   sharing: SharingState | null
   error: ApiError | null
+  onOpen: () => void
   onSettings?: () => void
   version?: string
 }) {
@@ -14,10 +16,9 @@ export function SharingWidget({ sharing, error, onSettings, version }: {
   const address = sharing?.address && (sharing.address.includes(':') ? '[' + sharing.address + ']' : sharing.address) + ':' + sharing.port
   const lastChecked = sharing?.lastCheckedAt
   return <section className="workrail-surface workrail-widget workrail-sharing-widget" aria-labelledby="workrail-sharing-heading">
-    <header className="workrail-widget-heading">
-      <h3 id="workrail-sharing-heading">PlanRail 상태</h3>
+    <HomeWidgetHeading tool="planrail" id="workrail-sharing-heading">
       {sharing && <span className="workrail-widget-role">{sharingRoles[sharing.role]}</span>}
-    </header>
+    </HomeWidgetHeading>
     <div className="workrail-sharing-summary">
       <span className="workrail-connection" data-connected={!!connected}>
         {sharing && !error ? sharingDescription(sharing) : '공유 상태 확인 불가'}
@@ -38,9 +39,7 @@ export function SharingWidget({ sharing, error, onSettings, version }: {
         ? <time dateTime={lastChecked}>{new Date(lastChecked).toLocaleString('ko-KR')}</time> : '없음'}</dd></div>
     </dl>}
     {error && <p role="alert">{error.message}</p>}
-    <div className="workrail-widget-meta">
-      <span>내 WorkRail {version ?? '버전 확인 불가'}</span>
-      {onSettings && <button type="button" className="workrail-link" onClick={onSettings}>공유 설정에서 관리</button>}
-    </div>
+    {onSettings && <button type="button" className="workrail-link workrail-sharing-manage" onClick={onSettings}>공유 설정에서 관리</button>}
+    <HomeWidgetFooter tool="planrail" onOpen={onOpen}>내 WorkRail {version ?? '버전 확인 불가'}</HomeWidgetFooter>
   </section>
 }

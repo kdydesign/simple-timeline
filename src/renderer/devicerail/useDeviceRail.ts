@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DeviceRailApi, DeviceSnapshot, DeviceSnapshotEntry, RailDevice } from '../../shared/device-rail'
+import type { DeviceRailApi, DeviceSnapshot, DeviceSnapshotEntry, DeviceStartupSelection, RailDevice } from '../../shared/device-rail'
 
 const empty: DeviceSnapshot = { devices: [], health: {}, macroState: {} }
 export function deviceError(cause: unknown) {
@@ -40,6 +40,9 @@ export function useDeviceRail(enabled = true) {
     return () => { unsubscribe(); ++version.current }
   }, [api, reload])
 
+  const consoleSince = useCallback((after:number) => api ? api.consoleSince(after) :
+    Promise.resolve({firstId:1, entries:[]}), [api])
+
   function bridge(): DeviceRailApi {
     if (!api) throw new Error('장비 도구를 사용할 수 없습니다.')
     return api
@@ -57,12 +60,12 @@ export function useDeviceRail(enabled = true) {
       const devices = current.devices.slice()
       if (index < 0) devices.push(device)
       else devices[index] = device
-      return {devices, health:{...current.health, [device.id]:health}, macroState:{...current.macroState, [device.id]:macroState}}
+      return {...current, devices, health:{...current.health, [device.id]:health}, macroState:{...current.macroState, [device.id]:macroState}}
     })
   }
 
-  async function save(device: RailDevice) {
-    const committed = await bridge().save(device)
+  async function save(device: RailDevice, selection?:DeviceStartupSelection) {
+    const committed = selection ? await bridge().save(device,selection) : await bridge().save(device)
     applyEntry(committed, !device.id)
     if (!device.id) selectDevice(committed.device.id)
     void reload()
@@ -76,7 +79,7 @@ export function useDeviceRail(enabled = true) {
       const macroState = {...current.macroState}
       delete health[id]
       delete macroState[id]
-      return {devices:current.devices.filter(device => device.id !== id), health, macroState}
+      return {...current, devices:current.devices.filter(device => device.id !== id), health, macroState}
     })
     selectDevice(current => current === id ? null : current)
     void reload()
@@ -103,7 +106,7 @@ export function useDeviceRail(enabled = true) {
     return health?.ssh.state === 'failed' || (device.service.kind !== 'none' && health?.service.state === 'failed')
   }).length
   const selected = snapshot.devices.find(item => item.id === selectedId) ?? snapshot.devices[0]
-  return { snapshot, selected, selectDevice, needsAttention, ready, available: !!api, error, reload, perform, save, remove,
+  return { snapshot, selected, selectDevice, needsAttention, consoleSince, ready, available: !!api, error, reload, perform, save, remove,
     pendingFavorites, favoriteError, toggleFavorite }
 }
 export type DeviceRailController = ReturnType<typeof useDeviceRail>

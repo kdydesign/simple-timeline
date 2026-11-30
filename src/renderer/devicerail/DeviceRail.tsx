@@ -2,6 +2,8 @@ import { Pencil, Plus, RefreshCw, Star, Terminal, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import type { DeviceMacro, DeviceObservation, RailDevice } from '../../shared/device-rail'
 import { Icon } from '../components/Icon'
+import { DeviceConsole } from './DeviceConsole'
+import { DeviceTransfer } from './DeviceTransfer'
 import { DeviceDialog } from './DeviceDialog'
 import { DeviceEditor, MacroEditor } from './DeviceEditors'
 import { DeviceMacros, endpoint } from './DeviceMacros'
@@ -142,44 +144,48 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
     finally { setRefreshing(false) }
   }
   return <main className="workrail-screen device-screen" aria-label="DeviceRail">
-    <header className="device-toolbar"><h2>서버 목록</h2>
-      <button type="button" className="workrail-control" disabled={(!devices.length && !rail.error) || refreshing}
-        onClick={() => { if (rail.error && !rail.ready) void rail.reload(); else void refresh() }}>
-        <RefreshCw size={14} aria-hidden="true"/>{refreshing ? '검사 중…' : '다시 검사'}</button>
-      <button ref={registerButton} type="button" className="workrail-control workrail-primary" disabled={!rail.ready} onClick={() => setAction({ kind: 'create' })}>
-        <Plus size={15} aria-hidden="true"/>장비 등록</button>
-    </header>
-    {(error || rail.error) && <p role="alert" className="device-error">{error || rail.error}</p>}
-    {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
-    {rail.ready && devices.length > 0 ? <div className="device-panels">
-      <div className="workrail-surface device-list">
-        <div className="device-table-scroll">
-          <table className="device-table" aria-label="등록 장비">
-            <thead><tr><th scope="col">서버 이름</th><th scope="col">SSH</th><th scope="col">제품 서비스</th><th scope="col" aria-label="행 도구"/></tr></thead>
-            <tbody>{devices.map(device => {
-              const isSelected = selected?.id === device.id
-              const health = rail.snapshot.health[device.id]
-              return <tr key={device.id} data-selected={isSelected} onClick={() => rail.selectDevice(device.id)}>
-                <td><ServerIdentity device={device} rail={rail}>
-                  <button ref={isSelected ? selectedName : undefined} type="button" className="device-name"
-                    data-device-id={device.id} aria-pressed={isSelected}>{device.name}</button>
-                </ServerIdentity></td>
-                <td><DeviceStatus observation={health?.ssh} now={now}/></td>
-                <td><DeviceStatus observation={health?.service} now={now} configured={device.service.kind !== 'none'}/></td>
-                <td><DeviceTools label={device.name} disabled={rail.pendingFavorites.has(device.id)}
-                  onAction={kind => setAction({ kind, deviceId: device.id })}/></td>
-              </tr>
-            })}</tbody>
-          </table>
+    <div className="device-workarea">
+      <header className="device-toolbar"><h2>서버 목록</h2>
+        <DeviceTransfer rail={rail} reportError={setError}/>
+        <button type="button" className="workrail-control" disabled={(!devices.length && !rail.error) || refreshing}
+          onClick={() => { if (rail.error && !rail.ready) void rail.reload(); else void refresh() }}>
+          <RefreshCw size={14} aria-hidden="true"/>{refreshing ? '검사 중…' : '다시 검사'}</button>
+        <button ref={registerButton} type="button" className="workrail-control workrail-primary" disabled={!rail.ready} onClick={() => setAction({ kind: 'create' })}>
+          <Plus size={15} aria-hidden="true"/>장비 등록</button>
+      </header>
+      {(error || rail.error) && <p role="alert" className="device-error">{error || rail.error}</p>}
+      {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
+      {rail.ready && devices.length > 0 ? <div className="device-panels">
+        <div className="workrail-surface device-list">
+          <div className="device-table-scroll">
+            <table className="device-table" aria-label="등록 장비">
+              <thead><tr><th scope="col">서버 이름</th><th scope="col">SSH</th><th scope="col">제품 서비스</th><th scope="col" aria-label="행 도구"/></tr></thead>
+              <tbody>{devices.map(device => {
+                const isSelected = selected?.id === device.id
+                const health = rail.snapshot.health[device.id]
+                return <tr key={device.id} data-selected={isSelected} onClick={() => rail.selectDevice(device.id)}>
+                  <td><ServerIdentity device={device} rail={rail}>
+                    <button ref={isSelected ? selectedName : undefined} type="button" className="device-name"
+                      data-device-id={device.id} aria-pressed={isSelected}>{device.name}</button>
+                  </ServerIdentity></td>
+                  <td><DeviceStatus observation={health?.ssh} now={now}/></td>
+                  <td><DeviceStatus observation={health?.service} now={now} configured={device.service.kind !== 'none'}/></td>
+                  <td><DeviceTools label={device.name} disabled={rail.pendingFavorites.has(device.id)}
+                    onAction={kind => setAction({ kind, deviceId: device.id })}/></td>
+                </tr>
+              })}</tbody>
+            </table>
+          </div>
+          <footer className="device-table-footer"><span>등록 장비 {devices.length}대 · 점검 필요 {rail.needsAttention}대</span><span>마지막 검사 <DeviceTime at={lastCheck || null}/></span></footer>
         </div>
-        <footer className="device-table-footer"><span>등록 장비 {devices.length}대 · 점검 필요 {rail.needsAttention}대</span><span>마지막 검사 <DeviceTime at={lastCheck || null}/></span></footer>
-      </div>
-      {selected && <DeviceDetail key={selected.id} device={selected} rail={rail} now={now} onOpenSsh={onOpenSsh}
-        onManage={kind => setAction({ kind, deviceId: selected.id })}/>}
-    </div> : (rail.ready || !rail.error) && <p className="workrail-surface device-empty">
-      {rail.ready ? <>등록한 장비가 없습니다. 장비 등록에서 SSH 주소와 제품 서비스 검사 대상을 입력하세요.<span className="device-sub">점검 필요 {rail.needsAttention}대</span></> :
-        rail.available ? '장비를 불러오는 중…' : '장비 도구를 사용할 수 없습니다.'}
-    </p>}
+        {selected && <DeviceDetail key={selected.id} device={selected} rail={rail} now={now} onOpenSsh={onOpenSsh}
+          onManage={kind => setAction({ kind, deviceId: selected.id })}/>}
+      </div> : (rail.ready || !rail.error) && <p className="workrail-surface device-empty">
+        {rail.ready ? <>등록한 장비가 없습니다. 장비 등록에서 SSH 주소와 제품 서비스 검사 대상을 입력하세요.<span className="device-sub">점검 필요 {rail.needsAttention}대</span></> :
+          rail.available ? '장비를 불러오는 중…' : '장비 도구를 사용할 수 없습니다.'}
+      </p>}
+    </div>
+    <DeviceConsole rail={rail}/>
     {action?.kind === 'create' && <DeviceEditor save={rail.save} close={close}/>}
     {action?.kind === 'edit' && actionDevice && <DeviceEditor device={actionDevice} save={rail.save} close={close}/>}
     {action?.kind === 'delete' && actionDevice && <DeviceDialog title="장비 삭제" confirm="삭제" danger onClose={close}

@@ -107,15 +107,36 @@ it('opens the dashboard with inclusive, ordered schedules independent of the Pla
   expect(rows).toHaveLength(3)
   expect(rows[0]).toHaveTextContent('종료일 일정')
   expect(rows[0]).toHaveTextContent('공유')
-  expect(rows[1]).toHaveTextContent('진행 중 일정')
-  expect(rows[2]).toHaveTextContent('시작일 일정')
+  expect(rows[1]).toHaveTextContent('시작일 일정')
+  expect(rows[2]).toHaveTextContent('진행 중 일정')
   expect(within(home()).getByText(/마지막.*공유/)).toBeVisible()
-  fireEvent.click(dock('PlanRail'))
+  fireEvent.click(within(home()).getByRole('button', {name:'PlanRail 열기'}))
   fireEvent.click(screen.getByRole('button', { name: '개인' }))
   fireEvent.click(dock('Home'))
   expect(within(home()).getByText('종료일 일정')).toBeVisible()
   fireEvent.click(within(home()).getByRole('button', { name: 'PlanRail에서 전체 일정 보기' }))
   expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('prioritizes deadlines across all visible active schedules before limiting the list to ten', async () => {
+  nodeFixture()
+  sharingFixture({ role: 'member', status: 'revoked' })
+  const later = Array.from({length: 10}, (_, i) => ({
+    ...schedule(String(i + 1), '1', '2026-11-01', '2026-11-28'), name: '나중 ' + i,
+  }))
+  const m = memoryApi({projects: [project()], schedules: [
+    ...later,
+    {...schedule('11', '1', '2026-11-17', '2026-11-22'), name: '곧 마감'},
+    {...schedule('12', '1', '2026-11-18', '2026-11-18'), name: '즉시 마감'},
+    {...schedule('13', '1', '2026-11-01', '2026-11-18'), name: '회수됨', sharing: 'member'},
+  ]})
+  render(<App initialTool="home" today={new Date(2026, 10, 18)} api={m.api} />)
+  const list = within(await within(home()).findByRole('list', {name: '오늘의 일정'}))
+  const rows = list.getAllByRole('listitem')
+  expect(rows).toHaveLength(10)
+  expect(rows[0]).toHaveTextContent('즉시 마감')
+  expect(rows[1]).toHaveTextContent('곧 마감')
+  expect(list.queryByText('회수됨')).toBeNull()
 })
 
 it('refreshes the local dashboard date at midnight', async () => {
@@ -532,7 +553,7 @@ it('uses the Home title and live PlanRail badges while retaining the last succes
   expect(within(home()).queryByRole('heading', { name: '작업 현황' })).toBeNull()
   expect(await within(widget).findByText('멤버')).toBeVisible()
   expect(within(widget).getByText('연결 정상')).toHaveAttribute('data-connected', 'true')
-  expect(within(home()).getByRole('button', { name: 'NodeRail 열기' })).toBeVisible()
+  expect(within(within(home()).getByRole('region', {name:'내 개발 환경'})).getByRole('button', { name: 'NodeRail 열기' })).toBeVisible()
   act(() => sharing.emit({ status: 'disconnected' }))
   expect(within(widget).getByText('연결을 확인할 수 없습니다')).toHaveAttribute('data-connected', 'false')
   expect(within(widget).getByText(/마지막 정상 확인/)).toBeVisible()
@@ -719,30 +740,25 @@ it('requires the first environment choice and starts a stopped WSL only on expli
   expect(within(home()).getByText('Ubuntu · minsu · 기본 Node')).toBeVisible()
 })
 
-it('limits Home to five versions and opens the complete list for the same WSL environment', async () => {
+it.each([0, 1, 5, 6])('opens the installed list from Home with %i WSL versions', async count => {
   const environments = { status: 'ready' as const, items: [windows, { ...ubuntu, running: true, user: 'minsu' }], selectedId: ubuntu.id, error: null }
-  const fixture = nodeFixture({ environments, installedVersions: [], activeVersion: null, activeSource: 'nodenv',
+  const versions = ['18.1.0', '22.2.0', '20.4.0', '22.10.0', '21.0.0', '19.0.0'].slice(0, count)
+  const fixture = nodeFixture({ environments, installedVersions: versions, activeVersion: versions[0] ?? null, activeSource: 'nodenv',
     manager: { kind: 'nodenv', status: 'ready', version: '1.5.0' } })
   render(<App initialTool="home" api={memoryApi().api} />)
   const widget = within(within(home()).getByRole('region', { name: 'Node 작업' }))
-  const overflow = () => widget.queryByRole('button', { name: /^외 .*개$/ })
-  expect(await widget.findByText('설치된 버전이 없습니다.')).toBeVisible()
-  expect(overflow()).toBeNull()
-
-  const versions = ['22.2.0', '18.1.0', '20.4.0', '22.10.0', '21.0.0']
-  act(() => fixture.emit({ installedVersions: versions, activeVersion: '18.1.0' }))
-  expect(widget.getAllByRole('listitem')).toHaveLength(5)
-  expect(overflow()).toBeNull()
-  act(() => fixture.emit({ installedVersions: [...versions, '19.0.0'] }))
-  expect(widget.getAllByRole('listitem').map(row => row.querySelector('strong')?.textContent))
+  expect(await widget.findByText('설치된 버전 ' + count + '개')).toBeVisible()
+  const rows = widget.queryAllByRole('listitem')
+  expect(rows).toHaveLength(Math.min(count, 5))
+  if (count === 0) expect(widget.getByText('설치된 버전이 없습니다.')).toBeVisible()
+  if (count === 6) expect(rows.map(row => row.querySelector('strong')?.textContent))
     .toEqual(['18.1.0', '22.10.0', '22.2.0', '21.0.0', '20.4.0'])
-  const more = widget.getByRole('button', { name: '외 1개' })
-  more.focus()
+  widget.getByRole('button', { name: 'NodeRail 열기' }).focus()
   await userEvent.keyboard('{Enter}')
   const panel = within(installed())
   await waitFor(() => expect(panel.getByRole('heading', { name: '설치된 버전' })).toHaveFocus())
-  expect(panel.getAllByRole('listitem')).toHaveLength(6)
-  expect(panel.getByText('19.0.0')).toBeVisible()
+  expect(panel.queryAllByRole('listitem')).toHaveLength(count)
+  for (const version of versions) expect(panel.getByText(version)).toBeVisible()
   expect(within(node()).getByText(/Ubuntu.*minsu/)).toBeVisible()
   expect(fixture.api.selectEnvironment).not.toHaveBeenCalled()
   expect(fixture.api.use).not.toHaveBeenCalled()

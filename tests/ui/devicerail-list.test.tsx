@@ -10,7 +10,7 @@ it('toggles a row favorite by keyboard without changing the selected server and 
   const user = userEvent.setup()
   const list = within(await screen.findByRole('table', { name: '등록 장비' }))
   const detail = within(screen.getByRole('region', { name: '장비 상세' }))
-  const home = within(screen.getByRole('region', { name: '서버 상태 즐겨찾기' }))
+  const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   expect(screen.getByRole('heading', { name: '서버 목록' })).toBeVisible()
   const selected = within(list.getByRole('row', { name: /검증 API/ }))
   expect(selected.getByRole('img', { name: '장비 이상 알림 켜짐' })).toBeVisible()
@@ -39,7 +39,7 @@ it('shares a pending favorite between the row and detail, accepts a different se
   const { api } = setup()
   const list = within(await screen.findByRole('table', { name: '등록 장비' }))
   const detail = within(screen.getByRole('region', { name: '장비 상세' }))
-  const home = within(screen.getByRole('region', { name: '서버 상태 즐겨찾기' }))
+  const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   let reject!: (cause: Error) => void
   api.setFavorite.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
   const selected = list.getByRole('button', { name: '검증 API 즐겨찾기 해제', pressed: true })
@@ -112,9 +112,9 @@ it('merges a delayed favorite and an edit on different servers when both snapsho
   fireEvent.click(dialog.getByRole('button', {name:'저장'}))
   await list.findByRole('button', {name:'QA-04'})
   await act(async () => release())
-  const home = within(screen.getByRole('region', {name:'서버 상태 즐겨찾기'}))
+  const home = within(screen.getByRole('region', {name:'DeviceRail 즐겨찾기'}))
   const favorites = within(home.getByRole('list'))
-  expect(favorites.getAllByRole('button').map(button => button.textContent)).toEqual(['QA-04','대기 장비'])
+  expect(favorites.getAllByRole('listitem').map(row => row.querySelector('button')?.textContent)).toEqual(['QA-04','대기 장비'])
   expect(list.getByRole('button', {name:'대기 장비 즐겨찾기 해제', pressed:true})).toBeVisible()
 })
 
@@ -146,7 +146,7 @@ it('retains a confirmed favorite for the editor and Home if the snapshot read af
   const { api } = setup()
   const list = within(await screen.findByRole('table', { name: '등록 장비' }))
   const page = within(screen.getByRole('main', { name: 'DeviceRail' }))
-  const home = within(screen.getByRole('region', { name: '서버 상태 즐겨찾기' }))
+  const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   api.snapshot.mockRejectedValueOnce(new Error('상태를 읽을 수 없습니다.'))
   fireEvent.click(list.getByRole('button', { name: '검증 API 즐겨찾기 해제' }))
   expect(await page.findByRole('alert')).toHaveTextContent('상태를 읽을 수 없습니다.')
@@ -171,6 +171,7 @@ it('keeps newer server settings when toggling a favorite from a stale list, even
   await api.save(edited)
   value.health.qa = {ssh:observation('unknown', null), service:observation('unknown', null)}
   value.macroState.qa = {runs:[]}
+  fireEvent.click(page.getByText('이전 기록', {selector:'summary span'}))
   expect(page.getByText('이전 서버 출력')).toBeVisible()
   api.snapshot.mockRejectedValueOnce(new Error('상태 읽기 실패'))
   fireEvent.click(star)

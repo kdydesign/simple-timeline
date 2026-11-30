@@ -1,4 +1,9 @@
-.device-screen {
+.workrail-screen.device-screen { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.device-workarea {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--workrail-frame,14px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -214,11 +219,12 @@
 }
 .device-code[data-empty="true"] { color: var(--muted); }
 .device-favorites-list { list-style: none; padding: 0; margin: 0; }
-.device-favorites-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; border-top: 1px solid var(--border); padding: 7px 0; }
-.device-widget-name { flex: 1 1 80px; font-size: 13px; }
+.device-favorites-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; border-top: 1px solid var(--border); padding: 7px 0; }
+.device-widget-name { justify-self: start; font-size: 13px; }
 .device-widget-name:hover:enabled { background: transparent; color: var(--accent); text-decoration: underline; }
 .device-widget .device-widget-total { margin-top: 5px; color: var(--muted); font-size: 11px; }
-.device-widget-states { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.device-widget-ssh { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 7px; font-size: 11px; }
+.device-widget-states { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .device-widget-states .device-status { font-size: 11px; }
 .device-empty { padding: 18px 8px; font-size: 13px; color: var(--muted); }
 .device-error { color: var(--workrail-status-error); font-size: 13px; }
@@ -273,3 +279,26 @@
 .device-auth input { padding: 6px 8px; width: 100%; border: 1px solid var(--control-border); border-radius: 5px; background: var(--surface); color: var(--text); }
 .device-auth input:focus-visible { outline: 2px solid var(--accent); }
 .device-screen .workrail-link { display: inline-flex; align-items: center; gap: 3px; }
+.device-dialog input[aria-invalid="true"] { border-color: var(--danger-border); }
+.device-dialog .device-field-error { color: var(--workrail-status-error); font-size: 12px; }
+
+.device-macro-row > .device-auth { grid-column: 1 / -1; margin-block: 4px 8px; }
+.device-console { flex: none; --pr-code-font: Consolas, "Liberation Mono", monospace; }
+.device-console .planrail-status { justify-content: flex-end; }
+.device-console button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 3px;
+  border: 0; background: transparent; color: inherit; font: inherit;
+}
+.device-console button:hover, .device-console button[aria-expanded="true"] { color: var(--accent); }
+.device-console-stage { color: #a7c8d8; }
+@media (max-height: 700px) {
+  .device-console .pr-console-log { height: clamp(36px,8vh,48px); }
+}
+.device-transfer-list { display: grid; gap: 8px; max-height: 45vh; overflow: auto; overflow-wrap: anywhere; }
+.device-transfer-list label { display: flex; align-items: baseline; gap: 8px; color: var(--text); }
+.device-transfer-list section { display: grid; gap: 4px; padding: 6px; border-bottom: 1px solid var(--control-border); }
+.device-transfer-list section p { font-size: 12px; color: var(--muted); }
+
+.device-service-field #device-startup-heading { margin: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.device-startup-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.device-startup-controls span { overflow-wrap: anywhere; font-size: 12px; }

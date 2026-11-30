@@ -40,17 +40,19 @@ function output(label: string, result: HTMLElement) {
   return within(result).getByRole('heading', { name: label }).nextElementSibling?.textContent
 }
 
-it('opens the most recently started macro when the system clock moves backwards', () => {
+it('keeps all results collapsed when the system clock moves backwards', () => {
   const last = { ...health, startedAt: start - 60_000, finishedAt: finish - 60_000 }
   render(<Panel qaRuns={[version, last]}/>)
-  expect(summary('상태 확인').closest('details')).toHaveAttribute('open')
+  expect(summary('상태 확인').closest('details')).not.toHaveAttribute('open')
   expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
 })
 
-it('opens only the newest run, with its captured endpoint, finish time, exit code and both output streams', () => {
+it('shows the captured endpoint, finish time, exit code and both output streams when opened', async () => {
   render(<Panel qaRuns={[health, version]}/>)
   const line = summary('버전 확인')
   const result = line.closest('details')!
+  expect(result).not.toHaveAttribute('open')
+  await userEvent.click(line)
   expect(result).toHaveAttribute('open')
   expect(summary('상태 확인').closest('details')).not.toHaveAttribute('open')
   expect(within(line).getByText('성공')).toBeVisible()
@@ -74,11 +76,13 @@ it.each([
   { phase: 'uncertain', label: '결과 확인 필요', message: '연결 종료 · 결과 확인 필요', stdout: cappedOutput, stderr: 'warning\n', truncated: true, exitCode: undefined },
   { phase: 'uncertain', label: '결과 확인 필요', message: '실행 제한 시간 초과 · 결과 확인 필요', stdout: 'partial\n', stderr: '', exitCode: undefined },
   { phase: 'cancelled', label: '취소됨', message: '사용자가 연결을 해제했습니다.', stdout: '', stderr: '', exitCode: undefined },
-] as const)('opens the saved result of $message and displays only the reported status, code and output', ({ label, ...saved }) => {
+] as const)('opens the saved result of $message and displays only the reported status, code and output', async ({ label, ...saved }) => {
   const run = { ...version, ...saved }
   render(<Panel qaRuns={[run]}/>)
   const line = summary('버전 확인')
   const result = line.closest('details')!
+  expect(result).not.toHaveAttribute('open')
+  await userEvent.click(line)
   expect(result).toHaveAttribute('open')
   expect(within(line).getByText(label)).toBeVisible()
   const detail = within(result).getByText('실행 결과').nextElementSibling
@@ -92,7 +96,7 @@ it('names the run button for the server and macro, and shows every pending phase
   const { rerender } = render(<Panel qaRuns={[]}/>)
   expect(screen.getByRole('button', { name: 'QA-03 버전 확인 실행' })).toHaveTextContent(/^실행$/)
   const phases = [
-    ['connecting', '연결 중'], ['host-key', '호스트 키 확인'], ['login', '로그인 대기'], ['running', '실행 중'],
+    ['connecting', '연결 중'], ['host-key', '호스트 키 확인'], ['login', '로그인 대기'], ['running', '실행 중'], ['input', '입력 대기'], ['debug-password', '디버그 비밀번호 대기'],
   ] as const
   for (const [phase, label] of phases) {
     const run: DeviceMacroRun = {
@@ -108,40 +112,22 @@ it('names the run button for the server and macro, and shows every pending phase
   }
 })
 
-it.each(['succeeded', 'failed'] as const)('preserves manual changes while streaming, opens a new %s result, and resets only for the next run', async phase => {
+it.each(['succeeded', 'failed'] as const)('keeps the user’s open result while streaming and after %s, and collapses the next run', async phase => {
   const user = userEvent.setup()
-  const running: DeviceMacroRun = { ...version, phase: 'running', finishedAt: undefined, exitCode: undefined, message: undefined, stdout: 'first\n' }
+  const running: DeviceMacroRun = { ...version, phase: 'running', finishedAt: undefined, exitCode: undefined, message: undefined }
   const { rerender } = render(<Panel qaRuns={[health, running]}/>)
-  expect(summary('버전 확인').closest('details')).toHaveAttribute('open')
-  await user.click(summary('상태 확인'))
+  const opened = () => summary('버전 확인').closest('details')!
+  expect(opened()).not.toHaveAttribute('open')
   await user.click(summary('버전 확인'))
-  rerender(<Panel qaRuns={[{ ...health }, { ...running, stdout: 'first\nsecond\n' }]}/>)
-  expect(summary('상태 확인').closest('details')).toHaveAttribute('open')
-  expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
-  const completed = phase === 'succeeded' ? version : { ...version, phase, exitCode: 1, message: '종료 코드 1', stderr: 'command failed\n' }
+  rerender(<Panel qaRuns={[health, { ...running, stdout: 'streaming' }]}/>)
+  expect(opened()).toHaveAttribute('open')
+  const completed = { ...version, phase }
   rerender(<Panel qaRuns={[health, completed]}/>)
-  const completedDetail = summary('버전 확인').closest('details')!
-  expect(completedDetail).toHaveAttribute('open')
-  expect(output('표준 오류', completedDetail)).toBe(phase === 'succeeded' ? '출력 없음' : 'command failed\n')
-  expect(summary('상태 확인').closest('details')).not.toHaveAttribute('open')
+  expect(opened()).toHaveAttribute('open')
   await user.click(summary('상태 확인'))
-  await user.click(summary('버전 확인'))
-  rerender(<Panel qaRuns={[{ ...health }, { ...completed }]}/>)
+  rerender(<Panel qaRuns={[health, { ...completed, id: 'another-run' }]}/>)
+  expect(opened()).not.toHaveAttribute('open')
   expect(summary('상태 확인').closest('details')).toHaveAttribute('open')
-  expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
-
-  const failure: DeviceMacroRun = {
-    ...version, id: 'version-2', phase: 'failed', startedAt: finish + 1000, finishedAt: finish + 2000,
-    exitCode: 9, message: '종료 코드 9', stdout: '', stderr: 'latest failure\n',
-  }
-  rerender(<Panel qaRuns={[health, failure]}/>)
-  const latest = summary('버전 확인').closest('details')!
-  expect(latest).toHaveAttribute('open')
-  expect(output('표준 오류', latest)).toBe('latest failure\n')
-  expect(summary('상태 확인').closest('details')).not.toHaveAttribute('open')
-  await user.click(summary('상태 확인'))
-  expect(output('표준 출력', summary('상태 확인').closest('details')!)).toBe('up 4 days\n')
-  expect(latest).toHaveAttribute('open')
 })
 
 it('keeps keyboard focus on the same summary when the command finishes', async () => {
@@ -157,17 +143,21 @@ it('keeps keyboard focus on the same summary when the command finishes', async (
   expect(summary('상태 확인')).toHaveFocus()
 })
 
-it('opens the most recent run of the newly selected server, including when returning to a manually collapsed result', async () => {
-  const user = userEvent.setup()
-  const devRun = { ...version, deviceId: 'dev', deviceName: dev.name, host: dev.host, id: 'dev-version-1', stdout: 'other server\n' }
-  const runs = { qaRuns: [health, version], devRuns: [devRun] }
-  const { rerender } = render(<Panel {...runs}/>)
-  await user.click(summary('버전 확인'))
-  expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
+it('starts with collapsed results when the selected server changes', async () => {
+  const runs = {qaRuns:[health, version], devRuns:[{...version, deviceId:'dev', id:'dev-run'}]}
+  const {rerender} = render(<Panel {...runs}/>)
+  await userEvent.click(summary('버전 확인'))
   rerender(<Panel {...runs} device={dev}/>)
-  expect(output('표준 출력', summary('버전 확인').closest('details')!)).toBe('other server\n')
-  rerender(<Panel {...runs} device={qa}/>)
-  expect(summary('버전 확인').closest('details')).toHaveAttribute('open')
-  expect(output('표준 출력', summary('버전 확인').closest('details')!)).toBe('v24.22.3\nsecond line\n')
-  expect(summary('상태 확인').closest('details')).not.toHaveAttribute('open')
+  expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
+  rerender(<Panel {...runs}/>)
+  expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
+})
+
+it('keeps the run control visible and disabled until an imported attachment is selected', () => {
+  const missing = {...qa, macros:[{...qa.macros[0], requiresStartup:true}]}
+  render(<Panel qaRuns={[]} device={missing}/>)
+  const run = screen.getByRole('button', {name:'QA-03 상태 확인 실행'})
+  expect(run).toBeDisabled()
+  expect(run.closest('li')).toHaveTextContent('시작 파일 다시 선택')
+  expect(screen.getByRole('button', {name:'상태 확인 수정'})).toBeEnabled()
 })

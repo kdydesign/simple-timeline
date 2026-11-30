@@ -3,14 +3,16 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { IconButton } from '../components/Icon'
 import { deviceError } from './useDeviceRail'
 
-export function DeviceDialog({ title, children, confirm, danger, keepOpenOnOutside, showCloseButton, focusAfterSubmit, onSubmit, onClose }: {
+export function DeviceDialog({ title, children, confirm, disabled, danger, keepOpenOnOutside, showCloseButton, focusAfterSubmit, validate, onSubmit, onClose }: {
   title: string
   children: ReactNode
   confirm: string
+  disabled?: boolean
   danger?: boolean
   keepOpenOnOutside?: boolean
   showCloseButton?: boolean
   focusAfterSubmit?: () => void
+  validate?: (form: HTMLFormElement) => boolean
   onSubmit: () => Promise<void>
   onClose: () => void
 }) {
@@ -19,9 +21,9 @@ export function DeviceDialog({ title, children, confirm, danger, keepOpenOnOutsi
   const pending = useRef(false)
   const submitted = useRef(false)
   const [opener] = useState(() => document.activeElement)
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending.current) return
+    if (disabled || pending.current || (validate && !validate(event.currentTarget))) return
     pending.current = true
     setBusy(true)
     setError('')
@@ -54,12 +56,12 @@ export function DeviceDialog({ title, children, confirm, danger, keepOpenOnOutsi
             <IconButton icon="close" label={title + ' 닫기'} disabled={busy}/>
           </Dialog.Close>}
         </div>
-        <form onSubmit={submit}>
+        <form noValidate={!!validate} onSubmit={submit}>
           <fieldset disabled={busy}>{children}</fieldset>
           {error && <p role="alert" className="device-error">{error}</p>}
           <div className="device-dialog-actions">
             <Dialog.Close type="button" className="workrail-control" disabled={busy}>취소</Dialog.Close>
-            <button type="submit" disabled={busy} className={'workrail-control ' + (danger ? 'device-danger' : 'workrail-primary')}>
+            <button type="submit" disabled={busy || disabled} className={'workrail-control ' + (danger ? 'device-danger' : 'workrail-primary')}>
               {busy ? '처리 중…' : confirm}
             </button>
           </div>

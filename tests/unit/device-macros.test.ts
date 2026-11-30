@@ -21,6 +21,7 @@ async function fixture() {
     channel.exit(0)
     channel.end()
   }
+  let shell: (channel:ServerChannel) => void = channel => channel.end()
   async function listen(port:number) {
     const server = new Server({hostKeys:[createTestSshHostKey()]}, peer => {
       peers.add(peer)
@@ -32,7 +33,7 @@ async function fixture() {
         }
         auth.reject(['password'])
       }).on('ready', () => peer.on('session', accept => {
-        accept().on('exec', (permit, _reject, {command}) => {
+        accept().on('pty', permit => permit()).on('shell', permit => shell(permit())).on('exec', (permit, _reject, {command}) => {
           requests.push(command)
           exec(command, permit())
         })
@@ -59,6 +60,7 @@ async function fixture() {
   }
   return {directory, pinFile, macros, device, macro, users, requests, run, phase, peers,
     onExec(handler:typeof exec) {exec = handler},
+    onShell(handler:typeof shell) {shell = handler},
     async rotate() {await stopServer(); server = await listen(port)},
     async close() {macros.dispose(); await stopServer(); rmSync(directory, {recursive:true,force:true})},
   }
@@ -240,5 +242,240 @@ it('preserves an explicit exit status when the transport closes before the chann
     await vi.waitFor(() => expect(f.run().finishedAt).toBeDefined())
     expect(f.run()).toMatchObject({phase:'failed', exitCode:17})
     expect(f.macros.state(f.device.id).account).toBeUndefined()
+  } finally {await f.close()}
+})
+
+it('confirms ambiguous device prompts and reuses only a confirmed shell for body runs', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'device-mode\nold-password-line'}
+  const attached = {...f.macro,startup:{id:'file1',name:'device.txt'},commands:'status'}
+  const inputs:string[] = []
+  const channels:ServerChannel[] = []
+  f.onShell(channel => {
+    channels.push(channel)
+    channel.write('# workrail-user: opera')
+    channel.write('tor\r\n# workrail-password: fixture-')
+    channel.write('password\r\nDevice>')
+    channel.on('data', (data:Buffer) => {
+      const line = data.toString().replace(/\r$/, '')
+      inputs.push(line)
+      if (line === 'device-mode') channel.write(line + '\r\nPassword: ')
+      if (line === 'private-test') {
+        channel.write('private-')
+        channel.write('test\r\ndebug# ')
+      }
+      if (line === 'status') channel.write('status\r\nhealthy\r\ndebug# ')
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    const trust = await f.phase('host-key')
+    expect(f.users).toEqual([])
+    f.macros.trust(f.device.id,id,trust.fingerprint!)
+    let wait = await f.phase('input')
+    expect(inputs).toEqual([])
+    f.macros.macroInput(f.device.id,id,wait.inputToken!, 'ready')
+    wait = await f.phase('debug-password')
+    expect(inputs).toEqual(['device-mode'])
+    expect(() => f.macros.macroInput(f.device.id,id,wait.inputToken!, 'line','wrong')).toThrow()
+    expect(() => f.macros.macroInput(f.device.id,id,wait.inputToken!, 'password','bad\nline')).toThrow()
+    f.macros.macroInput(f.device.id,id,wait.inputToken!, 'password','private-test')
+    wait = await f.phase('input')
+    await vi.waitFor(() => expect(f.run().promptOutput).toContain('debug#'))
+    expect(inputs).toEqual(['device-mode','private-test'])
+    f.macros.macroInput(f.device.id,id,f.run().inputToken!, 'ready')
+    wait = await f.phase('input')
+    f.macros.macroInput(f.device.id,id,wait.inputToken!, 'ready')
+    const first = await f.phase('uncertain')
+    expect(first.stdout).toContain('healthy')
+    for (const secret of ['device-mode', 'private-', 'fixture-password','old-password-line'])
+      expect(JSON.stringify(first)).not.toContain(secret)
+    const consoleText = JSON.stringify(f.macros.console.since(0))
+    for (const hidden of ['device-mode','private-','fixture-','old-password-line','operator','workrail-password','workrail-user'])
+      expect(consoleText).not.toContain(hidden)
+    const second = f.macros.start(f.device,attached,startup)
+    wait = await f.phase('input')
+    expect(channels).toHaveLength(1)
+    expect(inputs).toEqual(['device-mode','private-test','status','status'])
+    f.macros.macroInput(f.device.id,second,wait.inputToken!, 'ready')
+    await f.phase('uncertain')
+    channels[0].write('\r\nContinue? ')
+    await once(channels[0],'close')
+    f.macros.start(f.device,attached,startup)
+    await f.phase('input')
+    expect(channels).toHaveLength(2)
+    expect(inputs).toHaveLength(4)
+  } finally {await f.close()}
+})
+
+it('closes file-only shells after each execution and rejects stale prompt submissions', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'show'}
+  const attached = {...f.macro,startup:{id:'file1',name:'device.txt'},commands:''}
+  const lines:string[] = []
+  const channels:ServerChannel[] = []
+  f.onShell(channel => {
+    channels.push(channel)
+    channel.write('Device>')
+    channel.on('data', (chunk:Buffer) => {
+      lines.push(chunk.toString())
+      channel.write('show\r\ncomplete\r\nDevice>')
+    })
+  })
+  try {
+    const first = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,first,(await f.phase('host-key')).fingerprint!)
+    for (let i=0; i<2; i++) {
+      const id = i ? f.macros.start(f.device,attached,startup) : first
+      const initial = await f.phase('input')
+      f.macros.macroInput(f.device.id,id,initial.inputToken!, 'ready')
+      const end = await f.phase('input')
+      expect(() => f.macros.macroInput(f.device.id,id,initial.inputToken!, 'ready')).toThrow()
+      const closed = once(channels[i],'close')
+      f.macros.macroInput(f.device.id,id,end.inputToken!, 'ready')
+      await f.phase('uncertain')
+      await closed
+    }
+    expect(lines).toEqual(['show\r','show\r'])
+    expect(f.users).toEqual(['operator'])
+  } finally {await f.close()}
+})
+
+it.each(['denied','cancel','disconnect'] as const)('stops input after a %s response during debug authentication', async outcome => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode\nverified-tail',interactive:true}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'}}
+  let channel!:ServerChannel
+  const inputs:string[] = []
+  f.onShell(opened => {
+    channel = opened
+    channel.write('\x1b[?2004huser@host:~$ ')
+    channel.on('data',(data:Buffer) => {
+      const input = data.toString().trim()
+      inputs.push(input)
+      if (input === 'enter-mode') channel.write(input + '\r\nPassword: ')
+      else if (outcome === 'denied') channel.write('Access denied\r\nDevice> ')
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    const challenge = await f.phase('debug-password')
+    if (outcome === 'cancel') f.macros.macroInput(f.device.id,id,challenge.inputToken!,'cancel')
+    else if (outcome === 'disconnect') {
+      for (const peer of f.peers) peer.end()
+    } else f.macros.macroInput(f.device.id,id,challenge.inputToken!,'password','user-input')
+    await f.phase(outcome === 'denied' ? 'failed' : outcome === 'cancel' ? 'cancelled' : 'uncertain')
+    expect(inputs).toEqual(outcome === 'denied' ? ['enter-mode','user-input'] : ['enter-mode'])
+    expect(() => f.macros.macroInput(f.device.id,id,challenge.inputToken!,'password','again')).toThrow()
+    if (outcome === 'denied')
+      expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({text:'Access denied\r\nDevice> ',error:true}))
+  } finally {await f.close()}
+})
+
+it('requires confirmation after debug login before executing the reviewed startup tail and body', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode\nreviewed',interactive:true}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'status'}
+  const inputs:string[] = []
+  f.onShell(channel => {
+    channel.write('Device>')
+    channel.on('data',(data:Buffer) => {
+      const input = data.toString().trim()
+      inputs.push(input)
+      if (input === 'enter-mode') channel.write('Password: ')
+      else if (input === 'extra-secret') channel.write('ext\x1b[0mra-secret\r\n\x1b[?2004huser@host:~$ ')
+      else channel.write(input + '\r\n\x1b[?2004huser@host:~$ ')
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    f.macros.macroInput(f.device.id,id,(await f.phase('input')).inputToken!,'ready')
+    f.macros.macroInput(f.device.id,id,(await f.phase('debug-password')).inputToken!,'password','extra-secret')
+    const confirmed = await f.phase('input')
+    expect(inputs).toEqual(['enter-mode','extra-secret'])
+    f.macros.macroInput(f.device.id,id,confirmed.inputToken!,'ready')
+    await f.phase('uncertain')
+    expect(inputs).toEqual(['enter-mode','extra-secret','reviewed','status'])
+    expect(f.run().stdout).not.toContain('ra-secret')
+    expect(JSON.stringify(f.macros.console.since(0))).not.toContain('ra-secret')
+  } finally {await f.close()}
+})
+
+it('waits for manual input after a newline-terminated custom challenge and discards the legacy tail', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode\nunreviewed'}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'status'}
+  const inputs:string[] = []
+  f.onShell(channel => {
+    channel.write('Device>\r\n')
+    channel.on('data',(data:Buffer) => {
+      const input = data.toString().trim()
+      inputs.push(input)
+      channel.write(input === 'enter-mode' ? 'PIN 인증 번호?\r\n' : 'debug# ')
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    f.macros.macroInput(f.device.id,id,(await f.phase('input')).inputToken!,'ready')
+    const custom = await f.phase('input')
+    expect(custom.canConfirmReady).toBe(false)
+    f.macros.macroInput(f.device.id,id,custom.inputToken!,'password','secret-value')
+    const ready = await f.phase('input')
+    expect(ready.message).toContain('건너')
+    f.macros.macroInput(f.device.id,id,ready.inputToken!,'ready')
+    expect(inputs).not.toContain('unreviewed')
+    await vi.waitFor(() => expect(inputs).toEqual(['enter-mode','secret-value','status']))
+  } finally {await f.close()}
+})
+
+it('invalidates a shell when a body returns to a different prompt and reauthenticates on account changes', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode'}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'leave'}
+  let count = 0
+  f.onShell(channel => {
+    count++
+    channel.write('Device>')
+    channel.on('data',(data:Buffer) => channel.write(data.toString().trim() === 'leave' ? 'Device>' : 'debug# '))
+  })
+  try {
+    for (const user of ['operator','operator','other']) {
+      const id = f.macros.start(f.device,attached,{...startup,username:user})
+      if (!count) f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+      for (const prompt of ['Device>','debug#','Device>']) {
+        const wait = await f.phase('input')
+        expect(wait.promptOutput).toContain(prompt)
+        f.macros.macroInput(f.device.id,id,wait.inputToken!,'ready')
+      }
+      await f.phase('uncertain')
+    }
+    expect(count).toBe(3)
+    expect(f.users).toEqual(['operator','other'])
+  } finally {await f.close()}
+})
+
+it('preserves remote shell status without treating PTY exit as a macro result', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'show'}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:''}
+  f.onShell(channel => {
+    channel.write('Device>')
+    channel.on('data',() => {
+      channel.stderr.write('remote failure\r\nsecond line\r\n')
+      channel.exit(17)
+      channel.end()
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    f.macros.macroInput(f.device.id,id,(await f.phase('input')).inputToken!,'ready')
+    expect(await f.phase('uncertain')).toMatchObject({exitCode:17})
+    expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({
+      text:'remote failure\r\nsecond line\r\n', error:true,
+    }))
   } finally {await f.close()}
 })

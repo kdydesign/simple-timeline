@@ -1,10 +1,12 @@
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import type {ReminderSender} from '../reminders/engine'
-import type {DeviceHealth, DeviceSnapshot, DeviceSnapshotEntry, RailDevice} from '../../shared/device-rail'
+import type {DeviceMacroInputAction, DeviceHealth, DeviceSnapshot, DeviceSnapshotEntry, RailDevice} from '../../shared/device-rail'
 import {DeviceMacros} from './macros'
 import {DeviceMonitor, type ProbeResult} from './monitor'
-import {DeviceInputError, DeviceStore} from './store'
+import {definition, DeviceInputError, DeviceStore} from './store'
+import {checkStartupOwnership, DeviceStartupAttachments, startupIds} from './startup-attachments'
+import type {TermRailStartupFiles} from '../termrail/startup-files'
 
 const refreshIntervalMs = 30_000
 
@@ -14,7 +16,7 @@ export interface DeviceNotifications {
   open: () => void
 }
 
-export function createDeviceService(profile: string, onChange: ()=>void, notifications?: DeviceNotifications) {
+export function createDeviceService(profile: string, onChange: ()=>void, notifications?: DeviceNotifications, files?:TermRailStartupFiles) {
   const store = new DeviceStore(profile)
   let devices: Map<string, RailDevice>
   try {
@@ -24,6 +26,10 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     throw error
   }
 
+  const drafts = new DeviceStartupAttachments(files)
+  // Retry any interrupted file cleanup after successfully reading the authoritative database.
+  try { files?.discardUnreferenced(startupIds(devices.values())) }
+  catch { console.warn('사용하지 않는 장비 시작 파일을 정리하지 못했습니다.') }
   let closed = false
   let changePending = false
   function changed() {
@@ -80,11 +86,43 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     return {device, health:monitor.health(device.id), macroState:macros.state(device.id)}
   }
 
+  function cleanupUnusedAttachments(previous?:RailDevice) {
+    if (!previous || !files) return
+    const retained = startupIds(devices.values())
+    for (const macro of previous.macros) {
+      if (macro.startup && !retained.has(macro.startup.id)) {
+        try { files.discard(macro.startup.id) }
+        catch { console.warn('사용하지 않는 장비 시작 파일을 정리하지 못했습니다.') }
+      }
+    }
+  }
+
+  function commit(input:RailDevice) {
+    const device = store.save(input)
+    const previous = devices.get(device.id)
+    devices.set(device.id,device)
+    if (previous && (previous.host !== device.host || previous.port !== device.port)) {
+      macros.remove(device.id)
+    } else if (previous) {
+      const updated = new Map(device.macros.map(macro => [macro.id, macro]))
+      for (const macro of previous.macros) {
+        const next = updated.get(macro.id)
+        if (!next || next.commands !== macro.commands || next.startup?.id !== macro.startup?.id ||
+            next.requiresStartup !== macro.requiresStartup) macros.forgetMacro(device.id,macro.id)
+      }
+    }
+    cleanupUnusedAttachments(previous)
+    monitor.set(device)
+    changed()
+    return entry(device)
+  }
+
   return {
     snapshot(): DeviceSnapshot {
       ensureOpen()
       const saved = Array.from(devices.values())
       return {
+        consoleVersion:macros.console.version,
         devices:saved,
         health:Object.fromEntries(saved.map(({id}) => [id, monitor.health(id)])),
         macroState:Object.fromEntries(saved.map(({id}) => [id, macros.state(id)])),
@@ -92,20 +130,44 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     },
     save(value: unknown): DeviceSnapshotEntry {
       ensureOpen()
-      const device = store.save(value)
-      const previous = devices.get(device.id)
-      devices.set(device.id, device)
-      if (previous && (previous.host !== device.host || previous.port !== device.port)) {
-        macros.remove(device.id)
-      } else if (previous) {
-        const updated = new Map(device.macros.map(macro => [macro.id, macro.commands]))
-        for (const macro of previous.macros) {
-          if (updated.get(macro.id) !== macro.commands) macros.forgetMacro(device.id, macro.id)
-        }
+      const device = definition(value,true)
+      checkStartupOwnership(device,devices.get(device.id))
+      return commit(device)
+    },
+    pickStartup(deviceId:string, macroId:string, editorId:string, choose:()=>Promise<string|undefined>, current:()=>boolean) {
+      const device = registered(deviceId)
+      return drafts.pick(deviceId,macroId,editorId,choose,() => !closed && devices.get(deviceId) === device && current())
+    },
+    async saveWithStartup(value:unknown, macroId:string, editorId:string, current:()=>boolean) {
+      const device = definition(value,true)
+      const previous = registered(device.id)
+      checkStartupOwnership(device,previous)
+      const macro = device.macros.find(item => item.id === macroId)
+      if (!macro) throw new DeviceInputError('등록할 매크로를 확인하세요.')
+      return drafts.bind(device,macroId,editorId,() => !closed && devices.get(device.id) === previous && current(), ref => {
+        delete macro.requiresStartup
+        macro.startup = ref
+        return commit(device)
+      })
+    },
+    finishStartup(editorId:string) { drafts.finish(editorId) },
+    clearStartupDrafts() { drafts.clear() },
+    importDevices(values: RailDevice[]) {
+      ensureOpen()
+      if (values.some(device => device.id && macros.state(device.id).runs.some(run => run.finishedAt === undefined))) {
+        throw new DeviceInputError('실행 중인 장비의 매크로가 끝난 뒤 다시 가져오세요.')
       }
-      monitor.set(device)
+      const saved = store.saveBatch(values)
+      for (const device of saved) {
+        const previous = devices.get(device.id)
+        devices.set(device.id, device)
+        if (previous) {
+          macros.remove(device.id)
+          cleanupUnusedAttachments(previous)
+        }
+        monitor.set(device)
+      }
       changed()
-      return entry(device)
     },
     setFavorite(id: string, favorite: boolean): DeviceSnapshotEntry {
       const device = {...registered(id), favorite}
@@ -116,9 +178,10 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       return entry(device)
     },
     remove(id: string) {
-      registered(id)
+      const previous = registered(id)
       store.remove(id)
       devices.delete(id)
+      cleanupUnusedAttachments(previous)
       monitor.remove(id)
       macros.remove(id)
       changed()
@@ -139,11 +202,19 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       timer = startTimer()
       void monitor.resume()
     },
-    runMacro(id: string, macroId: string) {
+    runMacro(id: string, macroId: string, current = () => true) {
       const device = registered(id)
       const macro = device.macros.find(item => item.id === macroId)
       if (!macro) throw new DeviceInputError('등록된 매크로를 찾을 수 없습니다.')
-      macros.start(device, macro)
+      if (macro.requiresStartup) throw new DeviceInputError('시작 파일을 다시 선택하세요.')
+      if (!macro.startup) return macros.start(device, macro)
+      if (!files) throw new DeviceInputError('시작 파일을 열 수 없습니다.')
+      return files.resolve(macro.startup.id,device).catch(() => {
+        throw new DeviceInputError('이 장비의 시작 파일을 열 수 없습니다. 파일을 다시 선택하세요.')
+      }).then(startup => {
+        if (closed || devices.get(id) !== device || !current()) throw new DeviceInputError('장비가 변경되었거나 실행이 취소되었습니다.')
+        macros.start(device,macro,startup)
+      })
     },
     trust(id: string, runId: string, fingerprint: string) {
       registered(id)
@@ -153,6 +224,14 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       registered(id)
       macros.login(id, runId, username, password)
     },
+    consoleSince(after:number) {
+      ensureOpen()
+      return macros.console.since(after)
+    },
+    macroInput(id:string, runId:string, token:string, action:DeviceMacroInputAction, value?:string) {
+      registered(id)
+      macros.macroInput(id,runId,token,action,value)
+    },
     disconnect(id: string) {
       registered(id)
       macros.disconnect(id)
@@ -160,6 +239,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     close() {
       if (closed) return
       closed = true
+      drafts.clear()
       clearInterval(timer)
       monitor.close()
       macros.dispose()

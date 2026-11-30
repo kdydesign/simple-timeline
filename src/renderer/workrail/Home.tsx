@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, FolderOpen } from 'lucide-react'
+import { CalendarDays, FolderOpen } from 'lucide-react'
 import { toOrdinal } from '../../domain/date'
 import { useMemo, type ReactNode } from 'react'
 import type { ApiError, TimelineSnapshot } from '../../shared/types'
@@ -9,6 +9,7 @@ import { nodeActiveVersionLabel, nodeCanRecheck, nodeCapabilityReason, nodeDefau
   nodeInstalledVersions, nodeInventoryKnown, nodeOperationMessages, nodeProgress, platformScope, unknownInventory } from './nodePresentation'
 import { EnvironmentActions, ManagerBadge, type OpenEnvironment } from './NodeEnvironment'
 import { NodeOperationOverlay, NodeOperationStatus, NodeTooltip, NodeVersionAction } from './NodeVersionControls'
+import { HomeWidgetHeading, HomeWidgetFooter } from './HomeWidget'
 import { SharingWidget } from './SharingWidget'
 import { PostRailWidget, type HomePostRail, type PostRailResultTarget } from './PostRailWidget'
 import './home.css'
@@ -49,7 +50,7 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
   const today = useMemo(() => (snapshot?.schedules ?? [])
     .filter(schedule => schedule.startDate <= date && schedule.endDate >= date
       && (!revoked || (schedule.sharing !== 'member' && projects.get(schedule.projectId)?.sharing !== 'member')))
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.endDate.localeCompare(b.endDate)
+    .sort((a, b) => a.endDate.localeCompare(b.endDate) || a.startDate.localeCompare(b.startDate)
       || a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id)), [date, projects, revoked, snapshot])
   // During a change Main may temporarily return an empty inventory. Keep the
   // last confirmed readings visible until it has verified the outcome.
@@ -142,9 +143,9 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
           <button type="button" className="workrail-control workrail-primary workrail-home-node-link" onClick={() => onNode('overview')}>NodeRail 열기</button>
         </section>
         <div className="workrail-home-summaries">
-          <SharingWidget sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />
+          <SharingWidget onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />
           <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode} />
-          {postrail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult} />}
+          {postrail && onPostRail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult} />}
           {deviceWidget}
         </div>
       </div>
@@ -177,25 +178,27 @@ function ManagerFolderButton({ node }: { node: NodeManagement }) {
 function HomeNodeWidget({ node, inventory, working, onNode }: { node: NodeManagement; inventory: NodeManagement; working: boolean; onNode: OpenNode }) {
   const hasMessages = nodeOperationMessages(node).length > 0
   const showStatus = !!nodeProgress(node) || hasMessages
-  return <section className="workrail-surface workrail-widget workrail-node-widget" aria-label="Node 작업">
+  return <section className="workrail-surface workrail-widget workrail-node-widget" aria-labelledby="workrail-node-widget-heading">
     <div className="workrail-node-widget-body" inert={working} aria-busy={working || undefined}>
-      <header className="workrail-widget-heading">
-        <h3>Node 작업</h3>
+      <HomeWidgetHeading tool="node" id="workrail-node-widget-heading">
         {inventory.state?.supported && <span className="workrail-muted">{nodeEnvironmentLabel(inventory)}</span>}
-      </header>
-      {(working || !showStatus) && <HomeVersionList node={inventory} onNode={onNode} />}
+      </HomeWidgetHeading>
+      {(working || !showStatus) && <HomeVersionList node={inventory} />}
       {!working && <NodeOperationStatus node={node} showLogs />}
       {!working && hasMessages && <div className="workrail-widget-recovery">
         <button type="button" className="workrail-control" disabled={!nodeCanRecheck(node) || node.recheckPending}
           onClick={() => void node.refresh()}>다시 확인</button>
         <button type="button" className="workrail-link" onClick={() => onNode('overview')}>NodeRail에서 자세히 보기</button>
       </div>}
+      <HomeWidgetFooter tool="node" onOpen={() => onNode('installed')}>
+        {nodeInventoryKnown(inventory) && '설치된 버전 ' + inventory.state!.installedVersions.length + '개'}
+      </HomeWidgetFooter>
     </div>
     {working && <NodeOperationOverlay node={node} />}
   </section>
 }
 
-function HomeVersionList({ node, onNode }: { node: NodeManagement; onNode: OpenNode }) {
+function HomeVersionList({ node }: { node: NodeManagement }) {
   const { state } = node
   if (!nodeEnvironmentReady(node)) {
     return <p className="workrail-muted">{state?.supported === false ? platformScope : node.environment && !node.environment.running
@@ -209,16 +212,12 @@ function HomeVersionList({ node, onNode }: { node: NodeManagement; onNode: OpenN
   const wsl = node.environment?.kind === 'wsl2'
   const useReason = nodeCapabilityReason(state, 'use')
   return <>
-    <p className="workrail-muted">{wsl ? '이 WSL 사용자의 설치된 버전' : '설치된 버전'} {versions.length}개</p>
     <ul className="workrail-widget-versions" aria-label="설치된 버전">
       {versions.slice(0, maxNodeVersions).map(version => <li key={version}>
         <strong>{version}</strong><NodeVersionAction node={node} version={version} />
       </li>)}
     </ul>
     {useReason && <p className="workrail-muted">{useReason}</p>}
-    {versions.length > maxNodeVersions && <button type="button" className="workrail-link workrail-widget-more" onClick={() => onNode('installed')}>
-      외 {versions.length - maxNodeVersions}개 <ArrowRight aria-hidden="true" size={14} />
-    </button>}
-    {wsl && <p className="workrail-widget-meta">프로젝트의 .node-version 설정은 유지됩니다.</p>}
+    {wsl && <p className="workrail-muted">프로젝트의 .node-version 설정은 유지됩니다.</p>}
   </>
 }

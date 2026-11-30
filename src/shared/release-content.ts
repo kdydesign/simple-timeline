@@ -1,6 +1,14 @@
 export const releaseTypes={Feat:'기능 추가',Fix:'오류 수정',Perf:'성능 개선',Docs:'도움말·문서'} as const
 export interface ReleaseNote {version:string;summary:string;sections:{type:keyof typeof releaseTypes;items:string[]}[];notes?:string[]}
 export const releaseNotes:ReleaseNote[]=[
+ {version:'1.3.0',summary:'장비 시작 파일과 매크로, 서버 목록 이동',sections:[
+  {type:'Feat',items:[
+   'DeviceRail 매크로에 TermRail 형식의 시작 파일을 첨부할 수 있습니다. 장비의 추가 인증은 가려진 입력란에서 진행하고 준비된 셸에서 본문을 실행합니다.',
+   'DeviceRail 하단 console에서 매크로 실행과 오류를 확인하고, 등록 장비와 매크로를 JSON으로 내보내거나 선택해 가져올 수 있습니다.',
+   'Home에서 마감이 가까운 일정부터 표시합니다. 위젯 하단에서 각 메뉴를 열고 DeviceRail 즐겨찾기에서 SSH를 바로 열 수 있습니다.',
+  ]},
+  {type:'Fix',items:['장비 등록·수정에서 잘못된 입력을 해당 칸 아래 표시합니다. 매크로 실행 결과는 필요한 행을 눌러 펼칠 수 있습니다.']},
+ ]},
  {version:'1.2.0',summary:'DeviceRail 장비 상태와 SSH 작업',sections:[
   {type:'Feat',items:[
    '장비 등록·수정에서 장비 이상 알림을 켤 수 있습니다. SSH나 제품 서비스가 두 번 연속 실패하면 Windows 알림으로 알려 줍니다.',

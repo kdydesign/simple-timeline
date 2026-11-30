@@ -3,6 +3,7 @@ import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import type {DeviceCheck, DeviceHealth, DeviceMacro, RailDevice} from '../../shared/device-rail'
+import {deviceServiceUrlError} from '../../shared/device-validation'
 import {hostError} from '../../shared/termrail-endpoint'
 import type {ProbeResult} from './monitor'
 import {probeAxes, sameProbeTarget} from './probe-target'
@@ -36,16 +37,14 @@ function check(input: unknown): DeviceCheck {
   if (config.kind === 'tcp') return {kind:'tcp', port:port(config.port)}
   if (config.kind === 'http') {
     const url = text(config.url, '주소', 8192, true).trim()
-    const parsed = URL.parse(url)
-    if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
-      throw new DeviceInputError('제품 서비스에는 로그인 정보가 없는 HTTP(S) 주소를 입력하세요.')
-    }
+    const error = deviceServiceUrlError(url)
+    if (error) throw new DeviceInputError(error)
     return {kind:'http', url}
   }
   throw new DeviceInputError('제품 서비스 검사 방식을 확인하세요.')
 }
 
-function definition(input: unknown, creatingMacroIds: boolean): RailDevice {
+export function definition(input: unknown, creatingMacroIds: boolean): RailDevice {
   const value = object(input)
   const host = text(value.host, '호스트', 253, true).trim()
   const invalid = hostError(host)
@@ -59,7 +58,20 @@ function definition(input: unknown, creatingMacroIds: boolean): RailDevice {
     if (!id) id = randomUUID()
     if (ids.has(id)) throw new DeviceInputError('동일한 매크로가 중복되어 있습니다.')
     ids.add(id)
-    return {id, name:text(macro.name, '매크로 이름', 256, true).trim(), commands:text(macro.commands, '명령', 65536, true)}
+    if (macro.requiresStartup !== undefined && typeof macro.requiresStartup !== 'boolean')
+      throw new DeviceInputError('시작 파일 설정을 확인하세요.')
+    let startup: DeviceMacro['startup']
+    if (macro.startup !== undefined) {
+      const ref = object(macro.startup)
+      const refId = text(ref.id, '시작 파일 ID', 36, true)
+      const name = text(ref.name, '시작 파일명', 255, true)
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(refId) ||
+          /[\/\\\r\n]/u.test(name) || macro.requiresStartup) throw new DeviceInputError('시작 파일 설정을 확인하세요.')
+      startup = {id:refId, name}
+    }
+    return {id, name:text(macro.name, '매크로 이름', 256, true).trim(),
+      commands:text(macro.commands, '명령', 65536, !startup && !macro.requiresStartup),
+      ...(startup ? {startup} : macro.requiresStartup ? {requiresStartup:true} : {})}
   })
   return {
     id:text(value.id, '장비 ID', 128), name:text(value.name, '장비 이름', 256, true).trim(),
@@ -106,17 +118,22 @@ export class DeviceStore {
   }
 
   save(input: unknown): RailDevice {
-    const device = definition(input, true)
+    return this.saveBatch([input])[0]
+  }
+
+  saveBatch(inputs: unknown[]): RailDevice[] {
+    return this.transaction(() => inputs.map(input => this.write(definition(input, true))))
+  }
+
+  private write(device: RailDevice): RailDevice {
     if (device.id) {
-      this.transaction(() => {
-        const old = this.db.prepare('SELECT definition FROM devices WHERE id = ?').get(device.id)
-        if (typeof old?.definition !== 'string') throw new DeviceInputError('수정할 장비를 찾을 수 없습니다.')
-        const previous = definition(JSON.parse(old.definition), false)
-        this.db.prepare('UPDATE devices SET definition = ? WHERE id = ?').run(JSON.stringify(device), device.id)
-        for (const axis of probeAxes) {
-          if (!device.alertsEnabled || !sameProbeTarget(previous, device, axis)) this.clearIncident(device.id, axis)
-        }
-      })
+      const old = this.db.prepare('SELECT definition FROM devices WHERE id = ?').get(device.id)
+      if (typeof old?.definition !== 'string') throw new DeviceInputError('수정할 장비를 찾을 수 없습니다.')
+      const previous = definition(JSON.parse(old.definition), false)
+      this.db.prepare('UPDATE devices SET definition = ? WHERE id = ?').run(JSON.stringify(device), device.id)
+      for (const axis of probeAxes) {
+        if (!device.alertsEnabled || !sameProbeTarget(previous, device, axis)) this.clearIncident(device.id, axis)
+      }
     } else {
       device.id = randomUUID()
       this.db.prepare('INSERT INTO devices (id, definition) VALUES (?, ?)').run(device.id, JSON.stringify(device))

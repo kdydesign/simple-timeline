@@ -47,7 +47,7 @@ it('copies a sealed snapshot and returns only its name and reference', async () 
   const copy = readFileSync(join(dir, 'termrail-startup', ref.id))
   expect(copy.toString()).not.toContain('pa$()ss')
   const reopened = new TermRailStartupFiles(dir, vault)
-  expect(await reopened.resolve(ref.id, endpoint)).toEqual({username: 'alice', password: ' pa$()ss ', body: 'cd /tmp\npwd'})
+  expect(await reopened.resolve(ref.id, endpoint)).toEqual({username: 'alice', password: ' pa$()ss ', body: 'cd /tmp\npwd', interactive: true})
   for (const other of [{...endpoint, host:'other.example'}, {...endpoint, port:22}]) {
     await expect(reopened.resolve(ref.id, other)).rejects.toThrow('서버')
   }

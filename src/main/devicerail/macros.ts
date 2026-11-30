@@ -1,9 +1,14 @@
 import {createHash, randomUUID} from 'node:crypto'
 import {StringDecoder} from 'node:string_decoder'
 import {Client, type NextAuthHandler} from 'ssh2'
-import type {DeviceMacro, DeviceMacroRun, DeviceMacroState, RailDevice} from '../../shared/device-rail'
+import type {DeviceMacro, DeviceMacroInputAction, DeviceMacroRun, DeviceMacroState, RailDevice} from '../../shared/device-rail'
 import type {TermRailEndpoint} from '../../shared/termrail-ssh'
+import {SecretEcho} from '../termrail/secret-echo'
+import {TerminalSecretEcho} from '../termrail/terminal-secret-echo'
 import {SshHostKeys} from '../termrail/ssh-host-keys'
+import type {TermRailStartup} from '../termrail/startup-files'
+import {DeviceConsoleBuffer} from './console-buffer'
+import {InteractiveMacroShell} from './interactive-shell'
 import {macroScript} from './macro-script'
 
 export class DeviceMacroError extends Error {}
@@ -18,29 +23,55 @@ class MacroConnection {
   private authenticate?: NextAuthHandler
   private deadline?: NodeJS.Timeout
   private outputUpdate?: NodeJS.Timeout
-  private pending?: {run:DeviceMacroRun; commands:string; signal?:string}
+  private pending?: {run:DeviceMacroRun; commands:string; signal?:string; fileId?:string; startup?:TermRailStartup}
+  private shell?:InteractiveMacroShell
+  private prepared?:InteractiveMacroShell
+  private readonly sshEcho = new Map<'stdout'|'stderr'|'error', SecretEcho[]>()
+  private terminalEcho:TerminalSecretEcho[] = []
+  private lastPhase?:DeviceMacroRun['phase']
   account?: string
 
   constructor(
     readonly endpoint: TermRailEndpoint,
     private readonly keys: SshHostKeys,
-    private readonly changed: () => void,
+    private readonly notify: () => void,
+    private readonly console:DeviceConsoleBuffer,
     private readonly removed: () => void,
   ) {}
 
   get active() {return this.pending?.run}
 
-  reusable(device:RailDevice) {
-    if (device.host !== this.endpoint.host || device.port !== this.endpoint.port || !this.account) return false
-    try {return this.keys.get() === this.fingerprint}
+  private changed() {
+    const run = this.active
+    if (run && run.phase !== this.lastPhase) {
+      this.console.write(run)
+      this.lastPhase = run.phase
+    }
+    this.notify()
+  }
+
+  forgetMacro(macroId:string) {
+    if (this.prepared?.macroId === macroId) this.prepared.dispose()
+  }
+
+  private trusted() {
+    try {return !!this.fingerprint && this.keys.get() === this.fingerprint}
     catch {return false}
   }
 
-  start(run:DeviceMacroRun, commands:string) {
-    this.pending = {run,commands}
+  reusable(device:RailDevice, username?:string) {
+    if (username && this.account !== username) return false
+    if (device.host !== this.endpoint.host || device.port !== this.endpoint.port || !this.account) return false
+    return this.trusted()
+  }
+
+  start(run:DeviceMacroRun, commands:string, fileId?:string, startup?:TermRailStartup) {
+    this.pending = {run,commands,fileId,startup}
+    this.lastPhase = undefined
+    this.changed()
     if (this.account) return this.execute()
     this.arm(30_000, 'SSH 연결 시간이 초과되었습니다.')
-    this.client.on('error', () => this.close('SSH 연결 또는 인증에 실패했습니다.'))
+    this.client.on('error', error => this.close(this.errorText(error)))
     this.client.once('close', () => this.close('SSH 연결이 종료되었습니다.'))
     this.client.on('change password', () => this.close('서버에서 비밀번호 변경을 요구했습니다.'))
     this.client.once('ready', () => {
@@ -74,11 +105,16 @@ class MacroConnection {
           if (!this.fingerprint || run.account || this.authenticate) return this.close('SSH 인증에 실패했습니다.')
           this.authenticate = next
           run.phase = 'login'
+          if (this.pending?.startup) {
+            const {username,password} = this.pending.startup
+            this.login(run.id,username,password)
+            return
+          }
           this.arm(120_000, '로그인 입력 시간이 초과되었습니다.')
           this.changed()
         },
       })
-    } catch {this.close('SSH 서버에 연결할 수 없습니다.')}
+    } catch (error) {this.close(error instanceof Error ? this.errorText(error) : 'SSH 서버에 연결할 수 없습니다.')}
   }
 
   trust(id:string, fingerprint:string) {
@@ -111,6 +147,12 @@ class MacroConnection {
     run.account = username
     run.phase = 'connecting'
     this.arm(30_000, 'SSH 인증 응답 시간이 초과되었습니다.')
+    // Each independent stream can split a credential at a different byte boundary.
+    const protectedText = [password,username,'workrail-user:','workrail-password:'].filter(Boolean)
+    this.terminalEcho = protectedText.map(text => new TerminalSecretEcho(text))
+    for (const stream of ['stdout','stderr','error'] as const) {
+      this.sshEcho.set(stream,protectedText.map(text => new SecretEcho(text)))
+    }
     const secret = Buffer.from(password)
     try {
       // ssh2 encodes password bytes synchronously, but its declaration only accepts string.
@@ -121,6 +163,76 @@ class MacroConnection {
     this.changed()
   }
 
+  private publishable(stream:'stdout'|'stderr'|'error', chunk:Buffer):Buffer {
+    let safe = chunk
+    for (const filter of this.sshEcho.get(stream) ?? []) safe = filter.push(safe)
+    return safe
+  }
+
+  private errorText(error:Error) {
+    const code:unknown = 'code' in error ? error.code : undefined
+    const detail = (typeof code === 'string' || typeof code === 'number' ? code + ' · ' : '') + error.message
+    const sanitized = this.publishable('error',Buffer.from(detail)).toString('utf8')
+    return this.shell?.protectError(sanitized) ?? sanitized
+  }
+
+  macroInput(id:string, token:string, action:DeviceMacroInputAction, value?:string) {
+    if (this.active?.id !== id || !this.shell) throw stale()
+    if (!this.trusted()) {
+      this.close('호스트 키를 확인할 수 없습니다. 다시 연결하세요.')
+      throw stale()
+    }
+    if (!this.shell.input(id,token,action,value)) throw stale()
+  }
+
+  private interactive(run:DeviceMacroRun, fileId:string, startup:TermRailStartup, commands:string) {
+    if (commands.trim() && this.prepared?.canReuse(fileId)) {
+      this.shell = this.prepared
+      this.arm(300_000,'실행 제한 시간 초과 · 결과 확인 필요')
+      this.shell.start(run,commands)
+      this.changed()
+      return
+    }
+    if (commands.trim()) this.prepared?.dispose()
+    this.client.shell({term:'xterm-256color',rows:24,cols:80}, (error,channel) => {
+      if (this.closed || this.active !== run) return channel?.destroy()
+      if (error) return this.finish('failed',this.errorText(error))
+      const shell = new InteractiveMacroShell(fileId,run.macroId,channel,{
+        changed:() => this.changed(),
+        authorized:() => this.trusted(),
+        publishable:(chunk,stderr) => {
+          let safe = chunk
+          for (const filter of this.terminalEcho) safe = filter.push(safe,stderr)
+          return safe
+        },
+        errorText:error => this.errorText(error),
+        output:(text,isError) => {
+          const current = this.active
+          if (!current || this.shell !== shell) return
+          // A PTY merges the streams. Keep the same ordering in the result and console.
+          const room = 32 * 1024 - current.stdout.length
+          current.stdout += text.slice(0,room)
+          if (text.length > room) current.truncated = true
+          this.console.write(current,text,isError)
+        },
+        finish:(phase,message,isError) => {
+          if (this.shell !== shell) return
+          this.shell = undefined
+          this.finish(phase,message,isError)
+        },
+        invalidated:() => {
+          if (this.prepared === shell) this.prepared = undefined
+          if (this.shell === shell) this.shell = undefined
+        },
+      })
+      this.shell = shell
+      if (commands.trim()) this.prepared = shell
+      this.arm(300_000,'실행 제한 시간 초과 · 결과 확인 필요')
+      shell.start(run,commands,startup)
+      this.changed()
+    })
+  }
+
   private execute() {
     const pending = this.pending
     if (!pending || this.closed) return
@@ -129,32 +241,45 @@ class MacroConnection {
     run.fingerprint = this.fingerprint
     this.arm(30_000, '원격 셸을 여는 시간이 초과되었습니다.')
     try {
+      if (pending.fileId && pending.startup) {
+        const startup = pending.startup
+        delete pending.startup
+        return this.interactive(run,pending.fileId,startup,commands)
+      }
       // Reserve the channel before sending any commands. Each exec gets a fresh non-interactive shell.
       this.client.exec('sh -se', (error, channel) => {
         if (this.pending !== pending || this.closed) return channel?.destroy()
-        if (error) return this.finish('failed', '원격 셸을 열 수 없습니다.')
+        if (error) return this.finish('failed', this.errorText(error))
         run.phase = 'running'
         this.arm(300_000, '실행 제한 시간 초과 · 결과 확인 필요')
         for (const stream of ['stdout','stderr'] as const) {
           const readable = stream === 'stdout' ? channel : channel.stderr
           const decoder = new StringDecoder('utf8')
+          const consoleDecoder = new StringDecoder('utf8')
           let remaining = 32 * 1024
           readable.on('data', (chunk:Buffer) => {
             if (this.pending !== pending) return
-            const size = Math.min(remaining, chunk.length)
-            const firstTruncation = !run.truncated && chunk.length > size
-            if (chunk.length > size) run.truncated = true
+            const safe = this.publishable(stream,chunk)
+            const output = consoleDecoder.write(safe)
+            if (output) this.console.write(run,output,stream === 'stderr')
+            const size = Math.min(remaining, safe.length)
+            const firstTruncation = !run.truncated && safe.length > size
+            if (safe.length > size) run.truncated = true
             if (size) {
               remaining -= size
-              run[stream] += decoder.write(chunk.subarray(0, size))
+              run[stream] += decoder.write(safe.subarray(0,size))
             }
-            if ((size || firstTruncation) && !this.outputUpdate) {
+            if ((output || firstTruncation) && !this.outputUpdate) {
               this.outputUpdate = setTimeout(() => {this.outputUpdate = undefined; this.changed()}, 150)
               this.outputUpdate.unref()
             }
           })
-          readable.once('end', () => {run[stream] += decoder.end()})
-          readable.on('error', () => {if (this.pending === pending) this.close(unknownResult)})
+          readable.once('end', () => {
+            run[stream] += decoder.end()
+            const tail = consoleDecoder.end()
+            if (tail) this.console.write(run,tail,stream === 'stderr')
+          })
+          readable.on('error', error => {if (this.pending === pending) this.close(this.errorText(error))})
         }
         channel.once('exit', (code:number|null, signal?:string) => {
           if (this.pending !== pending) return
@@ -167,10 +292,11 @@ class MacroConnection {
         channel.end(macroScript(commands))
         this.changed()
       })
-    } catch {this.close('원격 셸을 열 수 없습니다.')}
+    } catch (error) {this.close(error instanceof Error ? this.errorText(error) : '원격 셸을 열 수 없습니다.')}
   }
 
   private finishWithExitStatus() {
+    if (this.pending?.fileId) return false
     const code = this.active?.exitCode
     if (typeof code === 'number') this.finish(code === 0 ? 'succeeded' : 'failed', '종료 코드 ' + code)
     else if (this.pending?.signal) this.finish('failed', '종료 신호 ' + this.pending.signal)
@@ -184,9 +310,15 @@ class MacroConnection {
     this.deadline.unref()
   }
 
-  private finish(phase:DeviceMacroRun['phase'], message:string) {
+  private finish(phase:DeviceMacroRun['phase'], message:string, error = phase === 'failed') {
     const run = this.active
-    if (run) Object.assign(run, {phase,message,finishedAt:Date.now()})
+    if (run) {
+      delete run.inputToken
+      delete run.canConfirmReady
+      delete run.promptOutput
+      Object.assign(run, {phase,message,finishedAt:Date.now()})
+      this.console.write(run,message,error)
+    }
     this.pending = undefined
     clearTimeout(this.outputUpdate)
     this.outputUpdate = undefined
@@ -201,15 +333,22 @@ class MacroConnection {
     this.approve = undefined
     this.authenticate = undefined
     this.account = undefined
+    this.shell?.dispose()
+    this.prepared?.dispose()
     this.client.destroy()
+    for (const filters of this.sshEcho.values()) for (const filter of filters) filter.dispose()
+    this.sshEcho.clear()
+    for (const filter of this.terminalEcho) filter.dispose()
+    this.terminalEcho = []
     if (this.finishWithExitStatus()) return
-    if (this.active?.phase === 'running')
-      this.finish('uncertain', message.includes('시간 초과') ? message : unknownResult)
+    if (this.active && ['running','input','debug-password'].includes(this.active.phase) && (!cancelled || !this.pending?.fileId))
+      this.finish('uncertain', message === 'SSH 연결이 종료되었습니다.' ? unknownResult : message, true)
     else this.finish(cancelled ? 'cancelled' : 'failed', message)
   }
 }
 
 export class DeviceMacros {
+  readonly console = new DeviceConsoleBuffer()
   private readonly connections = new Map<string, MacroConnection>()
   private readonly results = new Map<string, Map<string, DeviceMacroRun>>()
   private disposed = false
@@ -220,14 +359,15 @@ export class DeviceMacros {
     return {account:this.connections.get(deviceId)?.account, runs:Array.from(this.results.get(deviceId)?.values() ?? [], run => ({...run}))}
   }
 
-  start(device:RailDevice, macro:DeviceMacro) {
+  start(device:RailDevice, macro:DeviceMacro, startup?:TermRailStartup) {
+    if (!!macro.startup !== !!startup || macro.requiresStartup && !startup) throw new DeviceMacroError('시작 파일을 다시 선택하세요.')
     if (this.disposed) throw new DeviceMacroError('앱이 종료 중입니다.')
     let connection = this.connections.get(device.id)
     if (connection?.active) throw new DeviceMacroError('이 장비에서 이미 매크로를 실행하고 있습니다.')
-    if (!connection?.reusable(device)) {
+    if (!connection?.reusable(device,startup?.username)) {
       connection?.close()
       const endpoint = {host:device.host, port:device.port}
-      connection = new MacroConnection(endpoint, new SshHostKeys(this.pinFile,endpoint), this.changed,
+      connection = new MacroConnection(endpoint, new SshHostKeys(this.pinFile,endpoint), this.changed, this.console,
         () => this.connections.delete(device.id))
       this.connections.set(device.id,connection)
     }
@@ -240,7 +380,7 @@ export class DeviceMacros {
     results.delete(macro.id)
     results.set(macro.id,run)
     this.results.set(device.id,results)
-    connection.start(run,macro.commands)
+    connection.start(run,macro.commands,macro.startup?.id,startup)
     this.changed()
     return run.id
   }
@@ -257,12 +397,19 @@ export class DeviceMacros {
     connection.login(runId,username,password)
   }
 
+  macroInput(deviceId:string, runId:string, token:string, action:DeviceMacroInputAction, value?:string) {
+    const connection = this.connections.get(deviceId)
+    if (!connection) throw stale()
+    connection.macroInput(runId,token,action,value)
+  }
+
   disconnect(deviceId:string) {
     this.connections.get(deviceId)?.close('사용자가 연결을 해제했습니다.', true)
   }
 
   forgetMacro(deviceId:string, macroId:string) {
     if (this.connections.get(deviceId)?.active?.macroId === macroId) this.disconnect(deviceId)
+    this.connections.get(deviceId)?.forgetMacro(macroId)
     this.results.get(deviceId)?.delete(macroId)
   }
 

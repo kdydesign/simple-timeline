@@ -5,6 +5,10 @@ const conventionalPrompt = /^(?:[\w.-]+@[\w.-]+:[~/][\p{L}\p{N}._~+/-]*|\[[\w.-]
 const maxLine = 4096
 const maxOutput = 1024 * 1024
 
+export function isStartupPasswordPrompt(line: string): boolean {
+  return /(?:\b(?:password|passphrase)(?: for [^:\r\n]{1,100})?|비밀번호(?:를?\s*입력(?:하세요)?)?)\s*[:：?？]\s*$/iu.test(line)
+}
+
 function asksForInput(line: string): boolean {
   // user@host: can be the first packet of a conventional PS1.
   return /[?？](?:\s*(?:\[[^\]]*\]|\([^)]*\)))?\s*$/.test(line)

@@ -5,8 +5,8 @@ import type { DeviceMacroRun } from '../../src/shared/device-rail'
 import { device, observation, setup, snapshot } from './devicerail-fixture'
 
 it('shows separate observations, stale times and unconfigured services and opens favorites without running a command', async () => {
-  const { open, api } = setup()
-  const home = within(screen.getByRole('region', { name: '서버 상태 즐겨찾기' }))
+  const { open, api, ssh } = setup()
+  const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   const list = within(await screen.findByRole('table', { name: '등록 장비' }))
   expect(home.getByText('SSH 가능')).toBeVisible()
   expect(home.getByText('서비스 불가')).toBeVisible()
@@ -15,6 +15,9 @@ it('shows separate observations, stale times and unconfigured services and opens
   fireEvent.click(list.getByRole('button', { name: '대기 장비' }))
   expect(screen.getByRole('heading', { name: '대기 장비' })).toBeVisible()
   expect(within(list.getByRole('row', {name:/대기 장비/})).getByText('미설정')).toBeVisible()
+  fireEvent.click(home.getByRole('button', { name: '검증 API SSH 열기' }))
+  expect(ssh).toHaveBeenCalledExactlyOnceWith(device)
+  expect(open).not.toHaveBeenCalled()
   fireEvent.click(home.getByRole('button', { name: '검증 API' }))
   expect(open).toHaveBeenCalledOnce()
   expect(screen.getByRole('heading', { name: '검증 API' })).toBeVisible()
@@ -28,9 +31,9 @@ it('shows at most five favorite servers in saved order and promotes the next one
     value.devices.push({ ...device, id: name, name })
   }
   const { changed, open } = setup(value)
-  const home = within(screen.getByRole('region', { name: '서버 상태 즐겨찾기' }))
+  const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   const favorites = within(await home.findByRole('list'))
-  const names = () => favorites.getAllByRole('button').map(button => button.textContent)
+  const names = () => favorites.getAllByRole('listitem').map(row => row.querySelector('button')?.textContent)
   expect(names()).toEqual(['검증 API', '서버 2', '서버 3', '서버 4', '서버 5'])
   value.devices = value.devices.map(item => item.id === device.id ? { ...item, favorite: false } : item)
   changed()
@@ -57,7 +60,7 @@ it('shows a favorite save error in Home with the last saved server still visible
   const table = within(await screen.findByRole('table', {name: '등록 장비'}))
   api.setFavorite.mockRejectedValueOnce(new Error('즐겨찾기를 저장할 수 없습니다.'))
   fireEvent.click(table.getByRole('button', {name: device.name + ' 즐겨찾기 해제'}))
-  const home = within(screen.getByRole('region', {name: '서버 상태 즐겨찾기'}))
+  const home = within(screen.getByRole('region', {name: 'DeviceRail 즐겨찾기'}))
   expect(await home.findByRole('alert')).toHaveTextContent('즐겨찾기를 저장할 수 없습니다.')
   expect(home.getByRole('button', {name: device.name})).toBeVisible()
 })
@@ -227,7 +230,7 @@ it('saves macros and favorites independently, preserves the device on cancelled 
   await screen.findByRole('heading', {name:device.name})
   const table = within(screen.getByRole('table', {name:'등록 장비'}))
   fireEvent.click(table.getByRole('button', {name:device.name + ' 즐겨찾기 해제'}))
-  const home = within(screen.getByRole('region', {name:'서버 상태 즐겨찾기'}))
+  const home = within(screen.getByRole('region', {name:'DeviceRail 즐겨찾기'}))
   await waitFor(() => expect(home.queryByRole('button', {name:device.name})).toBeNull())
   fireEvent.click(screen.getByRole('button', {name:'매크로 추가'}))
   let form = within(screen.getByRole('dialog', {name:'매크로 추가'}))
@@ -274,6 +277,7 @@ it('binds changed host-key approval to the pending fingerprint and shows uncerta
   await waitFor(() => expect(screen.queryByRole('form', {name:'호스트 키 확인'})).toBeNull())
   const history = within(screen.getByRole('region', {name:'매크로 실행 기록'}))
   expect(history.getByText('결과 확인 필요', { selector: 'summary *' })).toBeVisible()
+  fireEvent.click(history.getByText('결과 확인 필요', { selector: 'summary *' }))
   expect(await screen.findByText('일부 출력')).toBeVisible()
   expect(screen.getByText('출력이 길어 일부만 표시합니다.')).toBeVisible()
   expect(within(screen.getByRole('region', {name:'SSH 검사 결과'})).getByText('가능')).toBeVisible()
@@ -285,7 +289,7 @@ it('counts a device with two failures once and includes non-favorites in the Hom
   value.health.qa = { ssh:observation('failed'), service:observation('failed') }
   value.health.second = { ssh:observation('failed'), service:observation('unconfigured') }
   const {changed} = setup(value)
-  const home = within(screen.getByRole('region', {name:'서버 상태 즐겨찾기'}))
+  const home = within(screen.getByRole('region', {name:'DeviceRail 즐겨찾기'}))
   expect(await home.findByText('전체 장비 중 점검 필요 2대')).toBeVisible()
   expect(screen.getByText('등록 장비 2대 · 점검 필요 2대')).toBeVisible()
   value.health.qa = {ssh:observation('ok'), service:observation('unknown', null)}
@@ -293,4 +297,68 @@ it('counts a device with two failures once and includes non-favorites in the Hom
   changed()
   expect(await home.findByText('전체 장비 중 점검 필요 0대')).toBeVisible()
   expect(screen.getByText('등록 장비 2대 · 점검 필요 0대')).toBeVisible()
+})
+
+it('routes masked debug input and manual commands to the prompt on their own macro row', async () => {
+  const value = snapshot()
+  const run: DeviceMacroRun = {id:'run', deviceId:'qa', macroId:'info', macroName:'작업 경로',
+    deviceName:device.name, host:device.host, port:22, startedAt:Date.now(), phase:'debug-password',
+    inputToken:'password-step', promptOutput:'Debug Password:', stdout:'', stderr:'', truncated:false}
+  value.macroState.qa = {runs:[run]}
+  const {api, changed} = setup(value)
+  const prompt = await screen.findByRole('form', {name:'디버그 비밀번호 대기'})
+  expect(prompt.closest('li')).toHaveTextContent('작업 경로')
+  const secret = within(prompt).getByLabelText('디버그 비밀번호')
+  expect(secret).toHaveAttribute('type', 'password')
+  expect(within(prompt).queryByRole('button', {name:'셸 준비 확인'})).toBeNull()
+  fireEvent.change(secret, {target:{value:'fixture-secret'}})
+  fireEvent.click(within(prompt).getByRole('button', {name:'비밀번호 보내기'}))
+  expect(api.macroInput).toHaveBeenCalledWith('qa','run','password-step','password','fixture-secret')
+  expect(secret).toHaveValue('')
+  value.macroState.qa = {runs:[{...run, phase:'input', inputToken:'review-step', canConfirmReady:true,
+    promptOutput:'Select mode>'}]}
+  changed()
+  const manual = await screen.findByRole('form', {name:'입력 대기'})
+  expect(within(manual).getByText('Select mode>')).toBeVisible()
+  fireEvent.click(within(manual).getByRole('button', {name:'비밀번호 입력'}))
+  const masked = within(manual).getByLabelText('디버그 비밀번호')
+  expect(masked).toHaveAttribute('type','password')
+  fireEvent.change(masked,{target:{value:'fixture-pin'}})
+  fireEvent.click(within(manual).getByRole('button', {name:'비밀번호 보내기'}))
+  await waitFor(() => expect(api.macroInput).toHaveBeenCalledWith('qa','run','review-step','password','fixture-pin'))
+  await waitFor(() => expect(within(manual).getByRole('button',{name:'일반 명령 입력'})).toBeEnabled())
+  fireEvent.click(within(manual).getByRole('button',{name:'일반 명령 입력'}))
+  expect(within(manual).getByLabelText('일반 명령 한 줄')).toHaveValue('')
+  fireEvent.change(within(manual).getByLabelText('일반 명령 한 줄'), {target:{value:'version'}})
+  fireEvent.click(within(manual).getByRole('button', {name:'한 줄 보내기'}))
+  expect(api.macroInput).toHaveBeenCalledWith('qa','run','review-step','line','version')
+  await waitFor(() => expect(within(manual).getByRole('button', {name:'셸 준비 확인'})).toBeEnabled())
+  fireEvent.click(within(manual).getByRole('button', {name:'셸 준비 확인'}))
+  expect(api.macroInput).toHaveBeenCalledWith('qa','run','review-step','ready',undefined)
+  await waitFor(() => expect(within(manual).getByRole('button', {name:'취소'})).toBeEnabled())
+  fireEvent.click(within(manual).getByRole('button', {name:'취소'}))
+  expect(api.macroInput).toHaveBeenCalledWith('qa','run','review-step','cancel',undefined)
+})
+
+it('opens the footer console with ordered raw chunks, preserves line endings and marks errors', async () => {
+  const value = snapshot()
+  const {api, changed} = setup(value)
+  const entry = {id:1, at:Date.now(), runId:'run', deviceName:device.name, macroName:'작업 경로',
+    phase:'running', text:'line one\r\nleft', error:false} as const
+  api.consoleSince.mockResolvedValueOnce({firstId:1, entries:[entry]})
+  const toggle = await screen.findByRole('button', {name:'console'})
+  expect(toggle).toHaveAttribute('aria-expanded','false')
+  expect(api.consoleSince).not.toHaveBeenCalled()
+  fireEvent.click(toggle)
+  const log = await screen.findByRole('region', {name:'console 로그'})
+  await waitFor(() => expect(log.textContent).toContain('실행 중\nline one\r\nleft'))
+  api.consoleSince.mockResolvedValueOnce({firstId:1, entries:[{...entry,id:2,text:' right\nremote error\n',error:true}]})
+  value.consoleVersion = 2
+  changed()
+  await waitFor(() => expect(log.textContent).toContain('line one\r\nleft right\nremote error\n'))
+  expect(api.consoleSince).toHaveBeenLastCalledWith(1)
+  expect(log.querySelector('[data-error="true"]')?.textContent).toBe(' right\nremote error\n')
+  fireEvent.keyDown(log,{key:'Escape'})
+  expect(screen.queryByRole('region', {name:'console 로그'})).toBeNull()
+  expect(toggle).toHaveFocus()
 })

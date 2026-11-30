@@ -1,8 +1,8 @@
 import {Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
-import type {TermRailSshApi, TermRailSshRead} from '../../shared/termrail-ssh'
+import {startupInputBlocked, type TermRailSshApi, type TermRailSshRead} from '../../shared/termrail-ssh'
 
-export type TerminalStatus = Pick<TermRailSshRead, 'phase' | 'host' | 'port' | 'fingerprint' | 'previousFingerprint' | 'message' | 'startupInput'>
+export type TerminalStatus = Pick<TermRailSshRead, 'phase' | 'host' | 'port' | 'fingerprint' | 'previousFingerprint' | 'message' | 'startupInput' | 'startupRevision' | 'startupCanConfirm'>
 export const initialStatus: TerminalStatus = {phase: 'connecting', host: '', port: 22}
 
 const terminalTheme = (doc: Document) => doc.documentElement.dataset.theme === 'dark'
@@ -81,12 +81,16 @@ class SessionTerminal {
   }
 
   private send(bytes: Uint8Array) {
-    if (this.status.phase !== 'connected') return
+    if (this.status.phase !== 'connected' || this.term.options.disableStdin) return
     this.writes = this.writes.then(async () => {
       for (let offset = 0; offset < bytes.length && !this.disposed && this.status.phase === 'connected'; offset += 65536) {
         await this.api.write(this.sessionId, bytes.subarray(offset, offset + 65536))
       }
-    }).catch(() => this.fail())
+    }).catch(error => {
+      // A device challenge can arrive between a keystroke and the IPC call.
+      // The main process checks the current phase; polling refreshes the pane.
+      if (!(error instanceof Error && error.message.includes(startupInputBlocked))) this.fail()
+    })
   }
 
   private fail() {
@@ -103,21 +107,25 @@ class SessionTerminal {
       const frame = await this.api.read(this.sessionId, this.cursor)
       if (this.disposed || this.bridgeFailed) return
       const previous = this.status
-      const {phase, host, port, fingerprint, previousFingerprint, message, startupInput} = frame
-      const changed = phase !== previous.phase || startupInput !== previous.startupInput || host !== previous.host || port !== previous.port ||
+      const {phase, host, port, fingerprint, previousFingerprint, message, startupRevision, startupCanConfirm} = frame
+      const backlog = frame.more && !!frame.startupInput
+      const startupInput = backlog ? 'waiting' : frame.startupInput
+      this.term.options.disableStdin = backlog || phase !== 'connected' || startupInput === 'password' ||
+        startupInput === 'verifying' || startupInput === 'confirm'
+      const changed = startupCanConfirm !== previous.startupCanConfirm || phase !== previous.phase ||
+        startupRevision !== previous.startupRevision || startupInput !== previous.startupInput || host !== previous.host || port !== previous.port ||
         message !== previous.message || fingerprint !== previous.fingerprint || previousFingerprint !== previous.previousFingerprint
       if (changed) {
-        this.status = {phase, host, port, fingerprint, previousFingerprint, message, startupInput}
-        this.term.options.disableStdin = phase !== 'connected'
+        this.status = {phase, host, port, fingerprint, previousFingerprint, message, startupInput, startupRevision, startupCanConfirm}
       }
       if (frame.truncated) {
         this.term.reset()
         this.truncated = true
       }
-      if (changed || frame.truncated) this.listener?.(this.status, this.truncated)
       this.resize(this.term.cols, this.term.rows)
       if (frame.data.length) await new Promise<void>(done => this.term.write(frame.data, done))
       if (this.disposed || this.bridgeFailed) return
+      if (changed || frame.truncated) this.listener?.(this.status, this.truncated)
       this.cursor = frame.nextCursor
       if (frame.more) void this.read()
       else if (phase !== 'closed' && phase !== 'failed') this.timer = setTimeout(() => void this.read(), 75)

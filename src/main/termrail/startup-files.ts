@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
-import {closeSync, constants, mkdirSync, openSync, rmSync, writeFileSync, fsyncSync} from 'node:fs'
-import {open} from 'node:fs/promises'
+import {closeSync, mkdirSync, readdirSync, openSync, rmSync, writeFileSync, fsyncSync} from 'node:fs'
+import {readBounded} from '../bounded-file'
 import {basename, join} from 'node:path'
 import {isTermRailEndpoint, type TermRailEndpoint, type TermRailStartupRef} from '../../shared/termrail-ssh'
 import type {SecretVault} from '../sharing/secrets'
@@ -9,6 +9,7 @@ export interface TermRailStartup {
   username: string
   password: string
   body: string
+  interactive?: boolean
 }
 
 export interface StagedStartupFile {
@@ -16,6 +17,7 @@ export interface StagedStartupFile {
   encrypted: Buffer
 }
 
+const startupIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 const sourceLimit = 64 * 1024
 const formatError = () => Error('시작 파일의 UTF-8 형식과 첫 두 줄의 아이디·비밀번호를 확인하세요.')
 
@@ -28,35 +30,15 @@ function parseSource(text: string): TermRailStartup {
   return {username, password, body: normalized.slice(headers[0].length)}
 }
 
-async function readBounded(file: string, limit: number) {
-  const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK)
-  try {
-    const stat = await handle.stat()
-    if (!stat.isFile() || stat.size > limit) throw Error()
-    // One extra byte detects a file growing between stat and read without unbounded allocation.
-    const data = Buffer.alloc(stat.size + 1)
-    let offset = 0
-    while (offset < data.length) {
-      const {bytesRead} = await handle.read(data, offset, data.length - offset, null)
-      if (!bytesRead) break
-      offset += bytesRead
-    }
-    if (offset !== stat.size) throw Error()
-    return data.subarray(0, offset)
-  } finally {
-    await handle.close()
-  }
-}
-
 export class TermRailStartupFiles {
   private readonly directory: string
 
-  constructor(profile: string, private readonly vault: SecretVault) {
-    this.directory = join(profile, 'termrail-startup')
+  constructor(profile: string, private readonly vault: SecretVault, directory: 'devicerail-startup'|'termrail-startup' = 'termrail-startup') {
+    this.directory = join(profile, directory)
   }
 
   private file(id: unknown) {
-    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(id))
+    if (typeof id !== 'string' || !startupIdPattern.test(id))
       throw Error('잘못된 시작 파일입니다.')
     return join(this.directory, id)
   }
@@ -93,7 +75,7 @@ export class TermRailStartupFiles {
     try {
       await this.requireProtection()
       const {result: text} = await this.vault.decryptStringAsync(draft.encrypted)
-      const encrypted = await this.vault.encryptStringAsync(JSON.stringify({id, host: endpoint.host, port: endpoint.port, text}))
+      const encrypted = await this.vault.encryptStringAsync(JSON.stringify({id, host: endpoint.host, port: endpoint.port, text, interactive: true}))
       if (!current()) throw Error()
       mkdirSync(this.directory, {recursive: true, mode: 0o700})
       const fd = openSync(file, 'wx', 0o600)
@@ -123,9 +105,21 @@ export class TermRailStartupFiles {
       const record = JSON.parse(result)
       if (record.id !== id || record.host !== endpoint.host || record.port !== endpoint.port ||
           typeof record.text !== 'string' || Buffer.byteLength(record.text) > sourceLimit) throw Error()
-      return parseSource(record.text)
+      const startup = parseSource(record.text)
+      if (record.interactive === true) startup.interactive = true
+      return startup
     } catch {
       throw Error('이 서버의 시작 파일을 열 수 없습니다. 파일을 다시 등록하세요.')
+    }
+  }
+
+  // DeviceRail commits references in SQLite. Reap copies left across an interrupted commit.
+  discardUnreferenced(retained: ReadonlySet<string>) {
+    let ids: string[]
+    try { ids = readdirSync(this.directory) }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error }
+    for (const id of ids) {
+      if (startupIdPattern.test(id) && !retained.has(id)) this.discard(id)
     }
   }
 

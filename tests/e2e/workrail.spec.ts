@@ -11,9 +11,19 @@ test.describe('Home launch', () => {
     await expect(page.getByRole('heading', { name: 'WorkRail' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '오늘의 일정' })).toBeVisible()
     await expect(page.getByRole('button', { name: '설정', exact: true })).toBeEnabled()
+    for (const [name, tool] of [['PlanRail 상태', 'PlanRail'], ['Node 작업', 'NodeRail'],
+      ['PostRail 즐겨찾기', 'PostRail'], ['DeviceRail 즐겨찾기', 'DeviceRail']]) {
+      const widget = page.getByRole('region', {name, exact:true})
+      const icon = widget.getByRole('heading', {name, exact:true}).locator('svg')
+      await expect(icon).toHaveAttribute('aria-hidden', 'true')
+      await expect(icon).toHaveAttribute('width', '17')
+      const dockPath = await dock.getByRole('button', {name: tool, exact:true}).locator('path').getAttribute('d')
+      await expect(icon.locator('path')).toHaveAttribute('d', dockPath!)
+      await expect(widget.getByRole('button', {name: tool + ' 열기', exact:true})).toBeVisible()
+    }
     await page.screenshot({ path: info.outputPath('workrail-home.png') })
 
-    await dock.getByRole('button', { name: 'PlanRail' }).click()
+    await page.getByRole('region', {name:'PlanRail 상태'}).getByRole('button', {name:'PlanRail 열기'}).click()
     await expect(page.getByRole('scrollbar', { name: '간트 가로 이동' })).toBeVisible()
     const [navigation, footer] = await Promise.all([dock.boundingBox(), page.locator('.gantt-navigation').boundingBox()])
     expect(navigation!.y + navigation!.height).toBeLessThanOrEqual(footer!.y)

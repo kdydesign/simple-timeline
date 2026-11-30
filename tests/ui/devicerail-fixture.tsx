@@ -1,6 +1,7 @@
+import type {DeviceImportPreview, DeviceImportReplacement} from '../../src/shared/device-transfer'
 import { render } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
-import type { DeviceObservation, DeviceRailApi, DeviceSnapshot, RailDevice } from '../../src/shared/device-rail'
+import type { DeviceConsolePage, DeviceObservation, DeviceRailApi, DeviceSnapshot, RailDevice } from '../../src/shared/device-rail'
 import { DeviceRail } from '../../src/renderer/devicerail/DeviceRail'
 import { DeviceWidget } from '../../src/renderer/devicerail/DeviceWidget'
 import { useDeviceRail } from '../../src/renderer/devicerail/useDeviceRail'
@@ -29,8 +30,14 @@ export function setup(value = snapshot()) {
     return structuredClone({device:committed, health, macroState:value.macroState[committed.id] ?? {runs:[]}})
   }
   const api = {
+    exportDevices: vi.fn(async (_ids:string[]) => {}),
+    previewDeviceImport: vi.fn(async ():Promise<DeviceImportPreview|null> => null),
+    applyDeviceImport: vi.fn(async (_token:string,_replacements:DeviceImportReplacement[]) => {}),
+    cancelDeviceImport: vi.fn(async (_token:string) => {}),
     snapshot: vi.fn(async () => structuredClone(value)),
     onChange: vi.fn((fn: () => void) => { listener = fn; return () => {} }),
+    pickStartup: vi.fn(async (_deviceId:string,_macroId:string,_editorId:string):Promise<string|null> => null),
+    finishStartup: vi.fn(async () => {}),
     save: vi.fn(async (next: RailDevice) => {
       const committed = next.id ? next : {...next, id:crypto.randomUUID()}
       value.devices = next.id ? value.devices.map(item => item.id === next.id ? committed : item) : [...value.devices, committed]
@@ -49,6 +56,8 @@ export function setup(value = snapshot()) {
       delete value.macroState[id]
     }),
     refresh: vi.fn(async () => {}), runMacro: vi.fn(async () => {}),
+    macroInput: vi.fn<DeviceRailApi['macroInput']>(async () => {}),
+    consoleSince: vi.fn(async (_after:number):Promise<DeviceConsolePage> => ({firstId:1, entries:[]})),
     trust: vi.fn(async () => {}), login: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),
   } satisfies DeviceRailApi
   window.deviceRail = api
@@ -56,7 +65,7 @@ export function setup(value = snapshot()) {
   const ssh = vi.fn()
   function Harness() {
     const rail = useDeviceRail()
-    return <><DeviceWidget rail={rail} onOpen={open}/><DeviceRail rail={rail} onOpenSsh={ssh}/></>
+    return <><DeviceWidget rail={rail} onOpen={open} onOpenSsh={ssh}/><DeviceRail rail={rail} onOpenSsh={ssh}/></>
   }
   render(<Harness/>)
   return { api, open, ssh, changed: () => listener() }

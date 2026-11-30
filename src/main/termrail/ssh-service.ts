@@ -1,11 +1,14 @@
+import { stripVTControlCharacters } from 'node:util'
 import { createHash } from 'node:crypto'
 import { Client, type ClientCallback, type ClientChannel, type NextAuthHandler } from 'ssh2'
-import { isTermRailEndpoint, termRailSessionLimit, type TermRailEndpoint, type TermRailSshPhase, type TermRailSshRead } from '../../shared/termrail-ssh'
+import { startupInputBlocked, isTermRailEndpoint, termRailSessionLimit, type TermRailEndpoint, type TermRailStartupAction, type TermRailSshPhase, type TermRailSshRead } from '../../shared/termrail-ssh'
 import { SshHostKeys } from './ssh-host-keys'
-import { StartupPrompt } from './startup-prompt'
+import { TerminalSecretEcho } from './terminal-secret-echo'
+import { isStartupPasswordPrompt, StartupPrompt } from './startup-prompt'
 import { SshOutput } from './ssh-output'
 import type { TermRailStartup } from './startup-files'
 
+const deviceQuestion = (line: string) => /[?？:：]\s*(?:\[[^\]]*\]|\([^)]*\))?\s*$|\[(?:y\/n|yes\/no)\]\s*$|--more--|\bpress\s+\[?(?:enter|any key|return)\b/iu.test(line)
 const invalid = () => new Error('잘못된 터미널 요청입니다.')
 
 class SshSession {
@@ -21,6 +24,13 @@ class SshSession {
   private startupLines?: string[]
   private startupPrompt?: StartupPrompt
   private startupInput?: TermRailSshRead['startupInput']
+  private startupRevision = 0
+  private interactive = false
+  private deviceText = ''
+  private previousLine?: string
+  private canConfirm = false
+  private deviceDecoder = new TextDecoder()
+  private secretEcho?: TerminalSecretEcho
   private authenticate?: NextAuthHandler
   private pendingWrite?: (error?: Error | null) => void
   private deadline?: ReturnType<typeof setTimeout>
@@ -84,9 +94,9 @@ class SshSession {
           this.phase = 'login'
           this.authenticate = next
           if (this.startup) {
-            const { username, password, body } = this.startup
+            const { username, password, body, interactive } = this.startup
             this.startup = undefined
-            this.login(username, password, body)
+            this.login(username, password, body, interactive)
           }
         },
       })
@@ -126,7 +136,7 @@ class SshSession {
     return { ...this.endpoint }
   }
 
-  login(username: string, password: string, startupBody?: string) {
+  login(username: string, password: string, startupBody?: string, interactive = false) {
     if (this.phase !== 'login' || !this.authenticate || typeof username !== 'string' || !username.length ||
         username.length > 256 || /[\x00-\x1f\x7f]/.test(username) || typeof password !== 'string' || password.length > 4096)
       throw invalid()
@@ -134,6 +144,7 @@ class SshSession {
     this.authenticate = undefined
     // Pop in file order, without retaining the password or reparsing the file on reattach.
     this.startupLines = startupBody?.split('\n').filter(line => line.trim()).reverse()
+    this.interactive = interactive
     this.phase = 'authenticating'
     this.armDeadline('SSH 인증 응답 시간이 초과되었습니다.')
     // ssh2 copies the Buffer into its auth packet synchronously, retaining a reference in curAuth.
@@ -171,40 +182,135 @@ class SshSession {
     this.client.shell(pty, opened)
   }
 
-  private waitForPrompt(previousLine?: string) {
-    this.startupInput = 'waiting'
-    this.startupPrompt = new StartupPrompt(previousLine)
-    this.clearDeadline()
-    // Expiry hands control to the user; it never sends input or closes an open shell.
-    this.deadline = setTimeout(() => this.stopStartup('manual'), 10_000)
-    this.deadline.unref()
-  }
-
-  private stopStartup(status?: 'manual') {
-    this.clearDeadline()
-    this.startupLines = undefined
-    this.startupPrompt = undefined
+  private setInput(status?: TermRailSshRead['startupInput']) {
+    this.startupRevision++
     this.startupInput = status
   }
 
-  private promptOutput(chunk: Buffer, stdout: boolean) {
-    if (!this.startupPrompt || !this.channel) return
-    if (!stdout || this.channel.stderr.readableLength) return this.stopStartup('manual')
-    const signal = this.startupPrompt.push(chunk)
-    if (!signal) return
-    if (signal === 'manual' || this.channel.readableLength) return this.stopStartup('manual')
-    const line = this.startupLines?.pop()
-    // Control characters in a PTY can edit/submit input (including tab completion).
-    if (!line || /[\x00-\x1f\x7f-\x9f]/u.test(line)) return this.stopStartup('manual')
-    if (this.startupLines?.length) this.waitForPrompt(line)
-    else this.stopStartup()
+  private waitForPrompt(previousLine?: string) {
+    this.setInput('waiting')
+    this.canConfirm = false
+    this.previousLine = previousLine
+    this.deviceText = ''
+    this.deviceDecoder = new TextDecoder()
+    this.startupPrompt = new StartupPrompt(previousLine)
+    this.clearDeadline()
+    this.deadline = setTimeout(() => this.pauseStartup(), 10_000)
+    this.deadline.unref()
+  }
+
+  private pauseStartup() {
+    this.clearDeadline()
+    this.startupPrompt = undefined
+    this.setInput('manual')
+  }
+
+  private stopStartup(status?: 'legacy' | 'stopped') {
+    this.clearDeadline()
+    this.startupLines = undefined
+    this.startupPrompt = undefined
+    this.deviceText = ''
+    this.previousLine = undefined
+    this.canConfirm = false
+    this.setInput(status)
+  }
+
+  private sendLine(line?: string) {
+    if (line === undefined) return this.stopStartup()
+    if (/[\x00-\x1f\x7f-\x9f]/u.test(line)) return this.stopStartup('stopped')
+    // The last line may itself open a password challenge.
+    this.waitForPrompt(line)
+    this.writeStartupLine(line)
+  }
+
+  private writeStartupLine(line: string) {
     try {
-      this.channel.write(line + '\r', (error?: Error | null) => {
-        if (error && !this.finished) this.stopStartup('manual')
+      this.channel!.write(line + '\r', (error?: Error | null) => {
+        if (error && !this.finished) this.stopStartup('stopped')
       })
     } catch {
-      this.stopStartup('manual')
+      this.stopStartup('stopped')
     }
+  }
+
+  private promptOutput(chunk: Buffer, stdout: boolean) {
+    if (!this.startupLines || !this.channel || !chunk.length) return
+    const combined = this.deviceText + this.deviceDecoder.decode(chunk, {stream:true})
+    this.deviceText = combined.slice(-8192)
+    const text = stripVTControlCharacters(combined)
+    const lines = text.split(/[\r\n]/)
+    const lastLine = lines.pop() ?? ''
+    const challenge = isStartupPasswordPrompt(lastLine)
+    const verifying = this.startupInput === 'verifying' || this.startupInput === 'confirm'
+    if (lines.some(isStartupPasswordPrompt)) return this.stopStartup('stopped')
+    const visibleLine = lastLine.trim()
+    const canConfirm = !!visibleLine && !this.previousLine?.trim().startsWith(visibleLine) && !deviceQuestion(lastLine)
+    if (verifying) {
+      if (challenge || /\b(?:denied|incorrect|failed|failure|invalid|rejected|wrong)\b|거부|실패|틀렸|올바르지/iu.test(text)
+          || deviceQuestion(lastLine) || lines.some(deviceQuestion)) {
+        this.stopStartup('stopped')
+      } else if (canConfirm && !/^\*+$/u.test(lastLine.trim())) {
+        this.canConfirm = true
+        if (!this.interactive && this.startupLines.length) this.stopStartup('legacy')
+        else this.setInput('confirm')
+      } else {
+        this.canConfirm = false
+        this.setInput('verifying')
+      }
+      return
+    }
+    this.canConfirm = canConfirm
+    if (challenge) {
+      this.clearDeadline()
+      this.startupPrompt = undefined
+      if (this.startupInput !== 'password') this.setInput('password')
+      return
+    }
+    if (this.startupInput === 'password') {
+      // A new device question invalidates the displayed password challenge.
+      if (lastLine.trim() || /[\r\n]/.test(chunk.toString())) this.stopStartup('stopped')
+      return
+    }
+    if (!this.startupPrompt) {
+      if (this.startupInput === 'manual') this.setInput('manual')
+      return
+    }
+    if (!stdout || this.channel.stderr.readableLength) return this.pauseStartup()
+    const signal = this.startupPrompt.push(chunk)
+    if (!signal) {
+      if (!combined.includes('\x1b') && /[>#$] $/.test(lastLine)) this.pauseStartup()
+      return
+    }
+    if (signal === 'manual' || this.channel.readableLength) return this.pauseStartup()
+    this.sendLine(this.startupLines.pop())
+  }
+
+  assist(revision: number, action: TermRailStartupAction, value?: string) {
+    this.drainOutput()
+    if (this.phase !== 'connected' || !this.channel || !this.startupLines || revision !== this.startupRevision) throw invalid()
+    if (action === 'cancel' && value === undefined) return this.stopStartup()
+    if (this.channel.readableLength || this.channel.stderr.readableLength) throw invalid()
+    if (action === 'password' && (this.startupInput === 'password' || this.startupInput === 'manual')) {
+      if (typeof value !== 'string' || !value.length || value.length > 4096 || /[\x00-\x1f\x7f-\x9f]/u.test(value)) throw invalid()
+      this.secretEcho?.dispose()
+      this.secretEcho = new TerminalSecretEcho(value)
+      this.previousLine = undefined
+      this.deviceText = ''
+      this.canConfirm = false
+      this.deviceDecoder = new TextDecoder()
+      this.startupPrompt = undefined
+      this.setInput('verifying')
+      this.writeStartupLine(value)
+      return
+    }
+    if (this.startupInput !== 'manual' && this.startupInput !== 'confirm') throw invalid()
+    if (action === 'ready' && this.canConfirm && value === undefined) return this.sendLine(this.startupLines.pop())
+    if (action === 'line' && typeof value === 'string' && value.trim() && value.length <= 4096 &&
+        !/[\x00-\x1f\x7f-\x9f]/u.test(value)) {
+      if (value === this.startupLines.at(-1)) this.startupLines.pop()
+      return this.sendLine(value)
+    }
+    throw invalid()
   }
 
   private drainOutput() {
@@ -213,8 +319,10 @@ class SshSession {
       while (stream.readableLength && this.output.allowance) {
         const chunk = stream.read(Math.min(stream.readableLength, this.output.allowance)) as Buffer | null
         if (!chunk) break
-        this.output.append(chunk)
-        this.promptOutput(chunk, stream === this.channel)
+        const stdout = stream === this.channel
+        const visible = this.secretEcho?.push(chunk, !stdout) ?? chunk
+        this.output.append(visible)
+        this.promptOutput(visible, stdout)
       }
       // Consume the EOF notification even when the last readable event carries no bytes.
       // ssh2 delivers channel close after the readable side has emitted end.
@@ -228,6 +336,7 @@ class SshSession {
     const page = this.output.read(cursor)
     return {
       ...this.endpoint, ...page, phase: this.phase, message: this.message, startupInput: this.startupInput,
+      startupRevision: this.startupRevision, startupCanConfirm: this.canConfirm,
       fingerprint: this.fingerprint, previousFingerprint: this.previousFingerprint,
       more: page.more || !!(this.channel?.readableLength || this.channel?.stderr.readableLength),
     }
@@ -244,8 +353,14 @@ class SshSession {
     if (this.phase !== 'connected' || !this.channel || this.pendingWrite) throw invalid()
     if (typeof data !== 'string' && !(data instanceof Uint8Array)) throw invalid()
     if (Buffer.byteLength(data) > 64 * 1024) throw invalid()
-    if (this.startupPrompt) this.stopStartup('manual')
-    else if (this.startupInput === 'manual') this.startupInput = undefined
+    if (this.startupInput === 'password' || this.startupInput === 'verifying' || this.startupInput === 'confirm') throw Error(startupInputBlocked)
+    if (this.startupInput) {
+      const monitor = !!this.startupLines
+      this.stopStartup()
+      // Direct terminal input abandons queued lines. A subsequent device
+      // password challenge still belongs to the same interactive shell.
+      if (monitor) this.startupLines = []
+    }
     const channel = this.channel
     return new Promise((resolve, reject) => {
       const done = (error?: Error | null) => {
@@ -273,6 +388,12 @@ class SshSession {
     this.startup = undefined
     this.pendingWrite?.(invalid())
     this.client.destroy()
+  }
+
+  dispose() {
+    this.finish()
+    this.secretEcho?.dispose()
+    this.secretEcho = undefined
   }
 }
 
@@ -303,9 +424,9 @@ export class TermRailSshService {
     const session = this.get(id)
     return {
       endpoint: session.loginEndpoint,
-      start: ({ username, password, body }: TermRailStartup) => {
+      start: ({ username, password, body, interactive }: TermRailStartup) => {
         if (this.sessions.get(id) !== session) throw invalid()
-        session.login(username, password, body)
+        session.login(username, password, body, interactive)
       },
     }
   }
@@ -315,8 +436,11 @@ export class TermRailSshService {
   login(id: string, username: string, password: string) { this.get(id).login(username, password) }
   resize(id: string, cols: number, rows: number) { this.get(id).resize(cols, rows) }
   write(id: string, data: string | Uint8Array) { return this.get(id).write(data) }
+  assist(id: string, revision: number, action: TermRailStartupAction, value?: string) {
+    return this.get(id).assist(revision, action, value)
+  }
   close(id: string) {
-    this.sessions.get(id)?.finish()
+    this.sessions.get(id)?.dispose()
     this.sessions.delete(id)
   }
   dispose() {
