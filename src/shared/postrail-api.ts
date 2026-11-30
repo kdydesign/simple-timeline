@@ -11,6 +11,7 @@ export interface PostRailApi {
   chooseFile(requestId:string, retainedIds?:string[]):Promise<PrFile|null>
   capability(): Promise<boolean>
   state(): Promise<PrRunState>
+  clearConsole(): Promise<number>
   consoleSince(after: number): Promise<PrConsoleLine[]>
   invalidDraft(requestId: string, environmentId: string, category: PrDraftProblem, method: PrMethod, diagnosis: string, attemptId?: string): Promise<void>
   mutate(command: PrMutation): Promise<PrLibrary>

@@ -2,6 +2,7 @@ import {contextBridge, ipcRenderer} from 'electron'
 import {postRailChannel, postRailChanged, type PostRailApi, type PostRailChange} from '../shared/postrail-api'
 
 const postRail: PostRailApi = {
+  clearConsole: () => ipcRenderer.invoke(postRailChannel, 'clearConsole'),
   consoleSince: after => ipcRenderer.invoke(postRailChannel, 'console', after),
   invalidDraft: (requestId, envId, category, method, diagnosis, attemptId) => ipcRenderer.invoke(postRailChannel, 'invalidDraft', requestId, envId, category, method, diagnosis, attemptId),
   read: () => ipcRenderer.invoke(postRailChannel, 'read'),

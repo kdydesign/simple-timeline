@@ -255,7 +255,7 @@ it('confirms ambiguous device prompts and reuses only a confirmed shell for body
     channels.push(channel)
     channel.write('# workrail-user: opera')
     channel.write('tor\r\n# workrail-password: fixture-')
-    channel.write('password\r\nDevice>')
+    channel.write('password\r\nDevice shell>')
     channel.on('data', (data:Buffer) => {
       const line = data.toString().replace(/\r$/, '')
       inputs.push(line)
@@ -308,6 +308,32 @@ it('confirms ambiguous device prompts and reuses only a confirmed shell for body
   } finally {await f.close()}
 })
 
+it('uses a named equipment prompt after IP login once and waits for manual input after a mode change', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'show version\nshow uptime',interactive:true}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:''}
+  const inputs:string[] = []
+  f.onShell(channel => {
+    const prompt = Buffer.from('검증-장비01>')
+    channel.write(prompt.subarray(0,1))
+    channel.write(prompt.subarray(1))
+    channel.on('data',(data:Buffer) => {
+      inputs.push(data.toString())
+      channel.write('show version\r\n새모드>')
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    await vi.waitFor(() => expect(inputs).toEqual(['show version\r']))
+    const wait = await f.phase('input')
+    expect(wait.promptOutput).toContain('새모드>')
+    f.macros.macroInput(f.device.id,id,wait.inputToken!,'cancel')
+    await f.phase('cancelled')
+    expect(inputs).toEqual(['show version\r'])
+  } finally {await f.close()}
+})
+
 it('closes file-only shells after each execution and rejects stale prompt submissions', async () => {
   const f = await fixture()
   const startup = {username:'operator',password:'fixture-password',body:'show'}
@@ -316,7 +342,7 @@ it('closes file-only shells after each execution and rejects stale prompt submis
   const channels:ServerChannel[] = []
   f.onShell(channel => {
     channels.push(channel)
-    channel.write('Device>')
+    channel.write('Device shell>')
     channel.on('data', (chunk:Buffer) => {
       lines.push(chunk.toString())
       channel.write('show\r\ncomplete\r\nDevice>')
@@ -391,7 +417,6 @@ it('requires confirmation after debug login before executing the reviewed startu
   try {
     const id = f.macros.start(f.device,attached,startup)
     f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    f.macros.macroInput(f.device.id,id,(await f.phase('input')).inputToken!,'ready')
     f.macros.macroInput(f.device.id,id,(await f.phase('debug-password')).inputToken!,'password','extra-secret')
     const confirmed = await f.phase('input')
     expect(inputs).toEqual(['enter-mode','extra-secret'])
@@ -445,7 +470,7 @@ it('invalidates a shell when a body returns to a different prompt and reauthenti
     for (const user of ['operator','operator','other']) {
       const id = f.macros.start(f.device,attached,{...startup,username:user})
       if (!count) f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-      for (const prompt of ['Device>','debug#','Device>']) {
+      for (const prompt of ['debug#','Device>']) {
         const wait = await f.phase('input')
         expect(wait.promptOutput).toContain(prompt)
         f.macros.macroInput(f.device.id,id,wait.inputToken!,'ready')
@@ -472,7 +497,6 @@ it('preserves remote shell status without treating PTY exit as a macro result', 
   try {
     const id = f.macros.start(f.device,attached,startup)
     f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    f.macros.macroInput(f.device.id,id,(await f.phase('input')).inputToken!,'ready')
     expect(await f.phase('uncertain')).toMatchObject({exitCode:17})
     expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({
       text:'remote failure\r\nsecond line\r\n', error:true,

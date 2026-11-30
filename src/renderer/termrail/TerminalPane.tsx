@@ -1,5 +1,4 @@
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react'
-import type {TermRailStartupAction, TermRailStartupInput} from '../../shared/termrail-ssh'
 import type {Terminal} from '@xterm/xterm'
 import {attachTerminal, initialStatus, type TerminalStatus} from './terminal-session'
 import '@xterm/xterm/css/xterm.css'
@@ -81,57 +80,6 @@ function HostKeyPrompt({status, trust, onClose}: {status: TerminalStatus; trust(
   </section>
 }
 
-function StartupControls({state, active, canConfirm, submit}: {
-  state: TermRailStartupInput; active?: boolean; canConfirm?: boolean
-  submit(action: TermRailStartupAction, value?: string): Promise<void>
-}) {
-  const [masked, setMasked] = useState(state === 'password')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
-  const field = useRef<HTMLInputElement>(null)
-  useLayoutEffect(() => {
-    if (masked && active && !field.current?.ownerDocument.activeElement?.closest('dialog[open], [role="menu"]')) field.current?.focus()
-  }, [masked, active])
-
-  function send(action: TermRailStartupAction, value?: string) {
-    if (busy) return
-    setBusy(true)
-    setError(false)
-    if (field.current) field.current.value = ''
-    void submit(action, value).catch(() => {setError(true); setBusy(false)})
-  }
-
-  if (state === 'legacy') return <small role="status">이전 시작 파일의 남은 명령을 중단했습니다. 파일에서 디버그 비밀번호 줄을 제거하고 다시 가져오세요.</small>
-  if (state === 'stopped') return <small role="status">장비 응답을 확인하세요. 시작 파일 입력이 중단되었습니다.</small>
-  return <section className="termrail-startup-controls" aria-label="시작 파일 입력">
-    <small role="status">{state === 'waiting' ? '시작 명령 대기 중'
-      : state === 'verifying' ? '디버그 인증 응답 대기 중'
-      : state === 'manual' ? '입력 대기 · 장비 화면을 확인하고 직접 입력하세요.'
-      : state === 'confirm' ? '입력 대기 · 디버그 셸이 준비되었는지 확인하세요.' : '입력 대기'}</small>
-    {(state === 'password' || state === 'manual' || state === 'confirm') && <form autoComplete="off"
-      onSubmit={event => {
-        event.preventDefault()
-        if (field.current?.value) send(masked ? 'password' : 'line', field.current.value)
-      }}>
-      <label>{masked ? '디버그 비밀번호' : '일반 명령'}
-        <input key={String(masked)} ref={field} type={masked ? 'password' : 'text'} autoComplete={masked ? 'new-password' : 'off'}
-          autoCapitalize="none" spellCheck={false} disabled={busy} maxLength={4096} required
-          onCopy={masked ? event => event.preventDefault() : undefined}
-          onCut={masked ? event => event.preventDefault() : undefined}
-          onDragStart={masked ? event => event.preventDefault() : undefined}/>
-      </label>
-      <button disabled={busy} type="submit">{masked ? '비밀번호 보내기' : '한 줄 보내기'}</button>
-    </form>}
-    <div>
-      {(state === 'manual' || state === 'confirm') && !masked &&
-        <button disabled={busy || !canConfirm} onClick={() => send('ready')}>셸 준비 확인</button>}
-      {state === 'manual' && !masked && <button disabled={busy} onClick={() => setMasked(true)}>비밀번호 입력</button>}
-      <button disabled={busy} onClick={() => send('cancel')}>시작 입력 취소</button>
-    </div>
-    {error && <small role="alert">입력 상태가 바뀌었습니다. 장비 화면을 확인하세요.</small>}
-  </section>
-}
-
 function SessionPane({sessionId, startupId, active, onClose, onEnded}: PaneProps) {
   const mount = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -179,9 +127,9 @@ function SessionPane({sessionId, startupId, active, onClose, onEnded}: PaneProps
     data-terminal-input={connected ? '' : undefined} tabIndex={-1}>
     <div ref={mount} className="termrail-xterm" style={{visibility: connected || ended ? 'visible' : 'hidden'}} />
     {truncated && <small className="termrail-transcript-note">최근 출력부터 표시합니다.</small>}
-    {connected && status.startupInput && <StartupControls key={status.startupRevision + '-' + status.startupInput}
-      active={active} state={status.startupInput} canConfirm={status.startupCanConfirm}
-      submit={(action, value) => api!.assist(sessionId, status.startupRevision!, action, value)} />}
+    {connected && status.startupInput && <small className="termrail-console-status" role="status">
+      {status.startupInput === 'waiting' ? '시작 명령 대기 중' : '시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.'}
+    </small>}
     {ended ? <div className="termrail-console-status" role="status">
       {error || status.message || (status.phase === 'closed' ? '연결이 종료되었습니다.' : '서버에 연결하지 못했습니다.')}
     </div> : !connected && <div className="termrail-console-prompt">

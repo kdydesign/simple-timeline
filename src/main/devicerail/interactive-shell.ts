@@ -72,7 +72,10 @@ export class InteractiveMacroShell {
     this.discardedTail = false
     run.phase = 'running'
     if (!startup) this.advance(this.preparedPrompt!)
-    else this.armManual()
+    else {
+      if (this.startupLines.length) this.prompt = new StartupPrompt(undefined, {})
+      this.armManual()
+    }
   }
 
   input(runId:string, token:string, action:DeviceMacroInputAction, value?:string):boolean {
@@ -144,8 +147,8 @@ export class InteractiveMacroShell {
       this.events.changed()
       return
     }
-    // A shell integration marker can prove readiness. A plain device prompt must
-    // be confirmed by its operator, including the first prompt after a password.
+    // Only the initial startup line accepts a plain equipment prompt. After a
+    // submission the parser requires integration markers or operator confirmation.
     if (signal === 'prompt' && !this.afterPassword && !error && !this.channel.readableLength &&
         !this.channel.stderr.readableLength && (!this.preparedPrompt || last === this.preparedPrompt)) {
       return this.advance(last)

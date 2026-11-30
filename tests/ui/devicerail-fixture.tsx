@@ -57,6 +57,7 @@ export function setup(value = snapshot()) {
     }),
     refresh: vi.fn(async () => {}), runMacro: vi.fn(async () => {}),
     macroInput: vi.fn<DeviceRailApi['macroInput']>(async () => {}),
+    clearConsole: vi.fn(async () => {}),
     consoleSince: vi.fn(async (_after:number):Promise<DeviceConsolePage> => ({firstId:1, entries:[]})),
     trust: vi.fn(async () => {}), login: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),
   } satisfies DeviceRailApi

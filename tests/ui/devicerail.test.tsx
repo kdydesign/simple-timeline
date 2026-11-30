@@ -277,7 +277,6 @@ it('binds changed host-key approval to the pending fingerprint and shows uncerta
   await waitFor(() => expect(screen.queryByRole('form', {name:'호스트 키 확인'})).toBeNull())
   const history = within(screen.getByRole('region', {name:'매크로 실행 기록'}))
   expect(history.getByText('결과 확인 필요', { selector: 'summary *' })).toBeVisible()
-  fireEvent.click(history.getByText('결과 확인 필요', { selector: 'summary *' }))
   expect(await screen.findByText('일부 출력')).toBeVisible()
   expect(screen.getByText('출력이 길어 일부만 표시합니다.')).toBeVisible()
   expect(within(screen.getByRole('region', {name:'SSH 검사 결과'})).getByText('가능')).toBeVisible()
@@ -361,4 +360,44 @@ it('opens the footer console with ordered raw chunks, preserves line endings and
   fireEvent.keyDown(log,{key:'Escape'})
   expect(screen.queryByRole('region', {name:'console 로그'})).toBeNull()
   expect(toggle).toHaveFocus()
+})
+
+it('clears the console in its drawer, resumes the same run and keeps its result', async () => {
+  const value = snapshot()
+  const {api, changed} = setup(value)
+  const run: DeviceMacroRun = {id:'active', deviceId:device.id, macroId:'info', deviceName:device.name,
+    host:device.host, port:device.port, macroName:'작업 경로', phase:'running', startedAt:1,
+    stdout:'saved result', stderr:'', truncated:false}
+  value.macroState.qa = {runs:[run]}
+  value.consoleVersion = 1
+  const chunk = {id:1, at:1, runId:run.id, deviceName:device.name, macroName:run.macroName,
+    phase:run.phase, text:'before clearing', error:false}
+  let entries = [chunk]
+  api.consoleSince.mockImplementation(async after => ({
+    firstId:entries[0]?.id ?? 3, entries:entries.filter(entry => entry.id > after),
+  }))
+  api.clearConsole.mockImplementation(async () => {
+    entries = []
+    value.consoleVersion = 2
+    changed()
+  })
+  changed()
+  const toggle = await screen.findByRole('button', {name:'console'})
+  fireEvent.click(toggle)
+  const drawer = within(screen.getByRole('region', {name:'console'}))
+  const log = drawer.getByRole('region', {name:'console 로그'})
+  await waitFor(() => expect(log).toHaveTextContent('before clearing'))
+  fireEvent.click(drawer.getByRole('button', {name:'Clear'}))
+  await waitFor(() => expect(log).toHaveTextContent('기록된 로그가 없습니다.'))
+  expect(screen.getByText('saved result')).toBeVisible()
+  entries = [{...chunk,id:3,text:'after clearing'}]
+  value.consoleVersion = 3
+  changed()
+  await waitFor(() => expect(log).toHaveTextContent('after clearing'))
+  expect(log).not.toHaveTextContent('before clearing')
+  fireEvent.click(toggle)
+  fireEvent.click(toggle)
+  const reopened = screen.getByRole('region', {name:'console 로그'})
+  await waitFor(() => expect(reopened).toHaveTextContent('after clearing'))
+  expect(reopened).not.toHaveTextContent('before clearing')
 })

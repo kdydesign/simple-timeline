@@ -17,12 +17,10 @@ export function DeviceWidget({ rail, onOpen, onOpenSsh }: {
         const health = rail.snapshot.health[device.id]
         return <li key={device.id}>
           <button type="button" className="device-widget-name" onClick={() => { rail.selectDevice(device.id); onOpen() }}>{device.name}</button>
-          <span className="device-widget-states">
-            <DeviceStatus observation={health?.ssh} prefix="SSH" now={now}/>
-            <DeviceStatus observation={health?.service} configured={device.service.kind !== 'none'} prefix="서비스" now={now}/>
-          </span>
+          <DeviceStatus observation={health?.ssh} prefix="SSH" now={now}/>
+          <DeviceStatus observation={health?.service} configured={device.service.kind !== 'none'} prefix="서비스" now={now}/>
           <button type="button" className="workrail-control device-widget-ssh" aria-label={device.name + ' SSH 열기'}
-            onClick={() => onOpenSsh(device)}><Terminal size={13} aria-hidden="true"/>SSH 열기</button>
+            onClick={() => onOpenSsh(device)}><Terminal size={15} aria-hidden="true"/>SSH 열기</button>
         </li>
       })}</ul>}
     {rail.error && <p role="alert" className="device-error">{rail.error}</p>}

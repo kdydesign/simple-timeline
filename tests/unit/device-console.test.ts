@@ -28,3 +28,15 @@ it('bounds retained characters and record count while preserving the newest outp
   expect(page.firstId).toBe(page.entries[0].id)
   expect(page.entries.at(-1)?.text).toBe('1199')
 })
+
+it('clears retained output for new readers and advances existing readers past the cleared records', () => {
+  const log = new DeviceConsoleBuffer()
+  log.write(run, 'before clearing')
+  const cursor = log.version
+  log.clear()
+  expect(log.version).toBeGreaterThan(cursor)
+  expect(log.since(0).entries).toEqual([])
+  expect(log.since(cursor).firstId).toBeGreaterThan(cursor)
+  log.write(run, 'after clearing')
+  expect(log.since(cursor).entries.map(entry => entry.text)).toEqual(['after clearing'])
+})

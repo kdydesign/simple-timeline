@@ -124,7 +124,7 @@ export function usePostRail(enabled: boolean) {
     if (!api||!runId) return null
     try {return await api.detail(iteration,runId)} catch(e) {report(e);return null}
   },[api,report])
-  return useMemo(()=>({library,run,error,available:!!api && ready,submitting,submittingRequestId,sendError,consoleSince,invalidDraft,canRememberPassword,
+  return useMemo(()=>({library,run,error,available:!!api && ready,submitting,submittingRequestId,sendError,consoleSince,clearConsole:api?.clearConsole,invalidDraft,canRememberPassword,
     refresh,mutate,start,stop,logout,page,detail,clearError}),
     [library,run,error,api,ready,submitting,submittingRequestId,sendError,consoleSince,invalidDraft,canRememberPassword,refresh,mutate,start,stop,logout,page,detail,clearError])
 }

@@ -19,6 +19,7 @@ const deviceRail: DeviceRailApi = {
   trust: (id,runId,fingerprint) => ipcRenderer.invoke(deviceRailChannel,'trust',id,runId,fingerprint),
   login: (id,runId,username,password) => ipcRenderer.invoke(deviceRailChannel,'login',id,runId,username,password),
   macroInput: (id,runId,token,action,value) => ipcRenderer.invoke(deviceRailChannel,'macroInput',id,runId,token,action,value),
+  clearConsole: () => ipcRenderer.invoke(deviceRailChannel,'clearConsole'),
   consoleSince: after => ipcRenderer.invoke(deviceRailChannel,'consoleSince',after),
   disconnect: id => ipcRenderer.invoke(deviceRailChannel,'disconnect',id),
   onChange(listener) {

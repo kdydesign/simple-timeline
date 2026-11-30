@@ -51,6 +51,7 @@ export interface DeviceRailApi extends DeviceTransferApi {
   runMacro(deviceId:string,macroId:string):Promise<void>
   trust(deviceId:string,runId:string,fingerprint:string):Promise<void>
   login(deviceId:string,runId:string,username:string,password:string):Promise<void>
+  clearConsole():Promise<void>
   consoleSince(after:number):Promise<DeviceConsolePage>
   macroInput(deviceId:string,runId:string,token:string,action:DeviceMacroInputAction,value?:string):Promise<void>
   disconnect(deviceId:string):Promise<void>

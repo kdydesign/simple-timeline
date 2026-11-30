@@ -98,8 +98,8 @@ function ShellInput({ rail, run }: { rail: DeviceRailController; run: DeviceMacr
   </form>
 }
 
-function RunResult({ run }: { run: DeviceMacroRun }) {
-  const [expanded, setExpanded] = useState(false)
+function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyExpanded: boolean }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded)
   const phase = phaseLabels[run.phase]
   const code = run.exitCode != null ? '종료 코드 ' + run.exitCode : undefined
   const messageIncludesPhase = run.message === phase || run.message?.endsWith(' · ' + phase)
@@ -128,6 +128,14 @@ function RunResult({ run }: { run: DeviceMacroRun }) {
       {run.truncated && <p>출력이 길어 일부만 표시합니다.</p>}
     </div>}
   </details>
+}
+
+function RunHistory({ runs }: { runs: DeviceMacroRun[] }) {
+  const [previousResults] = useState(() => new Set(runs.filter(run => !active(run)).map(run => run.id)))
+  if (!runs.length) return null
+  return <section className="device-run-history" aria-label="매크로 실행 기록">
+    {runs.map(run => <RunResult key={run.id} run={run} initiallyExpanded={!previousResults.has(run.id)}/>)}
+  </section>
 }
 
 export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
@@ -178,8 +186,6 @@ export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
           <ShellInput key={pending.id + pending.phase + pending.inputToken} rail={rail} run={pending}/>}
       </li>)}</ul> : <p className="device-sub">저장한 매크로가 없습니다.</p>}
     {error && <p className="device-error" role="alert">{error}</p>}
-    {runs.length > 0 && <section key={device.id} className="device-run-history" aria-label="매크로 실행 기록">
-      {runs.map(run => <RunResult key={run.id} run={run}/>)}
-    </section>}
+    <RunHistory key={device.id} runs={runs}/>
   </section>
 }

@@ -139,6 +139,9 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
           if (args.length === 2 && isId(deviceId) && isId(macroId)) return await runMacro(event,deviceId,macroId)
           break
         }
+        case 'clearConsole':
+          if (!args.length) return service.clearConsole()
+          break
         case 'consoleSince': {
           const [after] = args
           if (args.length === 1 && typeof after === 'number' && Number.isSafeInteger(after) && after >= 0)

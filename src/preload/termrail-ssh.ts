@@ -13,7 +13,6 @@ const ssh: TermRailSshApi = {
   read: (id, cursor) => ipcRenderer.invoke(termRailSshChannel, 'read', id, cursor),
   trust: (id, fingerprint) => ipcRenderer.invoke(termRailSshChannel, 'trust', id, fingerprint),
   login: (id, username, password) => ipcRenderer.invoke(termRailSshChannel, 'login', id, username, password),
-  assist: (id, revision, action, value) => ipcRenderer.invoke(termRailSshChannel, 'assist', id, revision, action, value),
   write: (id, data) => ipcRenderer.invoke(termRailSshChannel, 'write', id, data),
   resize: (id, cols, rows) => ipcRenderer.invoke(termRailSshChannel, 'resize', id, cols, rows),
 }

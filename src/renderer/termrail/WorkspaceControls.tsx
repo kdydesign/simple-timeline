@@ -124,7 +124,7 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
             onClick={() => void startup.pick()}>가져오기</button>
           {startup.name && <button type="button" aria-label="시작 파일 제거" disabled={startup.busy} onClick={startup.remove}>×</button>}
         </div>
-        {startup.name && <small>파일에 디버그 비밀번호가 있으면 해당 줄을 제거하고 다시 가져오세요. 장비가 요청하면 화면에서 입력합니다.</small>}
+        {startup.name && <small>원본 파일을 수정하면 다시 가져와 저장하세요. 디버그 비밀번호는 장비가 요청할 때 터미널에 입력하세요.</small>}
         {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
         {startup.pickError && <p role="alert">{startup.pickError}</p>}
       </>}

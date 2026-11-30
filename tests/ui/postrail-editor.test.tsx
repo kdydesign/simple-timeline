@@ -17,7 +17,7 @@ const library: PrLibrary = {requests:[first,second], groups:[], environmentId:'d
 ]}
 function controller() {
   return {library, available:true, canRememberPassword:false, submitting:false, logout:vi.fn(), clearError:vi.fn(), run:null, error:'', start:vi.fn().mockResolvedValue(true),
-    sendError:vi.fn(), invalidDraft:vi.fn(), consoleSince:vi.fn().mockResolvedValue([]), submittingRequestId:null,
+    sendError:vi.fn(), invalidDraft:vi.fn(), clearConsole:vi.fn(), consoleSince:vi.fn().mockResolvedValue([]), submittingRequestId:null,
     stop:vi.fn(), mutate:vi.fn().mockResolvedValue(library), refresh:vi.fn(), page:vi.fn(), detail:vi.fn()} satisfies PostRailController
 }
 
@@ -291,6 +291,30 @@ it('keeps a deeply nested body usable when indentation would expand it beyond th
   fireEvent.click(screen.getByRole('button',{name:'포맷 정렬'}))
   expect(screen.getByText(/정렬.*크기/)).toBeVisible()
   expect(editor).toHaveValue(nested)
+})
+
+it('clears the drawer and ignores an older pending read while continuing from the cleared cursor', async () => {
+  const c = {...controller(),run:{...run,consoleVersion:1}}
+  const original = {id:1,text:'이전 로그',error:false}
+  let finishPendingRead!: (lines: typeof original[]) => void
+  const pending = new Promise<typeof original[]>(resolve => { finishPendingRead = resolve })
+  c.consoleSince.mockResolvedValueOnce([original]).mockReturnValueOnce(pending)
+    .mockResolvedValueOnce([{...original,id:4,text:'새 로그'}])
+  c.clearConsole.mockResolvedValue(3)
+  const props = {postrail:c, selected:'', onSelect:vi.fn(), active:true, environmentButton:null, openConsole:1}
+  const app = render(<ResultsFooter {...props}/>)
+  const view = await screen.findByRole('region',{name:'console 로그'})
+  await waitFor(()=>expect(view).toHaveTextContent('이전 로그'))
+  app.rerender(<ResultsFooter {...props} postrail={{...c,run:{...run,consoleVersion:2}}}/>)
+  fireEvent.click(screen.getByRole('button',{name:'Clear'}))
+  await waitFor(()=>expect(view).toHaveTextContent('기록된 로그가 없습니다.'))
+  expect(screen.getByRole('button',{name:'Clear'})).toBeDisabled()
+  await act(async ()=>finishPendingRead([{...original,id:2}]))
+  expect(view).toHaveTextContent('기록된 로그가 없습니다.')
+  app.rerender(<ResultsFooter {...props} postrail={{...c,run:{...run,consoleVersion:4}}}/>)
+  await waitFor(()=>expect(view).toHaveTextContent('새 로그'))
+  expect(view).not.toHaveTextContent('이전 로그')
+  expect(c.consoleSince).toHaveBeenLastCalledWith(3)
 })
 
 it('opens the session console on demand, keeps the readers scroll position, and switches drawers', async () => {

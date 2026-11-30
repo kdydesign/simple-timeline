@@ -44,7 +44,7 @@ const frame = (phase: Frame['phase'], extra: Partial<Frame> = {}): Frame => ({
   truncated: false, nextCursor: 0, ...extra,
 })
 function bridge(read: TermRailSshApi['read']) {
-  const api = {read, assist:vi.fn().mockResolvedValue(undefined), open: vi.fn(), close: vi.fn(), trust: vi.fn().mockResolvedValue(undefined),
+  const api = {read, open: vi.fn(), close: vi.fn(), trust: vi.fn().mockResolvedValue(undefined),
     login: vi.fn().mockResolvedValue(undefined), startProfile: vi.fn().mockResolvedValue(undefined), write: vi.fn().mockResolvedValue(undefined),
     resize: vi.fn().mockResolvedValue(undefined)}
   vi.stubGlobal('termRailSsh', api)
@@ -114,6 +114,8 @@ it('shows prompt-wait and manual-input status alongside the interactive console'
   await waitFor(() => expect(api.write).toHaveBeenCalledWith('startup', new TextEncoder().encode('y')))
   state = frame('connected', {startupInput:'manual'})
   expect(await screen.findByText(/직접 입력/)).toBeVisible()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
   expect(terminal).toBeVisible()
   act(() => emulator.input!('\r'))
   await waitFor(() => expect(api.write).toHaveBeenCalledWith('startup', new TextEncoder().encode('\r')))
@@ -213,46 +215,4 @@ it('leaves the login prompt available when the registered file cannot be loaded'
   fireEvent.click(await screen.findByRole('button', {name:'시작 파일로 로그인'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('시작 파일')
   expect(screen.getByLabelText('login as:')).toBeEnabled()
-})
-
-it('uses a masked single submission for the active device password challenge', async () => {
-  let state = frame('connected', {startupInput:'password', startupRevision:2})
-  const api = bridge(async () => state)
-  render(<TerminalPane sessionId="debug" active onClose={vi.fn()} />)
-  const field = await screen.findByLabelText('디버그 비밀번호')
-  expect(field).toHaveAttribute('type', 'password')
-  fireEvent.change(field, {target:{value:'test-device-secret'}})
-  expect(fireEvent.copy(field)).toBe(false)
-  fireEvent.submit(field.closest('form')!)
-  expect(api.assist).toHaveBeenCalledExactlyOnceWith('debug', 2, 'password', 'test-device-secret')
-  expect(field).toHaveValue('')
-  expect(api.write).not.toHaveBeenCalled()
-  state = frame('connected', {startupInput:'legacy', startupRevision:3})
-  expect(await screen.findByText(/비밀번호 줄을 제거/)).toBeVisible()
-  expect(screen.queryByRole('button', {name:'셸 준비 확인'})).toBeNull()
-})
-
-it('requires device output before enabling explicit shell confirmation', async () => {
-  let state = frame('connected', {startupInput:'manual', startupRevision:1, startupCanConfirm:false})
-  const api = bridge(async () => state)
-  render(<TerminalPane sessionId="device-ready" onClose={vi.fn()}/>)
-  expect(await screen.findByRole('button', {name:'셸 준비 확인'})).toBeDisabled()
-  state = frame('connected', {startupInput:'manual', startupRevision:2, startupCanConfirm:true})
-  await waitFor(() => expect(screen.getByRole('button', {name:'셸 준비 확인'})).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', {name:'셸 준비 확인'}))
-  expect(api.assist).toHaveBeenCalledExactlyOnceWith('device-ready', 2, 'ready', undefined)
-})
-
-it('shows the operator the last output page before offering to confirm the prompt', async () => {
-  let deliver!: (value: Frame) => void
-  const next = new Promise<Frame>(resolve => {deliver = resolve})
-  bridge(async (_id, cursor) => cursor ? next : frame('connected', {startupInput:'confirm', startupRevision:3,
-    startupCanConfirm:true, data:new TextEncoder().encode('old output'), nextCursor:10, more:true}))
-  render(<TerminalPane sessionId="backlog" onClose={vi.fn()}/>)
-  await waitFor(() => expect(emulator.output).toEqual(['old output']))
-  expect(screen.queryByRole('button', {name:'셸 준비 확인'})).toBeNull()
-  await act(async () => deliver(frame('connected', {data:new TextEncoder().encode('Device# '), nextCursor:18,
-    startupInput:'confirm', startupRevision:3, startupCanConfirm:true})))
-  expect(await screen.findByRole('button', {name:'셸 준비 확인'})).toBeEnabled()
-  expect(emulator.output).toContain('Device# ')
 })

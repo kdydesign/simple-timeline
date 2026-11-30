@@ -596,7 +596,7 @@
   font-size: 12px;
 }
 .workrail-widget-versions li { justify-content: space-between; }
-.workrail-widget-versions :is(.workrail-control, .workrail-current-version), .workrail-member-more { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+.workrail-widget-versions :is(.workrail-control, .workrail-current-version), .workrail-control.device-widget-ssh, .workrail-member-more { min-height: 24px; padding: 2px 8px; font-size: 12px; }
 .workrail-widget-members { display: grid; gap: 4px; }
 .workrail-widget-more {
   display: inline-flex;
@@ -676,8 +676,8 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.workrail-control[data-version-state] { gap: 5px; }
-.workrail-control[data-version-state="installed"] {
+.workrail-control[data-version-state], .workrail-control.device-widget-ssh { gap: 5px; }
+.workrail-control[data-version-state="installed"], .workrail-control.device-widget-ssh {
   color: var(--version-blue);
   background: var(--version-blue-glass);
   border-color: var(--version-blue-edge);
@@ -688,7 +688,7 @@
   border-color: var(--version-gray-edge);
   box-shadow: none;
 }
-.workrail-control:is([data-version-state="missing"], [data-version-state="installed"]):hover:enabled {
+.workrail-control:is([data-version-state="missing"], [data-version-state="installed"], .device-widget-ssh):hover:enabled {
   border-color: currentColor;
 }
 .workrail-control[data-version-state]:disabled {

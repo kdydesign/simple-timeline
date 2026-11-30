@@ -21,6 +21,12 @@ export class DeviceConsoleBuffer {
     }
   }
 
+  clear() {
+    this.entries = []
+    this.characters = 0
+    ++this.version
+  }
+
   since(after: number): DeviceConsolePage {
     return {firstId:this.entries[0]?.id ?? this.version + 1, entries:this.entries.filter(entry => entry.id > after)}
   }

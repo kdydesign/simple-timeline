@@ -1,7 +1,6 @@
 import {hostError} from './termrail-endpoint'
 
 export const termRailSshChannel = 'termrail:ssh'
-export const startupInputBlocked = '장비의 입력 대기 상태를 확인하세요.'
 export const termRailSessionLimit = 64
 
 export interface TermRailEndpoint {
@@ -23,14 +22,9 @@ export function isTermRailEndpoint(value: unknown): value is TermRailEndpoint {
 
 export type TermRailSshPhase = 'connecting' | 'host-key' | 'login' | 'authenticating' | 'opening-shell' | 'connected' | 'closed' | 'failed'
 
-export type TermRailStartupAction = 'ready' | 'line' | 'password' | 'cancel'
-export type TermRailStartupInput = 'waiting' | 'manual' | 'password' | 'verifying' | 'confirm' | 'legacy' | 'stopped'
-
 export interface TermRailSshRead extends TermRailEndpoint {
   phase: TermRailSshPhase
-  startupInput?: TermRailStartupInput
-  startupRevision?: number
-  startupCanConfirm?: boolean
+  startupInput?: 'waiting' | 'manual'
   fingerprint?: string
   previousFingerprint?: string
   message?: string
@@ -52,7 +46,6 @@ export interface TermRailSshApi {
   read(id: string, cursor: number): Promise<TermRailSshRead>
   trust(id: string, fingerprint: string): Promise<void>
   login(id: string, username: string, password: string): Promise<void>
-  assist(id: string, revision: number, action: TermRailStartupAction, value?: string): Promise<void>
   write(id: string, data: string | Uint8Array): Promise<void>
   resize(id: string, cols: number, rows: number): Promise<void>
 }

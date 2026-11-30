@@ -4,9 +4,10 @@ import type {PostRailController} from './usePostRail'
 import './console.css'
 
 export function ConsoleDrawer({postrail, active}: {postrail:PostRailController, active:boolean}) {
-  const {consoleSince, run} = postrail
+  const {consoleSince, clearConsole, run} = postrail
   const [lines, setLines] = useState<PrConsoleLine[]>([])
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
+  const [clearing, setClearing] = useState(false)
   const log = useRef<HTMLPreElement>(null)
   const cursor = useRef(0)
   const follow = useRef(true)
@@ -16,11 +17,12 @@ export function ConsoleDrawer({postrail, active}: {postrail:PostRailController, 
     let current = true
     consoleSince(cursor.current).then(next=>{
       if (!current) return
-      setError(false)
-      if (!next.length) return
-      cursor.current = next[next.length-1].id
-      setLines(previous => [...previous, ...next].slice(-1000))
-    }).catch(()=>{ if (current) setError(true) })
+      setError('')
+      const fresh = next.filter(line => line.id > cursor.current)
+      if (!fresh.length) return
+      cursor.current = fresh[fresh.length-1].id
+      setLines(previous => [...previous, ...fresh].slice(-1000))
+    }).catch(()=>{ if (current) setError('console을 읽을 수 없습니다.') })
     return ()=>{current=false}
   },[active,consoleSince,run?.consoleVersion])
 
@@ -28,9 +30,26 @@ export function ConsoleDrawer({postrail, active}: {postrail:PostRailController, 
     if (active && follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
   },[active,lines])
 
+  async function clear() {
+    if (!clearConsole) return
+    setClearing(true)
+    try {
+      const through = await clearConsole()
+      cursor.current = Math.max(cursor.current, through)
+      setLines(previous => previous.filter(line => line.id > through))
+      setError('')
+      follow.current = true
+    } catch {
+      setError('console을 비울 수 없습니다.')
+    } finally {
+      setClearing(false)
+    }
+  }
+
   return <section className="pr-drawer" id="postrail-console" aria-label="console">
     <div className="pr-drawer-tools"><h2>console</h2><span>{lines.length.toLocaleString('ko-KR')} / 1,000줄</span>
-      {error && <span className="pr-error" role="alert">console을 읽을 수 없습니다.</span>}
+      {error && <span className="pr-error" role="alert">{error}</span>}
+      <button type="button" className="pr-console-clear" onClick={clear} disabled={clearing || !clearConsole || !lines.length}>Clear</button>
     </div>
     <pre className="pr-console-log" ref={log} tabIndex={0} role="region" aria-label="console 로그"
       onScroll={event=>{

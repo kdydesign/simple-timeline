@@ -19,6 +19,7 @@ const omitted = '… 오류 원문 일부 생략'
 
 export class PostRailConsole {
   private lines: PrConsoleLine[] = []
+  private clearedThrough = 0
   private readonly recordedAttempts = new Set<string>()
   private errors = new Map<string, PrSendError>()
   version = 0
@@ -69,10 +70,17 @@ export class PostRailConsole {
 
   since(after: number): PrConsoleLine[] {
     const lines: PrConsoleLine[] = []
-    for (let id = Math.max(after + 1, this.version - this.lines.length + 1); id <= this.version; id++) {
+    for (let id = Math.max(after, this.clearedThrough, this.version - limit) + 1; id <= this.version; id++) {
       lines.push(this.lines[(id - 1) % limit])
     }
     return lines
+  }
+
+  clear() {
+    this.lines = []
+    this.clearedThrough = ++this.version
+    this.changed()
+    return this.clearedThrough
   }
 
   hasAttempt(id: string) { return this.recordedAttempts.has(id) }
@@ -93,5 +101,6 @@ export class PostRailConsole {
     this.errors.clear()
     this.recordedAttempts.clear()
     this.version = 0
+    this.clearedThrough = 0
   }
 }

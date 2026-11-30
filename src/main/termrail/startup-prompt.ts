@@ -1,9 +1,22 @@
-// Both a readline mode transition and a complete, conventional PS1 are required
-// when the shell does not emit semantic prompt boundaries.
+// A conventional PS1 can also be identified by its SSH login on TermRail.
 const conventionalPrompt = /^(?:[\w.-]+@[\w.-]+:[~/][\p{L}\p{N}._~+/-]*|\[[\w.-]+@[\w.-]+ [\p{L}\p{N}._~+/-]+\])[$#] /u
 
 const maxLine = 4096
 const maxOutput = 1024 * 1024
+
+export interface StartupPromptSession {
+  username?: string
+  equipmentName?: string
+}
+
+const devicePrompt = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]{0,252})> ?$/u
+const credentialPrompt = /password|passwd|passphrase|verification|비밀번호|암호|인증|(?:^|[._-])(?:otp|pin|token)(?:$|[._-])/iu
+const reservedPrompt = /^(?:heredoc|d?quote|bquote|cmdsubst|pipe|prompt|if|then|else|elif|while|for|do|case|select|choose|confirm|continue|more|enter|input|debug|enable|login|user(?:name)?|계속|선택|확인|입력|질문)$/iu
+
+export function equipmentPromptName(line: string): string | undefined {
+  const name = devicePrompt.exec(line)?.[1]
+  if (name && /\p{L}/u.test(name) && !credentialPrompt.test(name) && !reservedPrompt.test(name)) return name
+}
 
 export function isStartupPasswordPrompt(line: string): boolean {
   return /(?:\b(?:password|passphrase)(?: for [^:\r\n]{1,100})?|비밀번호(?:를?\s*입력(?:하세요)?)?)\s*[:：?？]\s*$/iu.test(line)
@@ -35,8 +48,11 @@ export class StartupPrompt {
   private expectedEcho?: string
   private echoAwaitingLf = false
 
-  constructor(previousLine?: string) {
-    this.submitted = previousLine === undefined
+  private readonly initial: boolean
+
+  constructor(previousLine?: string, private readonly session?: StartupPromptSession) {
+    this.initial = previousLine === undefined
+    this.submitted = this.initial
     if (previousLine?.trim()) this.expectedEcho = previousLine
   }
 
@@ -56,7 +72,12 @@ export class StartupPrompt {
       if (this.manual) return 'manual'
     }
     if (!chunk.length || this.control !== 'text') return
-    if (asksForInput(this.line)) this.manual = true
+    const equipment = this.session && equipmentPromptName(this.line)
+    if (equipment && (this.phase === 'output' || this.phase === 'readline')) {
+      if (this.initial || equipment === this.session?.equipmentName) this.phase = 'ready'
+      else this.manual = true
+    } else if (this.phase === 'output' && this.matchesLoginPrompt()) this.phase = 'ready'
+    else if (this.requiresHandoff()) this.manual = true
     if (this.phase === 'readline') {
       const match = conventionalPrompt.exec(this.line)
       if (match) {
@@ -64,10 +85,27 @@ export class StartupPrompt {
         else this.phase = 'ready'
       }
     }
+    if (this.phase === 'ready' && this.session?.equipmentName && equipment !== this.session.equipmentName) this.manual = true
     if (this.phase === 'ready' && !this.submitted) this.manual = true
     if (this.manual) return 'manual'
     // A partial UTF-8 character after a candidate can still become extra input.
-    if (this.phase === 'ready' && chunk[chunk.length - 1] < 0x80) return 'prompt'
+    if (this.phase === 'ready' && chunk[chunk.length - 1] < 0x80) {
+      // Learn the equipment's displayed name once; the registered SSH endpoint can be an IP or alias.
+      if (this.initial && equipment && this.session) this.session.equipmentName = equipment
+      return 'prompt'
+    }
+  }
+
+  private requiresHandoff(): boolean {
+    return asksForInput(this.line) || (!!this.session && devicePrompt.test(this.line)) ||
+      (!!this.session?.username && this.line.trimEnd().endsWith('#'))
+  }
+
+  private matchesLoginPrompt(): boolean {
+    if (!this.session?.username || !this.line.endsWith('$ ') || conventionalPrompt.exec(this.line)?.[0] !== this.line)
+      return false
+    const login = this.session.username + '@'
+    return this.line.startsWith(login) || this.line.startsWith('[' + login)
   }
 
   private consume(char: string): void {
@@ -101,10 +139,13 @@ export class StartupPrompt {
       case 'text':
         if (char === '\x1b') this.control = 'escape'
         else if (char === '\r' || char === '\n') {
-          if (this.phase === 'output' && this.line === this.expectedEcho) {
+          // A packet may split the optional space following an appliance's '>' from its prompt.
+          const echo = this.line === this.expectedEcho ||
+            (this.session?.equipmentName && this.expectedEcho !== undefined && this.line === ' ' + this.expectedEcho)
+          if (this.phase === 'output' && echo) {
             if (char === '\n') this.submitted = true
             else this.echoAwaitingLf = true
-          } else if (this.phase !== 'output' || asksForInput(this.line)) this.manual = true
+          } else if (this.phase !== 'output' || this.requiresHandoff()) this.manual = true
           // Only the first output line can be the command echo.
           this.expectedEcho = undefined
           this.line = ''

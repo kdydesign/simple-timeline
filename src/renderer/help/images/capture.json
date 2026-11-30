@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "originalCaptureVersion": "1.2.0",
   "previousCaptures": [
     {
@@ -123,6 +123,17 @@
         "tests/e2e/node-presentation.spec.ts": ["home-widgets.png"],
         "tests/e2e/devicerail.spec.ts": ["device-favorites.png", "device-status.png", "device-macro-editor.png"]
       }
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-11-30",
+      "source": "9cf9a4078da46de5ed349e31a111e45c4ab61c40",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "command": "tests/e2e/devicerail.spec.ts",
+      "scope": "Home favorite server row after the loopback server and its HTTP service responded.",
+      "files": ["device-favorites.png"]
     }
   ]
 }

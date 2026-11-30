@@ -22,7 +22,7 @@ const device: RailDevice = {id:'d1', name:'실험 장비', host:'127.0.0.1', por
   macros:[{id:'m1',name:'작업 위치',commands:'pwd\ndate'}]}
 const service = {
   snapshot:vi.fn(), refresh:vi.fn(), suspend:vi.fn(), resume:vi.fn(), save:vi.fn(), remove:vi.fn(), runMacro:vi.fn(),
-  macroInput:vi.fn(), consoleSince:vi.fn(), setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
+  macroInput:vi.fn(), consoleSince:vi.fn(), clearConsole:vi.fn(), setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
 }
 let blocked: boolean
 let ipc: ReturnType<typeof registerDeviceRailIpc>
@@ -65,6 +65,16 @@ describe('DeviceRail IPC', () => {
     service.setFavorite.mockReturnValue(committed)
     await expect(invoke('setFavorite', device.id, false)).resolves.toEqual(committed)
     expect(service.setFavorite).toHaveBeenCalledExactlyOnceWith(device.id, false)
+  })
+
+  it('allows clearing the session console only as a zero-argument write', async () => {
+    await expect(invoke('clearConsole', device.id)).rejects.toThrow()
+    blocked = true
+    await expect(invoke('clearConsole')).rejects.toThrow()
+    expect(service.clearConsole).not.toHaveBeenCalled()
+    blocked = false
+    await invoke('clearConsole')
+    expect(service.clearConsole).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('dispatches prompt-bound input and rejects multiline, long and malformed payloads', async () => {

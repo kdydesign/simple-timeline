@@ -412,102 +412,53 @@ it('reports shell-open failure separately from password authentication', async (
   })
 })
 
-it.each(['success', 'legacy', 'denied', 'cancel', 'disconnect', 'question'])('protects queued device input on %s', async outcome => {
+it.each(['shell', 'equipment'])('paces plain %s startup input and hands questions to the terminal', async kind => {
   await withStartupShell(async fixture => {
     const {service, id, target, input, transcript} = fixture
     let channel!: ServerChannel
-    fixture.openShell = accept => {channel = accept()}
-    const debugSecret = 'fixture-debug-only-secret'
-    const body = outcome === 'legacy' ? 'debug\nold-secret\nstatus' : 'debug\nstatus'
-    service.open(id, target, {username, password, body, interactive: outcome !== 'legacy'})
+    fixture.openShell = accept => { channel = accept() }
+    const prompt = kind === 'equipment' ? '장비명>' : username + '@fixture:~$ '
+    service.open(id, target, {username, password, body:'pwd\nstatus\nnever-send'})
     await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
     service.trust(id, service.read(id, 0).fingerprint!)
     await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
-    channel.write('Select mode: ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('manual'))
+    channel.write('Welcome to the ' + prompt + 'console\r\n')
+    await vi.waitFor(() => expect(transcript()).toContain('console\r\n'))
     expect(input()).toBe('')
-    const act = (action: 'ready'|'line'|'password'|'cancel', value?: string) =>
-      service.assist(id, service.read(id, 0).startupRevision!, action, value)
-    expect(() => act('ready')).toThrow()
-    await act('line', 'debug')
-    await vi.waitFor(() => expect(input()).toBe('debug\r'))
-    channel.write('debug\r\nDebug pass')
-    channel.write('word: ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('password'))
-    expect(() => act('ready')).toThrow()
-    expect(() => service.write(id, 'plain\r')).toThrow()
-    if (outcome === 'cancel') {
-      await act('cancel')
-      channel.write(shellPrompt)
-      await vi.waitFor(() => expect(transcript()).toContain(shellPrompt))
-      expect(input()).toBe('debug\r')
-      return
-    }
-    await act('password', debugSecret)
-    await vi.waitFor(() => expect(input()).toBe('debug\r' + debugSecret + '\r'))
-    channel.write(debugSecret.slice(0, 10))
-    channel.write(debugSecret.slice(10) + '\r\n')
-    expect(() => act('ready')).toThrow()
-    if (outcome === 'disconnect') {
-      channel.end()
-      await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('closed'))
-    } else if (outcome === 'denied' || outcome === 'question') {
-      channel.write(outcome === 'denied' ? 'Access denied\r\n' + shellPrompt : 'Proceed? [y/N] ')
-      await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('stopped'))
-    } else {
-      channel.write('Device debug# ')
-      await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe(outcome === 'legacy' ? 'legacy' : 'confirm'))
-      if (outcome === 'success') {
-        await act('ready')
-        await vi.waitFor(() => expect(input()).toBe('debug\r' + debugSecret + '\rstatus\r'))
-      } else expect(() => act('ready')).toThrow()
-    }
-    expect(transcript()).not.toContain(debugSecret)
-    expect(transcript()).not.toContain(debugSecret.slice(0, 10))
-    if (outcome !== 'success') expect(input()).toBe('debug\r' + debugSecret + '\r')
-  })
-})
-
-it('recognizes a device challenge after a typed takeover and never resumes the abandoned file', async () => {
-  await withStartupShell(async fixture => {
-    const {service, id, target, input} = fixture
-    let channel!: ServerChannel
-    fixture.openShell = accept => {channel = accept()}
-    service.open(id, target, {username, password, body:'debug\nold-secret'})
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
-    service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
-    channel.write('Mode: ')
+    channel.write(prompt)
+    await vi.waitFor(() => expect(input()).toBe('pwd\r'))
+    channel.write('pwd\r\n/fixture/work\r\n')
+    await vi.waitFor(() => expect(transcript()).toContain('/fixture/work'))
+    expect(input()).toBe('pwd\r')
+    channel.write(prompt)
+    await vi.waitFor(() => expect(input()).toBe('pwd\rstatus\r'))
+    channel.write('status\r\nPassword: ')
     await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('manual'))
-    await service.write(id, 'debug\r')
-    await vi.waitFor(() => expect(input()).toBe('debug\r'))
-    channel.write('Debug password: ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('password'))
-    expect(() => service.write(id, 'test-only')).toThrow()
-    expect(input()).toBe('debug\r')
+    expect(input()).toBe('pwd\rstatus\r')
+    const typed = 'fixture-response\r'
+    await service.write(id, typed)
+    channel.write('\r\n' + prompt)
+    await vi.waitFor(() => expect(transcript()).toContain('Password: \r\n' + prompt))
+    expect(input()).toBe('pwd\rstatus\r' + typed)
   })
 })
 
-it('accepts confirmation of a plain equipment prompt only while that prompt is current', async () => {
+it('leaves an unrecognized equipment prompt and privileged session under direct terminal control', async () => {
   await withStartupShell(async fixture => {
-    const {service, id, target, input} = fixture
+    const {service, id, target, input, transcript} = fixture
     let channel!: ServerChannel
-    fixture.openShell = accept => {channel = accept()}
-    service.open(id, target, {username, password, body:'debug'})
+    fixture.openShell = accept => { channel = accept() }
+    service.open(id, target, {username, password, body:'never-send'})
     await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
     service.trust(id, service.read(id, 0).fingerprint!)
     await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
     channel.write('Equipment# ')
-    await vi.waitFor(() => expect(service.read(id, 0)).toMatchObject({startupInput:'manual', startupCanConfirm:true}))
-    const stale = service.read(id, 0).startupRevision!
-    channel.write('\r\nEquipment# ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupRevision).not.toBe(stale))
-    expect(() => service.assist(id, stale, 'ready')).toThrow()
-    service.assist(id, service.read(id, 0).startupRevision!, 'ready')
-    await vi.waitFor(() => expect(input()).toBe('debug\r'))
-    channel.write('de\x1b[2J')
-    await vi.waitFor(() => expect(service.read(id, 0)).toMatchObject({startupInput:'manual', startupCanConfirm:false}))
-    channel.write('\r\nDebug password: ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('password'))
+    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('manual'))
+    expect(input()).toBe('')
+    await service.write(id, 'status\r')
+    channel.write('Password: ')
+    await vi.waitFor(() => expect(transcript()).toContain('Password: '))
+    await service.write(id, 'fixture-response\r')
+    await vi.waitFor(() => expect(input()).toBe('status\rfixture-response\r'))
   })
 })

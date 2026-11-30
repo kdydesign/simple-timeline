@@ -3,12 +3,14 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DeviceConsoleEntry } from '../../shared/device-rail'
 import { phaseLabels } from './DeviceMacros'
 import { DeviceTime } from './DeviceStatus'
-import type { DeviceRailController } from './useDeviceRail'
+import { deviceError, type DeviceRailController } from './useDeviceRail'
 import '../postrail/console.css'
 
 function ConsoleOutput({ rail }: { rail: DeviceRailController }) {
   const [entries, setEntries] = useState<DeviceConsoleEntry[]>([])
   const [error, setError] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const [clearError, setClearError] = useState('')
   const cursor = useRef(0)
   const log = useRef<HTMLPreElement>(null)
   const follow = useRef(true)
@@ -18,8 +20,7 @@ function ConsoleOutput({ rail }: { rail: DeviceRailController }) {
     consoleSince(cursor.current).then(page => {
       if (!current) return
       setError(false)
-      if (!page.entries.length) return
-      cursor.current = page.entries[page.entries.length - 1].id
+      cursor.current = page.entries.at(-1)?.id ?? Math.max(cursor.current, page.firstId - 1)
       setEntries(previous => [...previous.filter(entry => entry.id >= page.firstId), ...page.entries])
     }).catch(() => { if (current) setError(true) })
     return () => { current = false }
@@ -28,7 +29,19 @@ function ConsoleOutput({ rail }: { rail: DeviceRailController }) {
     if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
   }, [entries])
 
+  async function clear() {
+    setClearing(true)
+    setClearError('')
+    try { await rail.perform(api => api.clearConsole()) }
+    catch (cause) { setClearError(deviceError(cause)) }
+    finally { setClearing(false) }
+  }
+
   return <section id="devicerail-console" aria-label="console">
+    <div className="device-console-tools">
+      {clearError && <span className="device-error" role="alert">{clearError}</span>}
+      <button type="button" disabled={clearing || !entries.length} onClick={() => void clear()}>Clear</button>
+    </div>
     {error && <p className="device-error" role="alert">console을 읽을 수 없습니다.</p>}
     <pre className="pr-console-log" ref={log} tabIndex={0} role="region" aria-label="console 로그"
       onScroll={event => {

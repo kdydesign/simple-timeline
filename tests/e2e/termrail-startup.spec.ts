@@ -12,12 +12,12 @@ test.use({ initialTool: 'home' })
 test('imports a startup file through the native picker and authenticates only after host trust', async ({ desktop }) => {
   const { app, page, profile } = desktop
   const password = randomUUID()
-  const debugPassword = randomUUID()
+  const typedResponse = randomUUID()
   const file = join(profile, 'startup-fixture.sh')
-  await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + '\nopen-device-debug\nls\npwd\n')
+  await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + '\nls\npwd\necho queued\n')
   const clients = new Set<Connection>()
   const shells: { channel: ServerChannel, received: Buffer[] }[] = []
-  const prompt = '\x1b]133;A\x07remote@fixture:~$ \x1b]133;B\x07'
+  const prompt = '장비명>'
   const passwordRequests: (() => void)[] = []
   const shellRequests: (() => void)[] = []
   let execRequests = 0
@@ -60,29 +60,24 @@ test('imports a startup file through the native picker and authenticates only af
     const {channel, received} = shells[sessionIndex]
     const input = () => Buffer.concat(received).toString()
     expect(input()).toBe('')
-    channel.write('Equipment# ')
-    await page.getByRole('button', {name: '셸 준비 확인'}).click()
-    await expect.poll(input).toBe('open-device-debug\r')
-    channel.write('open-device-debug\r\nDebug password: ')
-    const field = page.getByLabel('디버그 비밀번호', {exact: true})
-    await expect(field).toHaveAttribute('type', 'password')
-    await field.fill(debugPassword)
-    await page.getByRole('button', {name: '비밀번호 보내기'}).click()
-    const prefix = 'open-device-debug\r' + debugPassword + '\r'
-    await expect.poll(input).toBe(prefix)
-    channel.write(debugPassword.slice(0, 8))
-    channel.write(debugPassword.slice(8) + '\r\nEquipment debug# ')
-    await expect(rows).toContainText('Equipment debug#')
-    await expect(rows).not.toContainText(debugPassword)
-    await page.getByRole('button', {name: '셸 준비 확인'}).click()
-    await expect.poll(input).toBe(prefix + 'ls\r')
+    channel.write(prompt)
+    await expect.poll(input).toBe('ls\r')
     channel.write('ls\r\nlisting-witness.txt\r\n')
     await expect(rows).toContainText('listing-witness.txt')
-    expect(input()).toBe(prefix + 'ls\r')
+    expect(input()).toBe('ls\r')
     channel.write(prompt)
-    await expect.poll(input).toBe(prefix + 'ls\rpwd\r')
-    channel.write('pwd\r\n/fixture/work\r\n' + prompt)
+    await expect.poll(input).toBe('ls\rpwd\r')
+    channel.write('pwd\r\n/fixture/work\r\nPassword: ')
     await expect(rows).toContainText('/fixture/work')
+    await expect(page.getByText(/터미널에서 직접 입력/)).toBeVisible()
+    await expect(page.getByRole('button', {name:'셸 준비 확인'})).toHaveCount(0)
+    await page.locator('.xterm-helper-textarea').focus()
+    await page.keyboard.type(typedResponse)
+    await page.keyboard.press('Enter')
+    await expect.poll(input).toBe('ls\rpwd\r' + typedResponse + '\r')
+    channel.write('\r\n' + prompt)
+    await expect(rows).toContainText(prompt.trim())
+    await expect(rows).not.toContainText(typedResponse)
     await expect(rows).not.toContainText(password)
     expect(execRequests).toBe(0)
   }
@@ -129,7 +124,7 @@ test('imports a startup file through the native picker and authenticates only af
     await page.locator('.xterm-helper-textarea').focus()
     await page.keyboard.type('echo manual')
     await page.keyboard.press('Enter')
-    await expect.poll(() => Buffer.concat(shells[0].received).toString()).toBe('open-device-debug\r' + debugPassword + '\rls\rpwd\recho manual\r')
+    await expect.poll(() => Buffer.concat(shells[0].received).toString()).toBe('ls\rpwd\r' + typedResponse + '\recho manual\r')
     expect(passwordRequests).toHaveLength(1)
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(password)
     await expect(page.locator('.xterm-rows')).not.toContainText(password)

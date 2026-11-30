@@ -102,6 +102,31 @@ describe('PostRail IPC', () => {
     expect(electron.session.fromPartition).not.toHaveBeenCalled()
   })
 
+  it('clears session console history while preserving results, diagnostics and subsequent output', async () => {
+    const input = await setup()
+    electron.session.fromPartition.mockReturnValue({fetch:async () => new Response('failure details', {status:500})})
+    await invoke('start', {...input, request:{...input.request, url:'https://site.test/samples'}})
+    await vi.waitFor(async () => expect(await invoke('state')).toMatchObject({completed:'1'}))
+    const before = await invoke('state') as PrRunState
+    expect(before.sendErrors).toHaveLength(1)
+    const result = await invoke('detail', '1', before.runId)
+    expect(result).toMatchObject({body:'failure details'})
+    await expect(invoke('clearConsole', 'unexpected')).rejects.toThrow()
+    blocked = true
+    await expect(invoke('clearConsole')).rejects.toThrow()
+    blocked = false
+    expect(await invoke('console', 0)).not.toEqual([])
+    const clearedThrough = await invoke('clearConsole')
+    expect(await invoke('console', 0)).toEqual([])
+    expect(await invoke('detail', '1', before.runId)).toEqual(result)
+    expect(await invoke('state')).toEqual({...before, consoleVersion:clearedThrough})
+    await invoke('invalidDraft',input.request.id,input.environmentId,'dispatch',input.request.method,'')
+    const subsequent = await invoke('console', before.consoleVersion)
+    expect(subsequent).toEqual([expect.objectContaining({id:expect.any(Number), error:true})])
+    expect(await invoke('console', clearedThrough)).toEqual(subsequent)
+    expect(await invoke('console', 0)).toEqual(subsequent)
+  })
+
   it('prevents duplicate sends and rejects an approval after a shutdown or update begins', async () => {
     const input = await setup()
     let accept!: (result:{response:number}) => void

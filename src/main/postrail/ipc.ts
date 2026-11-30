@@ -126,7 +126,7 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
 
   ipcMain.handle(postRailChannel, async (event, method: unknown, ...args: unknown[]) => {
     try {
-      checkOpen(event, method === 'mutate' || method === 'logout' || method === 'chooseFile')
+      checkOpen(event, method === 'mutate' || method === 'logout' || method === 'chooseFile' || method === 'clearConsole')
       switch (method) {
         case 'read': if (!args.length) return getStore().read(); break
         case 'chooseFile': {
@@ -140,6 +140,7 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
           break
         }
         case 'capability': if (!args.length) return canProtectPostRailPassword(safeStorage); break
+        case 'clearConsole': if (!args.length) return getRunner().clearConsole(); break
         case 'console':
           if (args.length === 1 && typeof args[0] === 'number' && Number.isSafeInteger(args[0]) && args[0] >= 0) return getRunner().consoleSince(args[0])
           break

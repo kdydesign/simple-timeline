@@ -102,6 +102,15 @@ test('registers a device, observes independent services, opens a favorite and an
     const postLink = page.getByRole('button',{name:'PostRail 열기',exact:true})
     await expect(openLink).toHaveCSS('font-size', await postLink.evaluate(link => getComputedStyle(link).fontSize))
     const serverLink = (await widget.getByRole('button',{name,exact:true}).boundingBox())!
+    const statusesAndAction = [
+      widget.getByText('SSH 가능', {exact:true}), widget.getByText('서비스 가능', {exact:true}),
+      widget.getByRole('button', {name:name+' SSH 열기', exact:true}),
+    ]
+    for (const item of statusesAndAction) {
+      const bounds = (await item.boundingBox())!
+      expect(bounds.y).toBeLessThan(serverLink.y + serverLink.height)
+      expect(bounds.y + bounds.height).toBeGreaterThan(serverLink.y)
+    }
     expect((await openLink.boundingBox())!.y).toBeGreaterThanOrEqual(serverLink.y + serverLink.height)
     expect(await messages()).toHaveLength(1)
     await widget.screenshot({path:info.outputPath('device-favorites.png')})

@@ -99,3 +99,41 @@ it('hands over on excessive output and unterminated escape strings', () => {
     expect(new StartupPrompt().push(Buffer.from(data + start + '$ ' + end))).toBe('manual')
   }
 })
+
+const login = {username:'alice'}
+
+it.each(['alice@build:~/work$ ', '[alice@build work]$ ', 'qa01>', 'qa01.example.test>', '장비명>', '3동-라우터>'])(
+  'recognizes an unmarked prompt with the SSH login or equipment identity across packets', sample => {
+    const prompt = new StartupPrompt(undefined, {...login})
+    const bytes = Buffer.from(sample)
+    for (const byte of bytes.subarray(0, -1)) expect(prompt.push(Buffer.from([byte]))).toBeUndefined()
+    expect(prompt.push(bytes.subarray(-1))).toBe('prompt')
+  })
+
+it.each([
+  'heredoc> ', 'dquote>', 'Password>', 'debug-password>', '관리자암호>', start + '비밀번호>' + end, 'Select>', '계속>', '127>', 'alice@build:~# ', 'other@build:~$ ', 'qa01(config)# ', 'qa01# ',
+  'Example prompt: alice@build:~$ ', 'Manual: qa01> ', '$ ', '# ', '> ',
+  'Password: \r\nalice@build:~$ ', 'Confirm? [y/n] ', 'qa01> command',
+  'alice@build:~$ not empty', paste + 'root@build:/# ', start + 'admin# ' + end,
+])('does not treat a banner, question, different user, or privileged prompt as an unprivileged plain prompt', sample => {
+  expect(new StartupPrompt(undefined, {...login}).push(Buffer.from(sample))).not.toBe('prompt')
+})
+
+it('requires submission evidence before accepting another plain prompt', () => {
+  expect(new StartupPrompt('pwd', login).push(Buffer.from('alice@build:~$ '))).toBe('manual')
+})
+
+it.each(['다른질문>', 'other>', '장비명#', 'alice@build:~$ ', start + 'other$ ' + end,
+  '다른질문>\r\n장비명>', '장비명(config)#\r\n장비명>', 'heredoc>\r\n장비명>'])(
+  'abandons a device startup queue on a different prompt even after echo', changed => {
+    const session = {username:'alice'}
+    expect(new StartupPrompt(undefined, session).push(Buffer.from('장비명>'))).toBe('prompt')
+    const next = new StartupPrompt('pwd', session)
+    expect(next.push(Buffer.from('pwd\r\n' + changed))).toBe('manual')
+    expect(next.push(Buffer.from('장비명>'))).toBe('manual')
+  })
+
+it('does not follow an equipment prompt when the previous command started in a shell', () => {
+  const next = new StartupPrompt('pwd', login)
+  expect(next.push(Buffer.from('pwd\r\n장비명>'))).toBe('manual')
+})

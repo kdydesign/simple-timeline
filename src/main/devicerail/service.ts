@@ -224,6 +224,11 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       registered(id)
       macros.login(id, runId, username, password)
     },
+    clearConsole() {
+      ensureOpen()
+      macros.console.clear()
+      changed()
+    },
     consoleSince(after:number) {
       ensureOpen()
       return macros.console.since(after)

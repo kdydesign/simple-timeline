@@ -165,6 +165,13 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       await page.getByRole('button',{name:'전송 오류 · console 열기'}).click()
       await expect.poll(()=>consoleLog.textContent()).toContain(missingBody)
       await expect(consoleLog).toContainText('HTTP 404')
+      await page.getByRole('button',{name:'Clear',exact:true}).click()
+      await expect(consoleLog).toHaveText('기록된 로그가 없습니다.')
+      await page.getByRole('button',{name:'회차별 결과',exact:true}).click()
+      await expect(page.getByLabel('회차별 결과 로그')).toHaveValue(/404/)
+      await page.getByRole('button',{name:'전송 오류 · console 열기'}).click()
+      await expect(consoleLog).toHaveText('기록된 로그가 없습니다.')
+      await expect(page.getByRole('button',{name:'Clear',exact:true})).toBeDisabled()
     } finally {
       await consent.evaluate(value => value.restore())
       await consent.dispose()

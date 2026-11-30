@@ -112,21 +112,23 @@ it('names the run button for the server and macro, and shows every pending phase
   }
 })
 
-it.each(['succeeded', 'failed'] as const)('keeps the user’s open result while streaming and after %s, and collapses the next run', async phase => {
+it.each(['succeeded', 'failed'] as const)('opens a new run, respects manual collapse during %s and reopens on rerun', async phase => {
   const user = userEvent.setup()
-  const running: DeviceMacroRun = { ...version, phase: 'running', finishedAt: undefined, exitCode: undefined, message: undefined }
-  const { rerender } = render(<Panel qaRuns={[health, running]}/>)
+  const { rerender } = render(<Panel qaRuns={[health]}/>)
   const opened = () => summary('버전 확인').closest('details')!
-  expect(opened()).not.toHaveAttribute('open')
+  const running: DeviceMacroRun = { ...version, phase: 'running', finishedAt: undefined, exitCode: undefined, message: undefined }
+  rerender(<Panel qaRuns={[health, running]}/>)
+  expect(opened()).toHaveAttribute('open')
+  expect(summary('상태 확인').closest('details')).not.toHaveAttribute('open')
   await user.click(summary('버전 확인'))
   rerender(<Panel qaRuns={[health, { ...running, stdout: 'streaming' }]}/>)
-  expect(opened()).toHaveAttribute('open')
+  expect(opened()).not.toHaveAttribute('open')
   const completed = { ...version, phase }
   rerender(<Panel qaRuns={[health, completed]}/>)
-  expect(opened()).toHaveAttribute('open')
+  expect(opened()).not.toHaveAttribute('open')
   await user.click(summary('상태 확인'))
   rerender(<Panel qaRuns={[health, { ...completed, id: 'another-run' }]}/>)
-  expect(opened()).not.toHaveAttribute('open')
+  expect(opened()).toHaveAttribute('open')
   expect(summary('상태 확인').closest('details')).toHaveAttribute('open')
 })
 

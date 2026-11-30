@@ -128,7 +128,6 @@ export function registerTermRailSshIpc(
       case 'read': if (args.length === 1) return service.read(id, args[0]); break
       case 'trust': if (args.length === 1) return service.trust(id, args[0]); break
       case 'login': if (args.length === 2) return service.login(id, args[0], args[1]); break
-      case 'assist': if (args.length === 3 || args.length === 2) return service.assist(id, args[0], args[1], args[2]); break
       case 'write': if (args.length === 1) return service.write(id, args[0]); break
       case 'resize': if (args.length === 2) return service.resize(id, args[0], args[1]); break
     }

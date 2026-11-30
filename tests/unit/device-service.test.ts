@@ -36,6 +36,9 @@ it('keeps the last run per macro in execution order until its target, command or
     cancelRun(qa.id, 'version')
     const version = cancelRun(qa.id, 'version')
     const other = cancelRun(dev.id, 'version')
+    expect(service.consoleSince(0).entries.length).toBeGreaterThan(0)
+    service.clearConsole()
+    expect(service.consoleSince(0).entries).toEqual([])
     expect(runs(qa.id).map(run => run.id)).toEqual([health, version])
     expect(runs(dev.id).map(run => run.id)).toEqual([other])
 

@@ -71,6 +71,8 @@ export class PostRailRunner {
 
   consoleSince(after: number) { return this.console.since(after) }
 
+  clearConsole() { return this.console.clear() }
+
   private preflightError(requestId: string, environmentId: string, method: PrMethod, message: string, attemptId?: string) {
     if (attemptId && this.console.hasAttempt(attemptId)) return
     if (attemptId) this.console.recordAttempt(attemptId)
