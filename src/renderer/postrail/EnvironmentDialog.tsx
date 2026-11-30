@@ -1,17 +1,23 @@
-import {useLayoutEffect, useRef, useState} from 'react'
-import type {PrEnv} from '../../shared/postrail'
+import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import type {PrEnv, PrLibrary} from '../../shared/postrail'
 import {Icon} from '../components/Icon'
 import {PostRailPopup} from './PostRailPopup'
-import {TemplateField} from './TemplateField'
+import {Switch} from '../components/ui/switch'
+import {EnvironmentRows} from './EnvironmentRows'
+import {EnvironmentLogin} from './EnvironmentLogin'
 import {checkDraft, draftChanged, environmentDraft, type EnvironmentDraft} from './environment-draft'
 import type {PostRailController} from './usePostRail'
 import './environment-dialog.css'
 
-type EnvironmentAccess = Pick<PostRailController, 'library' | 'mutate' | 'canRememberPassword'> & {logout:(id:string)=>Promise<void|boolean>} &
+type EnvironmentAccess = Pick<PostRailController, 'library' | 'reloadLibrary' | 'mutate'> & {logout:(id:string)=>Promise<void|boolean>} &
   Partial<Pick<PostRailController,'run'|'error'>>
 type EnvironmentTab = 'variables' | 'login'
-type DraftCheck = ReturnType<typeof checkDraft>
-type LoginKey = 'apiOrigin'|'loginUrl'|'loginBody'|'tokenPath'|'tokenHeader'|'tokenPrefix'|'loginHeaders'
+type DialogProps = {
+  postrail:EnvironmentAccess
+  anchor:HTMLElement
+  onClose:()=>void
+  initialTab?:EnvironmentTab
+}
 
 export function EnvironmentManagerButton({postrail,open,onOpenChange}: {
   postrail:EnvironmentAccess
@@ -34,25 +40,42 @@ export function EnvironmentManagerButton({postrail,open,onOpenChange}: {
   </>
 }
 
-export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables'}: {
-  postrail:EnvironmentAccess
-  anchor:HTMLElement
-  onClose:()=>void
-  initialTab?:EnvironmentTab
-}) {
-  const [originals] = useState(()=>postrail.library.environments.map(env=>environmentDraft(env)))
+export function EnvironmentDialog(props:DialogProps) {
+  const [opening] = useState(()=>({library:props.postrail.library,reload:props.postrail.reloadLibrary}))
+  const [loaded,setLoaded] = useState<{library:PrLibrary, message:string}|null>(()=>
+    opening.library.environments.some(env=>env.passwordMigrationPending) ? null : {library:opening.library,message:''})
+  const read = useRef<Promise<PrLibrary>|null>(null)
+  useEffect(()=>{
+    if (loaded) return
+    let open=true
+    read.current ??= opening.reload()
+    const finish=(library:PrLibrary,message:string)=>{if (open) setLoaded({library,message})}
+    void read.current.then(library=>finish(library,''),()=>finish(opening.library,'환경을 다시 읽지 못해 마지막으로 읽은 내용을 표시합니다.'))
+    return ()=>{open=false}
+  },[opening,loaded])
+  if (!loaded) return <PostRailPopup wide anchor={props.anchor} title="환경 관리" onClose={props.onClose}>
+    <p className="pr-env-loading" role="status">환경 목록을 다시 읽는 중입니다.</p>
+  </PostRailPopup>
+  return <EnvironmentEditor {...props} library={loaded.library} loadError={loaded.message}/>
+}
+
+function EnvironmentEditor({postrail,anchor,onClose,initialTab='variables',library,loadError}:
+  DialogProps & {library:PrLibrary,loadError:string}) {
+  const [originals] = useState(()=>library.environments.map(env=>environmentDraft(env)))
   const [drafts,setDrafts] = useState(()=>originals.length ? originals : [environmentDraft()])
   const [initialBlank] = useState(()=>originals.length ? null : drafts[0])
-  const [editing,setEditing] = useState(postrail.library.environmentId || drafts[0]?.key)
+  const [editing,setEditing] = useState(library.environmentId || drafts[0]?.key)
   const [tab,setTab] = useState(initialTab)
   const [busy,setBusy] = useState(false)
-  const [failed,setFailed] = useState('')
+  const [failed,setFailed] = useState(loadError)
   const [checked,setChecked] = useState(false)
   const [advanced,setAdvanced] = useState(false)
   const [confirmation,setConfirmation] = useState<'delete'|'discard'|'token'|null>(null)
+  const tlsId = useId()
   const nameInput = useRef<HTMLInputElement>(null)
   const focusName = useRef(false)
   const draft = drafts.find(item=>item.key===editing)
+  const result = useMemo(()=>draft && checkDraft(draft),[draft])
   const original = (item:EnvironmentDraft)=>originals.find(env=>env.key===item.key)
   const changed = drafts.filter(item=>draftChanged(item,original(item)))
   const deleted = originals.filter(item=>!drafts.some(env=>env.key===item.key))
@@ -67,7 +90,7 @@ export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables
     setFailed('')
     setDrafts(items=>items.map(item=>item.key===editing ? {...item,...patch} : item))
   }
-  function updateEnv(key:keyof PrEnv,value:string) {
+  function updateEnv<K extends keyof PrEnv>(key:K,value:PrEnv[K]) {
     if (draft) update({environment:{...draft.environment,[key]:value}})
   }
   function close() {
@@ -98,7 +121,7 @@ export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables
         if (Object.keys(result.rowErrors).length) setTab('variables')
         else if (!result.errors.name) {
           setTab('login')
-          if (result.errors.loginHeaders || result.errors.tokenHeader || result.errors.tokenPrefix) setAdvanced(true)
+          if (result.errors.tokenHeader || result.errors.tokenPrefix) setAdvanced(true)
         }
         return
       }
@@ -109,7 +132,7 @@ export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables
     try {
       const result = await postrail.mutate({type:'env.batch',saves,deletedIds:deleted.map(item=>item.key)})
       if (result) onClose()
-      else setFailed('환경을 저장하지 못했습니다. 입력값과 비밀번호 저장 설정을 확인하세요.')
+      else setFailed('환경을 저장하지 못했습니다. 입력값을 확인하고 다시 시도하세요.')
     } catch {setFailed('환경을 저장하지 못했습니다. 다시 시도하세요.')}
     finally {setBusy(false)}
   }
@@ -150,7 +173,7 @@ export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables
           {confirmation==='discard' ? '폐기' : confirmation==='delete' ? '삭제' : '비우기'}</button></div>
     </PostRailPopup>
   }
-  const result = checked && draft ? checkDraft(draft) : undefined
+  const feedback = checked ? result : undefined
   return <PostRailPopup key="editor" wide anchor={anchor} title="환경 관리" onClose={close} busy={busy}>
     <form noValidate onSubmit={e=>{e.preventDefault(); void save()}}>
       <fieldset disabled={busy} className="pr-environment-grid">
@@ -159,18 +182,28 @@ export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables
           {drafts.map(item=><button type="button" key={item.key} aria-pressed={editing===item.key}
             onClick={()=>{setEditing(item.key);setFailed('')}}>{label(item)}</button>)}
         </div>
-        <div className="pr-environment-fields">{draft ? <>
+        <div className="pr-environment-fields">{draft && result ? <>
           <label className="pr-field">환경 이름<input ref={nameInput} data-initial-focus value={draft.environment.name}
-            aria-invalid={!!result?.errors.name} onChange={e=>updateEnv('name',e.target.value)}/></label>
-          {result?.errors.name && <p role="alert">{result.errors.name}</p>}
+            aria-invalid={!!feedback?.errors.name} onChange={e=>updateEnv('name',e.target.value)}/></label>
+          {feedback?.errors.name && <p role="alert">{feedback.errors.name}</p>}
+          <div className="pr-env-tls">
+            <label htmlFor={tlsId}><Switch id={tlsId} checked={!!draft.environment.skipCertificateVerification}
+              aria-describedby={tlsId+'-note'} onCheckedChange={skip=>updateEnv('skipCertificateVerification',skip)}/>
+              SSL 인증서 검증 건너뛰기</label>
+            <small id={tlsId+'-note'} className="pr-env-note">켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.</small>
+          </div>
+          {draft.environment.passwordMigrationPending && <p role="status" className="pr-migration-state">
+            기존 비밀번호 이관 대기 중입니다. 보호된 원본은 이 PC에 보관되어 있습니다.</p>}
           <div className="pr-environment-tabs">
             <button type="button" aria-pressed={tab==='variables'} onClick={()=>setTab('variables')}>변수</button>
             <button type="button" aria-pressed={tab==='login'} onClick={()=>setTab('login')}>로그인 설정</button>
           </div>
-          {tab==='variables' ? <VariableRows key={editing} draft={draft} errors={result?.rowErrors} update={update}/> :
-            <LoginFields draft={draft} errors={result?.errors} update={update} updateEnv={updateEnv} advanced={advanced}
-              setAdvanced={setAdvanced} canRemember={postrail.canRememberPassword} hasToken={hasToken}
-              clearToken={()=>setConfirmation('token')}/>}
+          {tab==='variables' ? <>
+            <p className="pr-env-note">변수 값은 이 PC에 평문으로 저장됩니다.</p>
+            <EnvironmentRows key={editing} label="변수" rows={draft.rows} errors={feedback?.rowErrors} onChange={rows=>update({rows})}/>
+          </> : <EnvironmentLogin key={editing} draft={draft} variables={result.save.environment.variables}
+            errors={feedback?.errors} loginErrors={result.loginErrors} update={update} updateEnv={updateEnv}
+            advanced={advanced} setAdvanced={setAdvanced} hasToken={hasToken} clearToken={()=>setConfirmation('token')}/>}
         </> : <p>환경 없음</p>}</div>
       </fieldset>
       {failed && <p role="alert" className="pr-environment-error">{postrail.error || failed}</p>}
@@ -181,88 +214,4 @@ export function EnvironmentDialog({postrail,anchor,onClose,initialTab='variables
       </div>
     </form>
   </PostRailPopup>
-}
-
-function VariableRows({draft,errors,update}: {
-  draft:EnvironmentDraft
-  errors?:DraftCheck['rowErrors']
-  update:(patch:Partial<EnvironmentDraft>)=>void
-}) {
-  const {rows} = draft
-  const root = useRef<HTMLDivElement>(null)
-  const focus = useRef<string | null>(null)
-  const seq = useRef(rows.reduce((next,row)=>Math.max(next,row.id+1),0))
-  useLayoutEffect(()=>{
-    if (focus.current) root.current?.querySelector<HTMLElement>(focus.current)?.focus()
-    focus.current = null
-  },[rows])
-  return <div ref={root} className="pr-env-variables">
-    <div className="pr-variable pr-variable-heading"><span>이름</span><span>값</span></div>
-    {rows.map((row,index)=><div key={row.id} className="pr-variable">
-      <input aria-label="변수 이름" data-row={row.id} value={row.name} placeholder="변수 이름" spellCheck={false}
-        aria-invalid={!!errors?.[row.id]} aria-describedby={errors?.[row.id] ? 'var-error-'+row.id : undefined}
-        onChange={e=>update({rows:rows.map(item=>item===row ? {...item,name:e.target.value} : item)})}/>
-      <input aria-label="변수 값" value={row.value} placeholder="값"
-        onChange={e=>update({rows:rows.map(item=>item===row ? {...item,value:e.target.value} : item)})}/>
-      <button type="button" className="pr-variable-icon" aria-label={(row.name+' 변수 삭제').trim()} title="변수 삭제"
-        onClick={()=>{
-          const next = rows[index+1] ?? rows[index-1]
-          focus.current = next ? '[data-row="'+next.id+'"]' : '[data-add]'
-          update({rows:rows.filter(item=>item!==row)})
-        }}><Icon name="trash"/></button>
-      {errors?.[row.id] && <small role="alert" id={'var-error-'+row.id}>{errors[row.id]}</small>}
-    </div>)}
-    <button type="button" data-add className="pr-variable-icon" aria-label="변수 추가" title="변수 추가"
-      onClick={()=>{
-        const id = seq.current++
-        focus.current = '[data-row="'+id+'"]'
-        update({rows:[...rows,{id,name:'',value:''}]})
-      }}><Icon name="plus"/></button>
-  </div>
-}
-
-function LoginFields({draft,errors,update,updateEnv,advanced,setAdvanced,canRemember,hasToken,clearToken}: {
-  draft:EnvironmentDraft
-  errors?:DraftCheck['errors']
-  update:(patch:Partial<EnvironmentDraft>)=>void
-  updateEnv:(key:keyof PrEnv,value:string)=>void
-  advanced:boolean
-  setAdvanced:(open:boolean)=>void
-  canRemember:boolean
-  hasToken:boolean
-  clearToken:()=>void
-}) {
-  const field = (key:LoginKey,label:string,placeholder?:string) => {
-    const template = ['apiOrigin','loginUrl','loginBody','loginHeaders'].includes(key)
-    const multiline = key==='loginBody' || key==='loginHeaders'
-    const value = key==='loginHeaders' ? draft.headersText : draft.environment[key]
-    const change = (s:string) => key==='loginHeaders' ? update({headersText:s}) : updateEnv(key,s)
-    const attributes = {'aria-label':label,'aria-invalid':!!errors?.[key],'aria-describedby':errors?.[key] ? 'err-'+key : undefined,placeholder}
-    return <div className="pr-env-field"><label className="pr-field">{label}
-      {template ? <TemplateField {...attributes} multiline={multiline} rows={key==='loginBody' ? 4 : 3} value={value} onValueChange={change}/> :
-        <input {...attributes} value={value} spellCheck={false} onChange={e=>change(e.target.value)}/>}</label>
-      {errors?.[key] && <small role="alert" id={'err-'+key}>{errors[key]}</small>}</div>
-  }
-  return <div className="pr-environment-login">
-    <h3>로그인 요청 <small>POST</small></h3>
-    {field('loginUrl','로그인 URL','${BASE_URL}/login')}
-    {field('loginBody','로그인 본문 (JSON)','{"password":"${password}"}')}
-    <label className="pr-field">비밀번호<input type="password" autoComplete="new-password" value={draft.password}
-      placeholder={draft.environment.hasPassword ? '등록됨 · 새 비밀번호 입력' : '${password}'} disabled={draft.clearPassword}
-      onChange={e=>update({password:e.target.value})}/></label>
-    <label className="pr-check"><input type="checkbox" checked={draft.remember}
-      disabled={!draft.password || !canRemember || draft.clearPassword} onChange={e=>update({remember:e.target.checked})}/>이 PC에 저장</label>
-    {!canRemember && <small>이 PC의 보호 저장소를 사용할 수 없습니다.</small>}
-    {draft.environment.hasPassword && <label className="pr-check"><input type="checkbox" checked={draft.clearPassword}
-      onChange={e=>update({clearPassword:e.target.checked})}/>등록된 비밀번호 지우기</label>}
-    <h3>발급 토큰 사용</h3>
-    <div className="pr-env-pair">{field('tokenPath','토큰 JSON 경로','data.token')}{field('apiOrigin','토큰 수신 API 주소','https://api.example.test')}</div>
-    <details className="pr-env-details" open={advanced} onToggle={e=>setAdvanced(e.currentTarget.open)}>
-      <summary>고급 헤더 설정</summary>
-      <div className="pr-env-pair">{field('tokenHeader','토큰 헤더')}{field('tokenPrefix','토큰 접두어')}</div>
-      {field('loginHeaders','로그인 헤더 (JSON)')}
-    </details>
-    <div className="pr-env-session"><span>{hasToken ? '사용 가능한 토큰' : '저장된 토큰 없음'}</span>
-      {hasToken && <button type="button" className="pr-setting-action" onClick={clearToken}>저장된 토큰 비우기</button>}</div>
-  </div>
 }

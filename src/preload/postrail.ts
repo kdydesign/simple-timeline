@@ -7,7 +7,6 @@ const postRail: PostRailApi = {
   invalidDraft: (requestId, envId, category, method, diagnosis, attemptId) => ipcRenderer.invoke(postRailChannel, 'invalidDraft', requestId, envId, category, method, diagnosis, attemptId),
   read: () => ipcRenderer.invoke(postRailChannel, 'read'),
   chooseFile:(id,retainedIds=[])=>ipcRenderer.invoke(postRailChannel,'chooseFile',id,retainedIds),
-  capability: () => ipcRenderer.invoke(postRailChannel, 'capability'),
   state: () => ipcRenderer.invoke(postRailChannel, 'state'),
   mutate: command => ipcRenderer.invoke(postRailChannel, 'mutate', command),
   logout: id => ipcRenderer.invoke(postRailChannel, 'logout', id),

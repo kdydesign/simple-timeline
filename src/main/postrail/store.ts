@@ -12,14 +12,8 @@ export class PostRailStoreError extends Error {
 
 interface PasswordProtector {
   isEncryptionAvailable(): boolean
-  encryptString(plain: string): Buffer
   decryptString(ciphertext: Buffer): string
   getSelectedStorageBackend?(): string
-}
-
-export function canProtectPostRailPassword(protector: PasswordProtector): boolean {
-  return protector.isEncryptionAvailable() &&
-    !(process.platform === 'linux' && protector.getSelectedStorageBackend?.() === 'basic_text')
 }
 
 const schema = `
@@ -80,17 +74,30 @@ function requestDefinition(request: PrRequest) {
 
 function envDefinition(env: PrEnv) {
   const variables = stringMap(env.variables)
-  if (Object.hasOwn(variables,'index') || Object.hasOwn(variables,'password')) {
-    throw new PostRailStoreError('index와 password는 예약된 변수 이름입니다.')
-  }
+  if (Object.hasOwn(variables,'index')) throw new PostRailStoreError('index는 예약된 변수 이름입니다.')
   return {
     name:required(env.name), variables, apiOrigin:text(env.apiOrigin), loginUrl:text(env.loginUrl),
     loginHeaders:stringMap(env.loginHeaders), loginBody:text(env.loginBody), tokenPath:text(env.tokenPath),
     tokenHeader:text(env.tokenHeader), tokenPrefix:text(env.tokenPrefix),
+    skipCertificateVerification:env.skipCertificateVerification === undefined ? false : bool(env.skipCertificateVerification),
   }
 }
 
 type Row = Record<string, SQLOutputValue>
+
+function reconcilePendingPassword(variables: Record<string,string>, stored: Row, beforeEdit: string | null | undefined) {
+  const next = Object.hasOwn(variables,'password') ? variables.password : null
+  if (beforeEdit === undefined && next === null) {
+    // A draft opened without a password may outlive migration or a manual entry.
+    if (typeof stored.password === 'string') variables.password = stored.password
+    return false
+  }
+  if (beforeEdit === undefined && stored.pending === 1 && stored.password === null) return false
+  if (stored.password !== (beforeEdit === undefined ? next : beforeEdit)) {
+    throw new PostRailStoreError('저장된 비밀번호가 달라졌습니다. 환경 관리를 다시 열어 확인하세요.')
+  }
+  return next === null && typeof beforeEdit === 'string'
+}
 
 function readRequest(row: Row): PrRequest {
   return {...requestDefinition(JSON.parse(text(row.definition))), id:text(row.id),
@@ -109,8 +116,6 @@ function requireRow(row: Row | undefined): Row {
 
 export class PostRailStore {
   private readonly db: DatabaseSync
-  private readonly sessionPasswords = new Map<string, string>()
-
   private readonly pickedFiles = new Map<string, Map<string,string>>()
 
   constructor(profile: string, private readonly protector: PasswordProtector) {
@@ -118,8 +123,10 @@ export class PostRailStore {
     this.db = new DatabaseSync(join(profile, 'postrail.sqlite'))
     try {
       this.db.exec('PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000')
+      const versionQuery = this.db.prepare('PRAGMA user_version')
+      if (versionQuery.get()!.user_version === 2) return
       this.transaction('BEGIN IMMEDIATE', () => {
-        const version = this.db.prepare('PRAGMA user_version').get()!.user_version
+        const version = versionQuery.get()!.user_version
         if (version === 0) this.db.exec(schema)
         if (version === 0 || version === 1) {
           this.db.exec(`CREATE TABLE request_files (
@@ -146,25 +153,50 @@ export class PostRailStore {
     }
   }
 
+  private migratePasswords() {
+    const pending = this.db.prepare('SELECT id, ciphertext FROM environments WHERE ciphertext IS NOT NULL').all()
+    for (const {id,ciphertext} of pending) {
+      try {
+        if (!this.protector.isEncryptionAvailable() ||
+            (process.platform === 'linux' && this.protector.getSelectedStorageBackend?.() === 'basic_text')) return
+        const password = text(this.protector.decryptString(Buffer.from(ciphertext as Uint8Array)))
+        this.transaction('BEGIN IMMEDIATE', () => {
+          // Insert only into the latest definition. Another editor may already have supplied a password.
+          this.db.prepare(`UPDATE environments SET definition = json_insert(definition, '$.variables.password', ?), ciphertext = NULL
+            WHERE id = ? AND ciphertext = ? AND json_type(definition, '$.variables') = 'object'`).run(password,id,ciphertext)
+        })
+      } catch {
+        // A locked keyring or failed commit leaves this row pending for the next load.
+      }
+    }
+  }
+
   read(): PrLibrary {
-    return this.transaction('BEGIN', () => {
-      const groups = this.db.prepare('SELECT * FROM groups ORDER BY rowid').all()
-        .map(row => ({id:text(row.id),name:text(row.name)}))
-      const requests = this.db.prepare('SELECT * FROM requests ORDER BY rowid').all().map(readRequest)
-      const environments = this.db.prepare('SELECT id, definition, ciphertext IS NOT NULL AS protected FROM environments ORDER BY rowid').all()
-        .map(row => ({
-          ...envDefinition(JSON.parse(text(row.definition))), id:text(row.id),
-          hasPassword:row.protected === 1 || this.sessionPasswords.has(text(row.id)),
-        }))
-      const selected = this.db.prepare('SELECT environment_id FROM selection WHERE singleton = 1').get()!.environment_id
-      return {groups, requests, environments, environmentId:selected === null ? null : text(selected)}
-    })
+    this.migratePasswords()
+    return this.transaction('BEGIN', () => this.readSnapshot())
+  }
+
+  private readSnapshot(): PrLibrary {
+    const groups = this.db.prepare('SELECT * FROM groups ORDER BY rowid').all()
+      .map(row => ({id:text(row.id),name:text(row.name)}))
+    const requests = this.db.prepare('SELECT * FROM requests ORDER BY rowid').all().map(readRequest)
+    const environments = this.db.prepare('SELECT id, definition, ciphertext IS NOT NULL AS pending FROM environments ORDER BY rowid').all()
+      .map(row => ({
+        ...envDefinition(JSON.parse(text(row.definition))), id:text(row.id),
+        passwordMigrationPending:row.pending === 1,
+      }))
+    const selected = this.db.prepare('SELECT environment_id FROM selection WHERE singleton = 1').get()!.environment_id
+    return {groups, requests, environments, environmentId:selected === null ? null : text(selected)}
   }
 
   mutate(cmd: PrMutation): PrLibrary {
-    const afterCommit = this.transaction('BEGIN IMMEDIATE', () => this.apply(cmd))
+    this.migratePasswords()
+    const {library, afterCommit} = this.transaction('BEGIN IMMEDIATE', () => {
+      const afterCommit = this.apply(cmd)
+      return {library:this.readSnapshot(), afterCommit}
+    })
     afterCommit?.()
-    return this.read()
+    return library
   }
 
   private apply(cmd: PrMutation): (() => void) | undefined {
@@ -229,20 +261,18 @@ export class PostRailStore {
         if (!Array.isArray(cmd.saves) || !Array.isArray(cmd.deletedIds)) throw new PostRailStoreError('환경 변경 목록을 확인하세요.')
         const ids = [...cmd.deletedIds.map(required), ...cmd.saves.map(item => text(item.environment.id)).filter(Boolean)]
         if (new Set(ids).size !== ids.length) throw new PostRailStoreError('같은 환경에 중복 변경이 있습니다.')
-        const committed: (() => void)[] = []
-        for (const id of cmd.deletedIds) committed.push(this.deleteEnvironment(id))
-        for (const save of cmd.saves) committed.push(this.saveEnvironment(save, false))
+        for (const id of cmd.deletedIds) this.deleteEnvironment(id)
+        for (const save of cmd.saves) this.saveEnvironment(save, false)
         this.db.exec('UPDATE selection SET environment_id = (SELECT id FROM environments ORDER BY rowid LIMIT 1) WHERE environment_id IS NULL')
-        return () => {for (const update of committed) update()}
+        break
       }
       case 'env.save':
-        return this.saveEnvironment(cmd)
-      case 'env.delete': {
-        const id = text(cmd.id)
-        const committed = this.deleteEnvironment(id)
+        this.saveEnvironment(cmd)
+        break
+      case 'env.delete':
+        this.deleteEnvironment(text(cmd.id))
         this.db.exec('UPDATE selection SET environment_id = (SELECT id FROM environments ORDER BY rowid LIMIT 1) WHERE environment_id IS NULL')
-        return committed
-      }
+        break
       case 'env.select':
         requireRow(this.db.prepare('SELECT id FROM environments WHERE id = ?').get(text(cmd.id)))
         this.db.prepare('UPDATE selection SET environment_id = ? WHERE singleton = 1').run(cmd.id)
@@ -328,62 +358,24 @@ export class PostRailStore {
 
   private deleteEnvironment(id: string) {
     requireRow(this.db.prepare('DELETE FROM environments WHERE id = ? RETURNING id').get(id))
-    return () => {this.sessionPasswords.delete(id)}
   }
 
-  private saveEnvironment(cmd: PrEnvSave, selectNew = true) {
-    const environment = envDefinition(cmd.environment)
-    const error = Object.values(environmentLoginErrors(environment))[0]
-    if (error) throw new PostRailStoreError(error)
-    const definition = JSON.stringify(environment)
-    const existingId = text(cmd.environment.id)
+  private saveEnvironment({environment:input, pendingPasswordBeforeEdit}: PrEnvSave, selectNew = true) {
+    const environment = envDefinition(input)
+    const existingId = text(input.id)
     const id = existingId || randomUUID()
-    const old = existingId ? requireRow(this.db.prepare('SELECT ciphertext FROM environments WHERE id = ?').get(id)) : null
-    if (cmd.password !== undefined) text(cmd.password)
-    if (cmd.remember !== undefined) bool(cmd.remember)
-
-    // Omitting both fields is an ordinary definition edit. It must work even with a locked keyring.
-    let ciphertext = old?.ciphertext as Uint8Array | null ?? null
-    let session = this.sessionPasswords.get(id)
-    if (cmd.password !== undefined || cmd.remember !== undefined) {
-      const password = cmd.password ?? this.unseal(id, ciphertext)
-      const remember = cmd.remember ?? false
-      ciphertext = password && remember ? this.seal(password) : null
-      session = password && !remember ? password : undefined
-    }
+    const stored = existingId ? requireRow(this.db.prepare(`SELECT ciphertext IS NOT NULL AS pending,
+      json_extract(definition, '$.variables.password') AS password FROM environments WHERE id = ?`).get(id)) : undefined
+    const pending = stored?.pending === 1
+    const clearCiphertext = !!stored && (pending || input.passwordMigrationPending === true || pendingPasswordBeforeEdit !== undefined) &&
+      reconcilePendingPassword(environment.variables, stored, pendingPasswordBeforeEdit)
+    const error = Object.values(environmentLoginErrors({...environment, passwordMigrationPending:pending && !clearCiphertext}))[0]
+    if (error) throw new PostRailStoreError(error)
     this.db.prepare(`
-      INSERT INTO environments (id, definition, ciphertext) VALUES (?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET definition = excluded.definition, ciphertext = excluded.ciphertext
-    `).run(id, definition, ciphertext)
+      INSERT INTO environments (id, definition) VALUES (?, ?)
+      ON CONFLICT(id) DO UPDATE SET definition = excluded.definition, ciphertext = CASE WHEN ? THEN NULL ELSE ciphertext END
+    `).run(id, JSON.stringify(environment), Number(clearCiphertext))
     if (selectNew && !existingId) this.db.prepare('UPDATE selection SET environment_id = ? WHERE singleton = 1').run(id)
-    return () => {
-      if (session === undefined) this.sessionPasswords.delete(id)
-      else this.sessionPasswords.set(id, session)
-    }
-  }
-
-  private seal(password: string): Buffer {
-    try {
-      if (!canProtectPostRailPassword(this.protector)) throw Error()
-      return this.protector.encryptString(password)
-    } catch {
-      throw new PostRailStoreError('비밀번호를 보호하여 저장할 수 없습니다. 이 PC에 저장을 해제하면 현재 세션에서 사용할 수 있습니다.')
-    }
-  }
-
-  private unseal(id: string, ciphertext: Uint8Array | null): string {
-    if (!ciphertext) return this.sessionPasswords.get(id) ?? ''
-    try {
-      if (!canProtectPostRailPassword(this.protector)) throw Error()
-      return this.protector.decryptString(Buffer.from(ciphertext))
-    } catch {
-      throw new PostRailStoreError('보호된 비밀번호를 열 수 없습니다. 비밀번호를 다시 입력하세요.')
-    }
-  }
-
-  password(id: string): string {
-    const row = requireRow(this.db.prepare('SELECT ciphertext FROM environments WHERE id = ?').get(text(id)))
-    return this.unseal(id, row.ciphertext as Uint8Array | null)
   }
 
   reserveIndex(id: string): string {
@@ -396,7 +388,6 @@ export class PostRailStore {
   }
 
   close() {
-    this.sessionPasswords.clear()
     this.pickedFiles.clear()
     if (this.db.isOpen) this.db.close()
   }

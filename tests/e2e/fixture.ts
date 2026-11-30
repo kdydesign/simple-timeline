@@ -31,11 +31,13 @@ export const test = base.extend<{
   fault: string;
   seed: string;
   initialTool: 'home' | 'planrail';
+  appEnvironment: Record<string, string>;
 }>({
   fault: ["", { option: true }],
   seed: ["", { option: true }],
   initialTool: ["planrail", { option: true }],
-  desktop: async ({ fault, seed, initialTool }, use, info) => {
+  appEnvironment: [{}, { option: true }],
+  desktop: async ({ fault, seed, initialTool, appEnvironment }, use, info) => {
     const profile = await mkdtemp(join(tmpdir(), "simple-timeline-e2e-"));
     const log = info.outputPath("electron.log");
     await mkdir(info.outputDir, { recursive: true });
@@ -54,6 +56,7 @@ export const test = base.extend<{
         args: [resolve("artifacts/test-app/main/index.cjs"), ...(fault.startsWith("autostart") ? ["--planrail-autostart"] : [])],
         env: {
           ...env,
+          ...appEnvironment,
           SIMPLE_TIMELINE_TEST_PROFILE: profile,
           SIMPLE_TIMELINE_TEST_FAULT: fault,
           SIMPLE_TIMELINE_TEST_SEED: seed,

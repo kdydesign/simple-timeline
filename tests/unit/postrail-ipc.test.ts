@@ -44,7 +44,7 @@ describe('PostRail IPC', () => {
   async function setup() {
     const library = await invoke('mutate', {type:'env.save', environment:{
       id:'', name:'개발', variables:{}, apiOrigin:'', loginUrl:'', loginHeaders:{},
-      loginBody:'', tokenPath:'token', tokenHeader:'Authorization', tokenPrefix:'Bearer ', hasPassword:false,
+      loginBody:'', tokenPath:'token', tokenHeader:'Authorization', tokenPrefix:'Bearer ',
     }}) as PrLibrary
     const saved = await invoke('mutate', {type:'request.save', request}) as PrLibrary
     return {request:saved.requests[0], environmentId:library.environmentId!, count:'1'}
@@ -71,7 +71,9 @@ describe('PostRail IPC', () => {
     electron.dialog.showMessageBox.mockResolvedValue({response:1})
     const started = await invoke('start', input) as PrRunState
     await vi.waitFor(async () => expect(await invoke('state')).toMatchObject({phase:'completed'}))
-    expect(electron.session.fromPartition).toHaveBeenCalledWith('postrail', {cache:false})
+    const [partition, options] = electron.session.fromPartition.mock.lastCall!
+    expect(partition).not.toMatch(/^persist:/)
+    expect(options).toEqual({cache:false})
     expect(transport).toHaveBeenCalledWith(request.url, expect.objectContaining({
       credentials:'omit', redirect:'manual', bypassCustomProtocolHandlers:true,
     }))
@@ -201,9 +203,10 @@ describe('PostRail IPC', () => {
   it('retains tokens across selection and unrelated edits, then invalidates changed login credentials', async () => {
     const input = await setup()
     const library = await invoke('read') as PrLibrary
-    const environment = {...library.environments[0], variables:{user:'worker',device:'a'},
-      apiOrigin:'https://site.test', loginUrl:'https://identity.test/login', loginBody:'{"user":"${user}","password":"${password}"}'}
-    await invoke('mutate', {type:'env.save', environment, password:'session password'})
+    const environment = {...library.environments[0], variables:{'account"id':'worker',device:'a',password:'first password'},
+      apiOrigin:'https://site.test', loginUrl:'https://identity.test/login',
+      loginBody:JSON.stringify({user:'${account"id}',password:'${password}','${device}':'literal property name'})}
+    await invoke('mutate', {type:'env.save', environment})
     const auth = {...input, request:{...input.request, url:'https://site.test/samples', useAuth:true}}
     const transport = vi.fn(async (url:string) => new Response(url === environment.loginUrl ? '{"token":"fixture"}' : 'ok'))
     electron.session.fromPartition.mockReturnValue({fetch:transport})
@@ -218,15 +221,16 @@ describe('PostRail IPC', () => {
     const extra = await invoke('mutate', {type:'env.save', environment:{...environment, id:'', name:'QA'}}) as PrLibrary
     expect(extra.environmentId).not.toBe(environment.id)
     await invoke('mutate', {type:'env.select',id:environment.id})
-    environment.variables.device = 'b'
-    await invoke('mutate', {type:'env.save', environment})
-    await send()
-    expect(loggedIn()).toBe(1)
-    environment.variables.user = 'new-user'
+    environment.variables['account"id'] = 'new-user'
     await invoke('mutate', {type:'env.save', environment})
     await send()
     expect(loggedIn()).toBe(2)
-    await invoke('mutate', {type:'env.save', environment, password:'new session password'})
+    environment.variables.device = 'b'
+    await invoke('mutate', {type:'env.save', environment})
+    await send()
+    expect(loggedIn()).toBe(2)
+    environment.variables.password = 'second password'
+    await invoke('mutate', {type:'env.save', environment})
     await send()
     expect(loggedIn()).toBe(3)
     await invoke('logout', environment.id)
@@ -257,6 +261,98 @@ describe('PostRail IPC', () => {
     await send(base.id); await send(second)
     expect(calls.filter(url=>url===env.loginUrl)).toHaveLength(1)
     expect(calls.filter(url=>url===qa.loginUrl)).toHaveLength(2)
+  })
+
+  it('binds a repeat to its starting connection and retires both directions of a TLS policy change', async () => {
+    const input = await setup()
+    const {environments:[env]} = await invoke('read') as PrLibrary
+    const saved = await invoke('mutate', {type:'env.save', environment:{...env,id:'',name:'QA'}}) as PrLibrary
+    const other = saved.environmentId!
+    const sent: string[] = []
+    let finish!: (response:Response) => void
+    const first = new Promise<Response>(resolve => {finish=resolve})
+    electron.session.fromPartition.mockImplementation((partition:string) => ({
+      setCertificateVerifyProc:vi.fn(),
+      fetch:async () => {
+        sent.push(partition)
+        return sent.length === 1 ? first : new Response('ok')
+      },
+    }))
+    const submit = (environmentId:string, count='1') => invoke('start', {...input, environmentId, count,
+      request:{...input.request, method:'POST', url:'https://site.test/items'}})
+    const completed = () => vi.waitFor(async () => expect(await invoke('state')).toMatchObject({phase:'completed'}))
+    const save = (skipCertificateVerification:boolean) =>
+      invoke('mutate', {type:'env.save', environment:{...env,skipCertificateVerification}})
+
+    await submit(env.id,'2')
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    try {
+      await save(true)
+    } finally {
+      finish(new Response('ok'))
+    }
+    await completed()
+    expect(sent).toEqual([sent[0],sent[0]])
+    await submit(env.id)
+    await completed()
+    await submit(other)
+    await completed()
+    await save(false)
+    await submit(env.id)
+    await completed()
+    // No request observes the intervening edit. The earlier verified connection is still retired.
+    await save(true)
+    await save(false)
+    await submit(env.id)
+    await completed()
+    expect(new Set(sent).size).toBe(5)
+  })
+
+  it('discards a login completing after a policy edit without logging out another environment', async () => {
+    const input = await setup()
+    const {environments:[base]} = await invoke('read') as PrLibrary
+    const environment = {...base, loginUrl:'https://site.test/login', apiOrigin:'https://site.test'}
+    const saved = await invoke('mutate', {type:'env.batch', deletedIds:[], saves:[
+      {environment}, {environment:{...environment,id:'',name:'QA'}},
+    ]}) as PrLibrary
+    const other = saved.environments[1].id
+    let finish!: (response:Response) => void
+    const pending = new Promise<Response>(resolve => {finish=resolve})
+    const logins: string[] = []
+    const api: (string|null)[] = []
+    electron.session.fromPartition.mockImplementation((partition:string) => ({
+      setCertificateVerifyProc:vi.fn(),
+      fetch:async (url:string, init:RequestInit) => {
+        if (url === environment.loginUrl) {
+          logins.push(partition)
+          if (logins.length === 2) return pending
+          return Response.json({token:'test-' + logins.length})
+        }
+        api.push(new Headers(init.headers).get('authorization'))
+        return new Response('ok')
+      },
+    }))
+    const submit = (environmentId:string) => invoke('start', {...input, environmentId,
+      request:{...input.request,useAuth:true,url:'https://site.test/items'}})
+    const completed = () => vi.waitFor(async () => expect(await invoke('state')).toMatchObject({phase:'completed'}))
+    await submit(other)
+    await completed()
+    await submit(environment.id)
+    await vi.waitFor(() => expect(logins).toHaveLength(2))
+    try {
+      await invoke('mutate', {type:'env.save', environment:{...environment,skipCertificateVerification:true}})
+    } finally {
+      finish(Response.json({token:'obsolete'}))
+    }
+    await vi.waitFor(async () => expect(await invoke('state')).toMatchObject({
+      phase:'stopped', completed:'0', authenticatedEnvironmentIds:[other],
+    }))
+    await submit(environment.id)
+    await completed()
+    await submit(other)
+    await completed()
+    expect(api).toEqual(['Bearer test-1','Bearer test-3','Bearer test-1'])
+    expect(new Set(logins).size).toBe(3)
   })
 
   it('redacts underlying storage errors and forwards useful validation messages', async () => {

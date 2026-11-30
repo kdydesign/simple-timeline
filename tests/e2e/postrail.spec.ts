@@ -182,6 +182,150 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
   }
 })
 
+test('sends login rows and reuses the token in PostRail and Home only on the selected port', async ({desktop:{app,page}}) => {
+  const password = 'fixture-pass"\\word'
+  const logins: {method?:string; tenant:string|string[]|undefined; body:string}[] = []
+  const requests: {server:string; path?:string; authorization?:string}[] = []
+  let redirectTo = ''
+  const servers = ['login','api','redirect'].map(server => createServer(async (request,response) => {
+    response.setHeader('Content-Type','application/json')
+    if (server === 'login' && request.url === '/auth/login') {
+      const chunks: Buffer[] = []
+      for await (const chunk of request) chunks.push(Buffer.from(chunk))
+      logins.push({method:request.method, tenant:request.headers['x-tenant'], body:Buffer.concat(chunks).toString()})
+      response.end(JSON.stringify({data:{token:'fixture-token-'+logins.length}, private:'login-response-only'}))
+      return
+    }
+    requests.push({server, path:request.url, authorization:request.headers.authorization})
+    if (request.headers.authorization !== 'Bearer fixture-token-'+logins.length) {
+      response.writeHead(401).end()
+    } else if (server === 'api' && redirectTo) {
+      response.writeHead(302,{Location:redirectTo}).end(JSON.stringify({echo:[password,'fixture-token-'+logins.length]}))
+    } else {
+      response.end(JSON.stringify({server, receipt:requests.length, echo:[password,'fixture-token-'+logins.length]}))
+    }
+  }))
+  try {
+    const [loginOrigin,apiOrigin,redirectOrigin] = await Promise.all(servers.map(async server => {
+      server.listen(0,'127.0.0.1')
+      await once(server,'listening')
+      return 'http://127.0.0.1:'+(server.address() as AddressInfo).port
+    }))
+    await observeConsent(app,[loginOrigin+'/auth/login',loginOrigin+'/account',apiOrigin+'/account'])
+    await page.evaluate(() => window.postRail!.mutate({type:'request.save',request:{
+      id:'', name:'내 계정', groupId:null, method:'GET', url:'${BASE_URL}/account', body:'', headers:{},
+      useAuth:false, timeoutMs:null, favorite:true, nextIndex:'1',
+    }}))
+    const dock = page.getByRole('navigation',{name:'WorkRail 도구'})
+    await dock.getByRole('button',{name:'PostRail',exact:true}).click()
+    const manage = page.getByRole('button',{name:'환경 관리',exact:true})
+    const environment = page.getByRole('dialog',{name:'환경 관리',exact:true})
+    await manage.click()
+    await environment.getByLabel('환경 이름').fill('통합 시험')
+    for (const [key,value] of Object.entries({BASE_URL:loginOrigin, API_URL:apiOrigin, id:'tester', password, tenantId:'north'})) {
+      await environment.getByRole('button',{name:'변수 추가'}).click()
+      await environment.getByLabel('변수 이름',{exact:true}).last().fill(key)
+      await environment.getByLabel('변수 값',{exact:true}).last().fill(value)
+    }
+    const loginSettings = environment.getByRole('button',{name:'로그인 설정'})
+    await loginSettings.click()
+    await environment.getByLabel('로그인 URL').fill('${BASE_URL}/auth/login')
+    const body = {username:'${id}',password:'${password}',code:'001'}
+    for (const [index,[key,value]] of Object.entries(body).entries()) {
+      if (index > 0) await environment.getByRole('button',{name:'로그인 본문 추가'}).click()
+      await environment.getByLabel('로그인 본문 '+(index+1)+'행 키').fill(key)
+      await environment.getByLabel('로그인 본문 '+(index+1)+'행 값').fill(value)
+    }
+    await environment.getByLabel('로그인 헤더 1행 키').fill('X-Tenant')
+    await environment.getByLabel('로그인 헤더 1행 값').fill('${tenantId}')
+    const separateServer = environment.getByRole('checkbox',{name:'다른 API 서버 사용'})
+    const tokenServer = environment.getByLabel('토큰을 보낼 서버',{exact:true})
+    await expect(separateServer).not.toBeChecked()
+    await expect(tokenServer).toHaveText(loginOrigin)
+    const saveEnvironment = environment.getByRole('button',{name:'저장',exact:true})
+    await saveEnvironment.click()
+    await expect(environment).toBeHidden()
+
+    await page.getByRole('tab',{name:'인증',exact:true}).click()
+    await page.getByRole('group',{name:'이 요청의 인증'}).getByRole('button',{name:'환경 로그인 사용'}).click()
+    const saveRequest = page.getByRole('button',{name:/^(변경 저장|저장 중…)$/})
+    await saveRequest.click()
+    await expect(saveRequest).toBeHidden()
+    const send = page.getByRole('button',{name:'보내기',exact:true})
+    const result = page.getByLabel('응답 본문 편집')
+    await send.click()
+    await expect(result).toHaveValue(/"server"\s*:\s*"login"/)
+    const expectedBody = {username:'tester',password,code:'001'}
+    expect(logins).toHaveLength(1)
+    expect(logins[0]).toMatchObject({method:'POST',tenant:'north'})
+    expect(JSON.parse(logins[0].body)).toEqual(expectedBody)
+
+    const widget = page.getByRole('region',{name:'PostRail 즐겨찾기'})
+    const runFavorite = widget.getByRole('button',{name:'내 계정 즉시 실행'})
+    await dock.getByRole('button',{name:'Home',exact:true}).click()
+    await expect(widget.getByText('인증됨',{exact:true})).toBeVisible()
+    await runFavorite.click()
+    await expect.poll(() => requests.length).toBe(2)
+    await expect(runFavorite).toBeEnabled()
+    const firstRequest = {server:'login',path:'/account',authorization:'Bearer fixture-token-1'}
+    expect(requests).toEqual([firstRequest,firstRequest])
+    expect(logins).toHaveLength(1)
+
+    await widget.getByRole('button',{name:'결과 보기'}).click()
+    await expect(result).toHaveValue(/"receipt"\s*:\s*2/)
+    await expect(result).not.toHaveValue(/fixture-pass|fixture-token/)
+    await page.getByLabel('요청 URL').fill('${API_URL}/account')
+    await saveRequest.click()
+    await expect(saveRequest).toBeHidden()
+    await send.click()
+    await expect(page.getByRole('button',{name:'전송 오류 · console 열기'})).toHaveAccessibleDescription(/일치/)
+    expect(requests).toHaveLength(2)
+    await manage.click()
+    await loginSettings.click()
+    await separateServer.check()
+    await tokenServer.fill('${API_URL}')
+    const typedBody = {code:123, flags:[true,null], context:{user:'${id}'}}
+    await environment.getByRole('button',{name:'로그인 본문 JSON 원문'}).click()
+    await environment.getByLabel('로그인 본문 (JSON)').fill(JSON.stringify({...body,...typedBody}))
+    await saveEnvironment.click()
+    await expect(environment).toBeHidden()
+    await send.click()
+    await expect(result).toHaveValue(/"server"\s*:\s*"api"/)
+    expect(logins).toHaveLength(2)
+    expect(logins[1]).toMatchObject({method:'POST',tenant:'north'})
+    expect(JSON.parse(logins[1].body)).toEqual({...expectedBody,...typedBody,context:{user:'tester'}})
+
+    redirectTo = redirectOrigin+'/sink'
+    await dock.getByRole('button',{name:'Home',exact:true}).click()
+    await runFavorite.click()
+    await expect(widget.getByRole('status',{name:'최근 실행'})).toContainText('실패 1건')
+    const separateRequest = {server:'api',path:'/account',authorization:'Bearer fixture-token-2'}
+    expect(requests).toEqual([firstRequest,firstRequest,separateRequest,separateRequest])
+    expect(logins).toHaveLength(2)
+    await widget.getByRole('button',{name:'결과 보기'}).click()
+    await expect(page.getByRole('region',{name:'응답',exact:true})).toContainText('통합 시험 / 내 계정')
+    // Chromium can reject a manual redirect before a response body reaches the editor.
+    const detail = await page.evaluate(async () => {
+      const api = window.postRail!
+      const state = await api.state()
+      return api.detail('1',state.runId!)
+    })
+    expect(detail).toMatchObject({iteration:'1',outcome:'error'})
+    expect(JSON.stringify(detail)).not.toMatch(/fixture-pass|fixture-token/)
+    await page.getByRole('button',{name:'console',exact:true}).click()
+    const consoleLog = page.getByLabel('console 로그')
+    await expect(consoleLog).toContainText('토큰 재사용')
+    await expect(consoleLog).not.toContainText(/fixture-pass|fixture-token|login-response-only/)
+  } finally {
+    await Promise.all(servers.filter(server=>server.listening).map(server => {
+      const closed = once(server,'close')
+      server.close()
+      server.closeAllConnections()
+      return closed
+    }))
+  }
+})
+
 test('keeps sending in the tray, drains the active round on Exit and resumes at the saved index only on demand', async ({desktop}) => {
   const received: {index:string; auth?:string}[] = []
   const held: ServerResponse[] = []
@@ -211,8 +355,8 @@ test('keeps sending in the tray, drains the active round on Exit and resumes at 
     await page.evaluate(async origin => {
       const api = window.postRail!
       await api.mutate({type:'env.save', environment:{
-        id:'', name:'로컬', variables:{}, apiOrigin:origin, loginUrl:origin + '/login', loginHeaders:{},
-        loginBody:'{}', tokenPath:'token', tokenHeader:'Authorization', tokenPrefix:'Bearer ', hasPassword:false,
+        id:'', name:'로컬', variables:{}, apiOrigin:'', loginUrl:origin + '/login', loginHeaders:{},
+        loginBody:'{}', tokenPath:'token', tokenHeader:'Authorization', tokenPrefix:'Bearer ',
       }})
       await api.mutate({type:'request.save', request:{
         id:'', name:'종료 검증', method:'POST', url:origin + '/samples', groupId:null, headers:{}, useAuth:true,
@@ -304,7 +448,7 @@ test('sends native-selected binary and repeated multipart files to a loopback se
       const api=window.postRail!
       const env=await api.mutate({type:'env.save',environment:{
         id:'',name:'첨부 시험',variables:{},apiOrigin:'',loginUrl:'',loginHeaders:{},loginBody:'',
-        tokenPath:'token',tokenHeader:'Authorization',tokenPrefix:'Bearer ',hasPassword:false,
+        tokenPath:'token',tokenHeader:'Authorization',tokenPrefix:'Bearer ',
       }})
       const request=(await api.mutate({type:'request.save',request:{
         id:'',name:'첨부',method:'POST',url,body:'',headers:{},useAuth:false,groupId:null,
@@ -358,7 +502,7 @@ test('scrolls long requests and responses independently after resizing and openi
       const api = window.postRail!
       await api.mutate({type:'env.save', environment:{
         id:'', name:'로컬', variables:{sample:'value'}, apiOrigin:'', loginUrl:'', loginHeaders:{},
-        loginBody:'', tokenPath:'', tokenHeader:'', tokenPrefix:'', hasPassword:false,
+        loginBody:'', tokenPath:'', tokenHeader:'', tokenPrefix:'',
       }})
       const fields = Object.entries(headers).map(([name,value]) => ({name,value,enabled:true}))
       await api.mutate({type:'request.save', request:{

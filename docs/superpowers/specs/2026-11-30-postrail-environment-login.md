@@ -1,6 +1,6 @@
 # PostRail 환경 관리 · 인증서 검증과 로그인 입력
 
-**2026-11-30에 Q1~Q5를 포함한 최종 설계를 승인했다.** 제품 구현은 후속 작업이다. 승인 시점의 제품(`c5674aa`)은 로그인 URL과 토큰 수신 API 주소를 따로 입력하고 로그인 비밀번호를 별도 필드에서 관리한다. [기존 환경 편집기](../../../src/renderer/postrail/EnvironmentDialog.tsx) · [토큰 재사용의 기존 기준](../../design/postrail-workspace.md#로그인-한-번으로-여러-요청-보내기)
+**2026-11-30에 Q1~Q5를 포함한 최종 설계를 승인했다.** 승인 시점의 제품(`c5674aa`)은 로그인 URL과 토큰 수신 API 주소를 따로 입력하고 로그인 비밀번호를 별도 필드에서 관리했다. [1.5.0 구현과 검증](../../implementation/2026-11-30-postrail-environment-login.md) · [토큰 재사용의 기존 기준](../../design/postrail-workspace.md#로그인-한-번으로-여러-요청-보내기)
 
 ## 환경별 HTTPS 인증서 검증
 

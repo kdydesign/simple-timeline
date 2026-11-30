@@ -1,4 +1,4 @@
-import {diagnosticMask, redactor, transportSource} from './diagnostics'
+import {diagnosticMask, maskResponseBody, redactor, transportSource} from './diagnostics'
 import { PostRailRunError, type PreparedRun } from './prepare'
 import type { PrDetail } from '../../shared/postrail-run'
 
@@ -116,7 +116,7 @@ export async function sendRequest(fetchImpl:PostRailFetch, run:PreparedRun, iter
       message += response.bodyFailure === 'timeout' ? ' · 응답 본문 시간 초과' : ' · 응답 본문 수신 중단'
       if (ok) { outcome = 'uncertain'; message += ' · 결과 확인 필요' }
     }
-    const maskedBody = clean(response.body)
+    const maskedBody = secrets.length ? maskResponseBody(response.body,clean) : response.body
     const detail = {...base, status:response.status, outcome, message,
       headers:maskedHeaders, body:maskedBody, durationMs:Math.round(performance.now()-started)}
     const rawSource = response.bodyError || (!ok && response.body)

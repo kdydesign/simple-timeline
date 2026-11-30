@@ -1,5 +1,6 @@
 import {multipartQuoted} from './body'
 import type {PreparedRun} from './prepare'
+import type {PrEnv} from '../../shared/postrail'
 
 const mask = '••••'
 const maxScan = 128 * 1024
@@ -74,42 +75,80 @@ function valueEnd(text:string, start:number) {
   return text.length
 }
 
-function maskFields(text:string, sensitive:(name:string)=>boolean, clean:(value:string)=>string) {
+function maskJsonStrings(text:string, clean:(value:string)=>string, sensitive?:(name:string)=>boolean) {
   // Copy unchanged tokens verbatim. Re-serializing JSON would lose formatting,
   // duplicate keys, escaped characters and the original spelling of numbers.
-  const strings = /"(?:\\[\s\S]|[^"\\])*"/g
   const colon = /[\t\n\r ]*:[\t\n\r ]*/y
-  let output = '', from = 0, token:RegExpExecArray|null
-  while ((token = strings.exec(text))) {
+  let output = '', from = 0, next = 0
+  while (next < text.length) {
+    const start = text.indexOf('"',next)
+    if (start < 0) break
+    let end = start+1
+    while (end < text.length && text[end] !== '"') end += text[end] === '\\' ? 2 : 1
+    if (end >= text.length) break
+    next = end+1
+    const token = text.slice(start,next)
+    if (!sensitive && !token.includes('\\')) continue
     let decoded:string
-    try { decoded = JSON.parse(token[0]) } catch { continue }
-    colon.lastIndex = strings.lastIndex
-    const separator = colon.exec(text)
-    if (separator && sensitive(decoded)) {
+    try { decoded = JSON.parse(token) } catch { continue }
+    colon.lastIndex = next
+    if (sensitive?.(decoded) && colon.test(text)) {
       output += text.slice(from, colon.lastIndex) + JSON.stringify(mask)
-      from = strings.lastIndex = valueEnd(text,colon.lastIndex)
+      from = next = valueEnd(text,colon.lastIndex)
     } else {
-      const safe = maskPlain(clean(decoded))
+      const safe = clean(decoded)
       if (safe !== decoded) {
-        output += text.slice(from,token.index) + JSON.stringify(safe)
-        from = strings.lastIndex
+        output += text.slice(from,start) + JSON.stringify(safe)
+        from = next
       }
     }
   }
-  return maskPlain(clean(output+text.slice(from)))
+  return clean(output+text.slice(from))
 }
 
-function collectLoginValues(body:string, values:string[], sensitive:(name:string)=>boolean) {
-  // A literal login password is as sensitive as an expanded protected variable.
+export function maskResponseBody(text:string, clean:(value:string)=>string) {
+  return text.includes('\\') ? maskJsonStrings(text,clean) : clean(text)
+}
+
+function expandedCredential(value:string, env:PrEnv) {
+  // Unauthenticated calls may use an environment with incomplete login settings.
+  return value.replace(/\$\{([^{}]*)\}/g, (reference,name:string) =>
+    Object.hasOwn(env.variables,name) ? env.variables[name] : reference)
+}
+
+function collectLoginValues(env:PrEnv, values:string[], sensitive:(name:string)=>boolean) {
+  if (!env.loginBody) return
   let object:unknown
-  try { object = JSON.parse(body) } catch { return }
+  try {
+    object = JSON.parse(env.loginBody, (_key, value:unknown, context?:{source:string}) => {
+      // The server may echo either the numeric literal on the wire or its parsed value.
+      if (typeof value === 'number' && context && context.source !== String(value)) return [context.source,String(value)]
+      return value
+    })
+  } catch { return }
   const queue: {value:unknown,hidden:boolean}[] = [{value:object,hidden:false}]
   while (queue.length) {
     const {value,hidden} = queue.pop()!
     if (value && typeof value === 'object') {
       for (const [name,child] of Object.entries(value)) queue.push({value:child,hidden:hidden || sensitive(name)})
-    } else if (hidden && (typeof value === 'string' || typeof value === 'number')) values.push(String(value))
+    } else if (hidden && (typeof value === 'string' || typeof value === 'number')) values.push(expandedCredential(String(value),env))
   }
+}
+
+export function requestCredentials(run:PreparedRun) {
+  const values = [run.env.variables.password ?? '']
+  const sensitive = (name:string) => sensitiveName.test(name) || name.toLowerCase() === run.env.tokenHeader.toLowerCase()
+  for (const [name,value] of run.headers) {
+    if (sensitive(name)) values.push(value, value.replace(/^\S+\s+/, ''))
+  }
+  for (const [name,template] of Object.entries(run.env.loginHeaders)) {
+    if (sensitive(name)) {
+      const value = expandedCredential(template,run.env)
+      values.push(value, value.replace(/^\S+\s+/, ''))
+    }
+  }
+  collectLoginValues(run.env,values,sensitive)
+  return [...new Set(values.filter(Boolean))]
 }
 
 export function diagnosticMask(run:PreparedRun, secrets:string[], responseHeaders?:Headers, loginFailure=false) {
@@ -119,13 +158,13 @@ export function diagnosticMask(run:PreparedRun, secrets:string[], responseHeader
   for (const key of Object.keys(run.env.loginHeaders)) {
     if (/^(?:content-type|accept(?:-.*)?|user-agent|cache-control)$/i.test(key)) continue
     names.add(key.toLowerCase())
-    const value = run.login?.headers.get(key) ?? run.env.loginHeaders[key]
+    const value = run.login?.headers.get(key) ?? expandedCredential(run.env.loginHeaders[key],run.env)
     if (value) values.push(value, value.replace(/^\S+\s+/,''))
   }
   const sensitive = (name:string) => sensitiveName.test(name) || names.has(name.toLowerCase())
   const loginBody = run.login?.body ?? run.env.loginBody
   if (loginBody.length > maxScan) return () => omitted
-  if (loginBody) collectLoginValues(loginBody,values,sensitive)
+  collectLoginValues(run.env,values,name=>names.has(name.toLowerCase()) && !sensitiveName.test(name))
   if (responseHeaders) {
     for (const [name,value] of responseHeaders) {
       if (!sensitive(name)) continue
@@ -138,7 +177,8 @@ export function diagnosticMask(run:PreparedRun, secrets:string[], responseHeader
     // Truncating before inspection can disclose half of a long or multiline secret.
     // Fail closed for oversized inputs; the console caps the fully masked output again.
     if (value.length > maxScan || values.length > 256 || values.some(secret => secret.length > maxScan)) return omitted
-    return maskFields(value,sensitive,redactor(values))
+    const clean = redactor(values)
+    return maskJsonStrings(value,part=>maskPlain(clean(part)),sensitive)
   }
 }
 

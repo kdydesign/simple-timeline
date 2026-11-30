@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PostRailRunner } from '../../src/main/postrail/runner'
 import type { PrEnv, PrRequest } from '../../src/shared/postrail'
+import {environmentLoginErrors} from '../../src/shared/postrail-environment'
 import { postRailBusy, usesPostRailIndex } from '../../src/shared/postrail-run'
 
 const cleanup: (() => Promise<void>)[] = []
@@ -21,9 +22,9 @@ async function fixture(serve: (url: string, body: string, req: IncomingMessage, 
   const origin = 'http://127.0.0.1:' + address.port
   cleanup.push(async () => { const closed = once(server, 'close'); server.close(); server.closeAllConnections(); await closed })
   const environment: PrEnv = {
-    id: 'e', name: '개발', variables: { base:origin, user:'worker' }, apiOrigin: '${base}', loginUrl:'${base}/login',
+    id: 'e', name: '개발', variables: { base:origin, user:'worker', password }, apiOrigin: '${base}', loginUrl:'${base}/login',
     loginHeaders:{}, loginBody:'{"pw":"${password}","user":"${user}"}', tokenPath:'data.token',
-    tokenHeader:'Authorization', tokenPrefix:'Bearer ', hasPassword:true,
+    tokenHeader:'Authorization', tokenPrefix:'Bearer ',
   }
   const request: PrRequest = {
     id:'r', name:'등록', groupId:null, method:'POST', url:'${base}/samples', headers:{}, useAuth:true,
@@ -33,7 +34,6 @@ async function fixture(serve: (url: string, body: string, req: IncomingMessage, 
   const reservations: string[] = []
   const store = {
     read: () => ({ environments:[environment], requests:[request], groups:[], environmentId:'e' }),
-    password: () => password,
     reserveIndex: () => {
       const value = request.nextIndex
       reservations.push(value)
@@ -41,14 +41,15 @@ async function fixture(serve: (url: string, body: string, req: IncomingMessage, 
       return value
     },
   }
-  const runner = new PostRailRunner(store, fetch, 30000, onChange)
+  const fetchForEnvironment = vi.fn((_env:PrEnv) => fetch)
+  const runner = new PostRailRunner(store, fetchForEnvironment, 30000, onChange)
   cleanup.push(() => runner.shutdown())
   const input = { request, environmentId: 'e', count: '1', allowPlaintext: true }
   const finish = async () => {
     await vi.waitFor(() => expect(postRailBusy(runner.state().phase)).toBe(false))
     return runner.state()
   }
-  return { runner, request, environment, origin, reservations, input, finish }
+  return { runner, request, environment, origin, reservations, input, finish, fetchForEnvironment }
 }
 
 it('logs in once, reserves exact indices, continues past a conflict, and redacts echoed credentials', async () => {
@@ -199,20 +200,157 @@ it('pins the plaintext confirmation to the shown URL list even if authentication
   expect(f.reservations).toHaveLength(1)
 })
 
-it('resolves protected request fields only at the configured API origin and masks echoes without login', async () => {
+it('selects the environment transport once after confirmation for login and every iteration', async () => {
+  const calls:string[]=[]
+  const f=await fixture((url,_body,_req,res)=>{calls.push(url);res.end(url==='/login' ? '{"data":{"token":"issued"}}' : 'ok')})
+  f.environment.loginBody='{}'
+  const input={...f.input,count:'2'}
+  const approvedHttpUrls=f.runner.preview(input)
+  expect(()=>f.runner.start({...input,approvedHttpUrls:[]})).toThrow()
+  expect(f.fetchForEnvironment).not.toHaveBeenCalled()
+  f.runner.start({...input,approvedHttpUrls})
+  await f.finish()
+  expect(f.fetchForEnvironment.mock.calls).toEqual([[f.environment]])
+  expect(calls).toEqual(['/login','/samples','/samples'])
+})
+
+it('uses a password variable in request fields and masks echoes when the environment has no login settings', async () => {
   let body = '', header = ''
   const f=await fixture((_url,data,req,res) => {
     body=data; header=String(req.headers['x-example'])
     res.end(data)
   })
   const request={...f.request, useAuth:false, body:'{"pw":"${password}"}', headers:{'x-example':'${password}'}}
-  expect(() => f.runner.start({...f.input, request:{...request,url:'http://elsewhere.test/'}})).toThrow()
+  f.environment.loginUrl=''
+  f.environment.apiOrigin=''
+  f.environment.variables.password='secret-user-"password'
   f.runner.start({...f.input,request})
   expect(await f.finish()).toMatchObject({completed:'1',failed:'0'})
-  expect(JSON.parse(body)).toEqual({pw:'secret-"password'})
-  expect(header).toBe('secret-"password')
+  expect(JSON.parse(body)).toEqual({pw:'secret-user-"password'})
+  expect(header).toBe('secret-user-"password')
   expect(f.runner.detail('1')!.body).not.toContain('password')
   expect(f.reservations).toEqual([])
+})
+
+it('derives the token recipient from the expanded login URL and checks the port before using a cached token', async () => {
+  const calls:{url:string,auth?:string}[]=[]
+  const f=await fixture((url,_body,req,res)=>{
+    calls.push({url,auth:req.headers.authorization})
+    res.end(url==='/auth/login?flow=api' ? '{"data":{"token":"issued"}}' : 'ok')
+  })
+  f.environment.apiOrigin=''
+  f.environment.loginUrl='${base}/auth/login?flow=api'
+  f.runner.start({...f.input,count:'2'})
+  expect(await f.finish()).toMatchObject({completed:'2',failed:'0'})
+  expect(()=>f.runner.preview({...f.input,request:{...f.request,url:'http://127.0.0.1:1/samples'}})).toThrow(/토큰 수신 API 주소/)
+  f.runner.start(f.input)
+  expect(await f.finish()).toMatchObject({completed:'1',failed:'0'})
+  expect(calls).toEqual([{url:'/auth/login?flow=api',auth:undefined},
+    {url:'/samples',auth:'Bearer issued'},{url:'/samples',auth:'Bearer issued'},{url:'/samples',auth:'Bearer issued'}])
+})
+
+it('retains an explicit token recipient on a different port from the login server', async () => {
+  const atApi:string[]=[]
+  const api=await fixture((_url,_body,req,res)=>{atApi.push(req.headers.authorization ?? '');res.end('ok')})
+  const atLogin:string[]=[]
+  const f=await fixture((url,_body,_req,res)=>{atLogin.push(url);res.end('{"data":{"token":"issued"}}')})
+  f.environment.variables.api=api.origin
+  f.environment.apiOrigin='${api}'
+  expect(()=>f.runner.start(f.input)).toThrow(/토큰 수신 API 주소/)
+  const request={...f.request,url:'${api}/samples'}
+  f.runner.start({...f.input,request})
+  expect(await f.finish()).toMatchObject({completed:'1',failed:'0'})
+  expect(atLogin).toEqual(['/login'])
+  expect(atApi).toEqual(['Bearer issued'])
+})
+
+it('validates missing password references on send while permitting edits to a pending migration', async () => {
+  const hits:string[]=[]
+  const f=await fixture((url,_body,_req,res)=>{hits.push(url);res.end(url==='/login' ? '{"data":{"token":"issued"}}' : 'ok')})
+  f.environment.variables.password='available'
+  f.runner.start(f.input)
+  await f.finish()
+  delete f.environment.variables.password
+  f.environment.passwordMigrationPending=true
+  expect(environmentLoginErrors(f.environment)).toEqual({})
+  expect(environmentLoginErrors({...f.environment,passwordMigrationPending:false})).toHaveProperty('loginBody')
+  expect(()=>f.runner.start(f.input)).toThrow(/변수|이관/)
+  f.runner.start({...f.input,request:{...f.request,useAuth:false}})
+  await f.finish()
+  expect(hits).toEqual(['/login','/samples','/samples'])
+})
+
+it('checks the expanded login header value before sending a request', async () => {
+  const f=await fixture((_url,_body,_req,res)=>res.end())
+  f.environment.loginHeaders={'X-Tenant':'${tenant}'}
+  f.environment.variables.tenant='sample\n'
+  expect(environmentLoginErrors(f.environment)).toHaveProperty('loginHeaders')
+  expect(()=>f.runner.preview(f.input)).toThrow(/헤더/)
+})
+
+it('masks a known password and cached token echoed by subsequent authenticated and unauthenticated requests', async () => {
+  const f=await fixture((url,_body,_req,res)=>{
+    if (url==='/login') {res.end('{"data":{"token":"issued-secret"}}');return}
+    res.writeHead(400,{'X-Echo':'local-password'})
+    res.end('value local-password issued-secret')
+  },undefined,'local-password')
+  f.runner.start(f.input)
+  await f.finish()
+  for (const useAuth of [true,false]) {
+    f.runner.start({...f.input,request:{...f.request,useAuth}})
+    await f.finish()
+    expect(f.runner.detail('1')).toMatchObject({body:'value •••• ••••',headers:{'x-echo':'••••'}})
+  }
+  expect(JSON.stringify(f.runner.consoleSince(0))).not.toMatch(/local-password|issued-secret/)
+})
+
+it('masks credentials supplied by ordinary variables in login fields without hiding ordinary response values', async () => {
+  const f=await fixture((url,_body,_req,res)=>{
+    if (url==='/login') {res.end('{"data":{"token":"issued-secret"}}');return}
+    res.writeHead(400,{'X-Echo':'login-code'})
+    res.end('sample login-code header-credential team-blue')
+  })
+  Object.assign(f.environment.variables,{entryCode:'login-code',ticket:'header-credential',team:'team-blue'})
+  f.environment.loginBody='{"login":{"password":"${entryCode}"},"team":"${team}"}'
+  f.environment.loginHeaders={'X-Api-Key':'${ticket}'}
+  for (let n=0;n<2;n++) {
+    f.runner.start(f.input)
+    await f.finish()
+    expect(f.runner.detail('1')).toMatchObject({body:'sample •••• •••• team-blue',headers:{'x-echo':'••••'}})
+  }
+  expect(JSON.stringify(f.runner.consoleSince(0))).not.toMatch(/login-code|header-credential/)
+})
+
+it('masks both the wire and parsed spellings of a numeric login credential in an echoed string', async () => {
+  let loginBody=''
+  const f=await fixture((url,body,_req,res)=>{
+    if (url==='/login') {loginBody=body;res.end('{"data":{"token":"issued"}}');return}
+    res.statusCode=400
+    res.end('{"wire":"9007199254740993","parsed":"9007199254740992","rank":12345}')
+  })
+  f.environment.loginBody='{"password":9007199254740993}'
+  f.runner.start(f.input)
+  await f.finish()
+  expect(loginBody).toBe('{"password":9007199254740993}')
+  const masked='{"wire":"••••","parsed":"••••","rank":12345}'
+  expect(f.runner.detail('1')?.body).toBe(masked)
+  expect(f.runner.consoleSince(0).at(-1)?.text).toBe(masked)
+})
+
+it('masks Unicode-escaped echoes of a password in the stored response and console, preserving other JSON source', async () => {
+  const before=' { "name":"\\u0061", "id":9007199254740993, "echo" : '
+  const after=', "id":-0 } '
+  const f=await fixture((url,_body,_req,res)=>{
+    res.statusCode=url==='/ok' ? 200 : 422
+    res.end(before+'"value qa\\u0026pw\\ud55c"'+after)
+  },undefined,'qa&pw한')
+  const masked=before+'"value ••••"'+after
+  for (const [path,status] of [['/ok',200],['/invalid',422]] as const) {
+    f.runner.start({...f.input,request:{...f.request,url:f.origin+path,useAuth:false}})
+    await f.finish()
+    expect(f.runner.detail('1')).toMatchObject({body:masked,status})
+  }
+  expect(f.runner.consoleSince(0).at(-1)?.text).toBe(masked)
 })
 
 it('stops after a 401 even when its response body times out', async () => {
@@ -457,8 +595,8 @@ it('logs the transport code and message before a response for both login and mai
   const f = await fixture((_url,_body,_req,res)=>res.end())
   const runner = new PostRailRunner({
     read:()=>({requests:[f.request],environments:[f.environment],groups:[],environmentId:'e'}),
-    password:()=>'PRIVATE_PASSWORD',reserveIndex:()=>'1',
-  },async()=>{throw new TypeError('fetch failed',{cause:Object.assign(new Error('connection lost at /tmp/PRIVATE_PATH refused'),{code:'ECONNRESET'})})})
+    reserveIndex:()=>'1',
+  },()=>async()=>{throw new TypeError('fetch failed',{cause:Object.assign(new Error('connection lost at /tmp/PRIVATE_PATH refused'),{code:'ECONNRESET'})})})
   cleanup.push(()=>runner.shutdown())
   for (const useAuth of [false,true]) {
     runner.start({...f.input,request:{...f.request,useAuth}})
@@ -505,8 +643,8 @@ it('retains HTTP status and sanitized stream error after headers for login and A
   const f = await fixture((_url,_body,_req,res)=>res.end())
   const runner = new PostRailRunner({
     read:()=>({requests:[f.request],environments:[f.environment],groups:[],environmentId:'e'}),
-    password:()=>'password',reserveIndex:()=>'1',
-  },async()=>new Response(new ReadableStream({start(controller) {
+    reserveIndex:()=>'1',
+  },()=>async()=>new Response(new ReadableStream({start(controller) {
     controller.error(Object.assign(new Error("socket '/tmp/private dir/PRIVATE_SOCKET' reset by peer"),{code:'ECONNRESET'}))
   }}),{status:502}))
   cleanup.push(()=>runner.shutdown())

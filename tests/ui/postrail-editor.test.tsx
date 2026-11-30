@@ -13,12 +13,13 @@ const first: PrRequest = {id:'a', name:'샘플', groupId:null, method:'POST', ur
 const second: PrRequest = {...first, id:'b', name:'조회', method:'GET'}
 const library: PrLibrary = {requests:[first,second], groups:[], environmentId:'dev', environments:[
   {id:'dev', name:'개발', variables:{deviceUrl:'http://localhost:8080',site:'서울'}, apiOrigin:'',
-    loginUrl:'',loginBody:'',loginHeaders:{},tokenPath:'',tokenHeader:'',tokenPrefix:'',hasPassword:false},
+    loginUrl:'',loginBody:'',loginHeaders:{},tokenPath:'',tokenHeader:'',tokenPrefix:''},
 ]}
 function controller() {
-  return {library, available:true, canRememberPassword:false, submitting:false, logout:vi.fn(), clearError:vi.fn(), run:null, error:'', start:vi.fn().mockResolvedValue(true),
+  return {library, available:true, submitting:false, logout:vi.fn(), clearError:vi.fn(), run:null, error:'', start:vi.fn().mockResolvedValue(true),
     sendError:vi.fn(), invalidDraft:vi.fn(), clearConsole:vi.fn(), consoleSince:vi.fn().mockResolvedValue([]), submittingRequestId:null,
-    stop:vi.fn(), mutate:vi.fn().mockResolvedValue(library), refresh:vi.fn(), page:vi.fn(), detail:vi.fn()} satisfies PostRailController
+    stop:vi.fn(), mutate:vi.fn().mockResolvedValue(library), reloadLibrary:vi.fn().mockResolvedValue(library),
+    refresh:vi.fn(), page:vi.fn(), detail:vi.fn()} satisfies PostRailController
 }
 
 it('retains draft text across GET and other requests, uses exact indices, and sends the edited snapshot', async () => {
@@ -65,6 +66,16 @@ it('requires valid headers and timeout and saves request-level settings without 
   fireEvent.click(screen.getByRole('button',{name:'변경 저장'}))
   await waitFor(()=>expect(c.mutate).toHaveBeenCalledWith({type:'request.content',baseUrl:first.url,
     request:{...first,headers:{'X-Site':'${site}'},headerRows:[{enabled:true,name:'X-Site',value:'${site}'}],useAuth:true,timeoutMs:12000}}))
+})
+
+it('sends an authenticated request with an ordinary password variable and an automatic token recipient', async () => {
+  const c=controller()
+  const environment={...library.environments[0],variables:{...library.environments[0].variables,password:'local-value'},
+    loginUrl:'${deviceUrl}/auth/login',loginBody:'{"password":"${password}"}',tokenHeader:'Authorization',tokenPath:'data.token'}
+  const request={...first,useAuth:true,headers:{'X-Check':'${password}'}}
+  render(<RequestEditor postrail={{...c,library:{...library,environments:[environment]}}} request={request}/>)
+  fireEvent.click(screen.getByRole('button',{name:'보내기'}))
+  await waitFor(()=>expect(c.start).toHaveBeenCalledWith(request,'dev','1'))
 })
 
 const run: PrRunState = {phase:'completed',runId:'run1',requestId:'a',requestName:'샘플 실행',environmentId:'qa',

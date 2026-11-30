@@ -1,3 +1,5 @@
+import {passwordUrlError} from './postrail-environment'
+
 export interface PrConsoleLine {
   id: number
   text: string
@@ -32,8 +34,8 @@ const fixedIssues = new Set([
   '이름: 값 형식으로 입력하세요.', 'HTTP 헤더 이름을 확인하세요.', '사용할 수 없는 HTTP 헤더 이름입니다.',
   '같은 이름의 헤더가 두 번 있습니다.', '환경 인증에 사용할 헤더 이름과 겹칩니다.',
   '올바른 HTTP 또는 HTTPS URL을 입력하세요.', 'HTTP 또는 HTTPS URL을 입력하세요.',
-  'URL에서 계정 정보와 조각 식별자를 제거하세요.', 'URL에는 보호 변수 password를 사용할 수 없습니다.',
-  '환경 관리에서 비밀번호를 입력하세요.', 'index는 POST 본문의 문자열 값에서만 사용할 수 있습니다.',
+  'URL에서 계정 정보와 조각 식별자를 제거하세요.', passwordUrlError, '비밀값은 URL에 넣을 수 없습니다.',
+  '등록되지 않은 환경 변수가 있습니다.', 'index는 POST 본문의 문자열 값에서만 사용할 수 있습니다.',
   '본문에 JSON 객체를 입력하세요.', '올바른 JSON 객체를 입력하세요.', '파일을 다시 선택하세요.', '이름을 입력하세요.',
   'multipart의 Content-Type은 자동값으로 복원하거나 raw로 전환하세요.',
   '응답 대기 시간을 양수로 입력하세요(최대 2147483.647초).',
@@ -48,7 +50,7 @@ export function safeDraftMessage(category: PrDraftProblem, diagnosis: string) {
   else if (category === 'params' && issue.startsWith('경로 값 ')) text = '경로 파라미터 값을 입력하세요.'
   else if (category === 'auth' && issue.startsWith('환경 로그인에 필요한 항목 · ')) {
     const names = issue.slice('환경 로그인에 필요한 항목 · '.length).split(', ')
-    const missing = ['로그인 URL','토큰 수신 API 주소','토큰 JSON 경로','토큰 헤더','보호 비밀번호','실행 환경'].filter(name => names.includes(name))
+    const missing = ['로그인 URL','토큰 JSON 경로','토큰 헤더','실행 환경'].filter(name => names.includes(name))
     if (missing.length) text = '환경 로그인에 필요한 항목 · ' + missing.join(', ')
   }
   return (location?.[0] ?? '') + text

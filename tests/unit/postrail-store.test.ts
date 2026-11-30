@@ -1,5 +1,4 @@
-import {randomUUID} from 'node:crypto'
-import {mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -13,8 +12,13 @@ const request: PrRequest = {
 }
 const environment: PrEnv = {
   id:'', name:'개발', variables:{deviceUrl:'https://example.test'}, apiOrigin:'https://example.test', loginUrl:'',
-  loginHeaders:{}, loginBody:'{"password":"${password}"}', tokenPath:'data.token', tokenHeader:'Authorization',
-  tokenPrefix:'Bearer ', hasPassword:false,
+  loginHeaders:{}, loginBody:'', tokenPath:'data.token', tokenHeader:'Authorization', tokenPrefix:'Bearer ',
+}
+const legacyDefinition = {
+  name:'기존 환경', variables:{loginHost:'https://qa.test:8443', apiHost:'https://qa.test:8443'},
+  apiOrigin:'${apiHost}', loginUrl:'${loginHost}/auth/login', loginHeaders:{'X-Tenant':'001'},
+  loginBody:'{\n  "credentials": ["${password}", null], "n": 9007199254740993\n}',
+  tokenPath:'data.token', tokenHeader:'Authorization', tokenPrefix:'Bearer ',
 }
 
 let dir: string
@@ -23,12 +27,11 @@ let protectedValues: Map<string,string>
 const vault = {
   available:true,
   isEncryptionAvailable() {return this.available},
-  encryptString(plain: string) {
-    const ref = randomUUID()
-    protectedValues.set(ref, plain)
-    return Buffer.from(ref)
+  decryptString(blob: Buffer) {
+    const value = protectedValues.get(blob.toString())
+    if (value === undefined) throw Error('private keyring diagnostics')
+    return value
   },
-  decryptString(blob: Buffer) {return protectedValues.get(blob.toString())!},
 }
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'postrail-store-'))
@@ -43,6 +46,22 @@ afterEach(() => {
 function reopen() {
   store.close()
   store = new PostRailStore(dir, vault)
+}
+
+function withDatabase<T>(run: (db: DatabaseSync) => T) {
+  const db = new DatabaseSync(join(dir, 'postrail.sqlite'))
+  try {return run(db)} finally {db.close()}
+}
+
+function seedLegacy(db: DatabaseSync, id: string, password: string | null) {
+  if (password !== null) protectedValues.set(id, password)
+  db.prepare('INSERT INTO environments (id, definition, ciphertext) VALUES (?, ?, ?)').run(
+    id, JSON.stringify(legacyDefinition), password === null ? null : Buffer.from(id),
+  )
+}
+
+function storedEnvironment(db: DatabaseSync, id: string) {
+  return db.prepare('SELECT definition, ciphertext FROM environments WHERE id = ?').get(id)!
 }
 
 it('persists request edits without overwriting the reserved index and safely ungroups favorites', () => {
@@ -92,49 +111,195 @@ it('reserves exact large decimal indices across connections and restarts', () =>
   expect(store.read().requests[0].nextIndex).toBe('9007199254740995')
 })
 
-it('returns only password presence, seals opted-in values and forgets session passwords on close', () => {
-  const password = 'fixture-private-password'
-  const first = store.mutate({type:'env.save', environment, password, remember:true})
-  const env = first.environments[0]
-  expect(first.environmentId).toBe(env.id)
-  expect(env.hasPassword).toBe(true)
-  expect(JSON.stringify(first)).not.toContain(password)
-  const second = store.mutate({type:'env.save', environment:{...environment, name:'QA'}, password:'session-only'})
-  const qa = second.environments[1]
-  expect(store.password(qa.id)).toBe('session-only')
-  expect(second.environmentId).toBe(qa.id)
-  expect(store.mutate({type:'env.select', id:env.id}).environmentId).toBe(env.id)
-  store.mutate({type:'env.select', id:qa.id})
-  store.mutate({type:'env.save', environment:{...env, name:'현장'}})
-  for (const file of readdirSync(dir)) {
-    const data = readFileSync(join(dir, file)).toString()
-    expect(data).not.toContain(password)
-    expect(data).not.toContain('session-only')
-  }
+it('stores password as a normal variable and persists each environment’s certificate setting', () => {
+  vault.available = false
+  const first = store.mutate({type:'env.save', environment}).environments[0]
+  const second = store.mutate({type:'env.save', environment:{...environment, name:'QA', variables:{password:'qa-value'},
+    loginBody:'{"secret":"${password}"}', skipCertificateVerification:true}}).environments[1]
   reopen()
-  expect(store.password(env.id)).toBe(password)
-  expect(store.password(qa.id)).toBe('')
-  expect(store.read().environmentId).toBe(qa.id)
-  expect(store.read().environments[1].hasPassword).toBe(false)
-  expect(store.mutate({type:'env.delete', id:qa.id}).environmentId).toBe(env.id)
-  store.mutate({type:'env.save', environment:env, remember:false})
-  expect(store.password(env.id)).toBe(password)
+  expect(store.read().environments.map(env=>env.skipCertificateVerification)).toEqual([false,true])
+  expect(store.read().environments[1].variables).toEqual({password:'qa-value'})
+  withDatabase(db=>{
+    const disk = storedEnvironment(db,second.id)
+    expect(JSON.parse(String(disk.definition)).variables.password).toBe('qa-value')
+    expect(disk.ciphertext).toBeNull()
+  })
+  expect(store.read().environmentId).toBe(second.id)
+  expect(store.mutate({type:'env.select', id:first.id}).environmentId).toBe(first.id)
+  store.mutate({type:'env.save', environment:{...second, skipCertificateVerification:false}})
   reopen()
-  expect(store.password(env.id)).toBe('')
+  expect(store.read().environments[1].skipCertificateVerification).toBe(false)
+  expect(store.read().environmentId).toBe(first.id)
 })
 
-it('rolls back rejected edits and permits session passwords without an OS key store', () => {
-  const saved = store.mutate({type:'env.save', environment, password:'old'}).environments[0]
-  vault.available = false
-  expect(() => store.mutate({type:'env.save', environment:{...saved, name:'새 이름'}, password:'new', remember:true})).toThrow()
-  expect(store.read().environments[0]).toEqual(saved)
-  expect(store.password(saved.id)).toBe('old')
-  for (const key of ['index','password']) {
-    expect(() => store.mutate({type:'env.save', environment:{...saved, variables:{[key]:'value'}}})).toThrow()
+it('rolls back an invalid certificate setting or reserved index variable', () => {
+  const saved = store.mutate({type:'env.save', environment}).environments[0]
+  for (const invalid of ['true',1,null]) {
+    expect(() => store.mutate({type:'env.save', environment:{...saved, skipCertificateVerification:invalid as unknown as boolean}}))
+      .toThrowError(expect.objectContaining({name:'PostRailStoreError'}))
   }
+  expect(() => store.mutate({type:'env.save', environment:{...saved, variables:{index:'1'}}})).toThrow()
+  expect(store.read().environments).toEqual([saved])
   expect(() => store.mutate({type:'request.save', request:{...request, groupId:'stale'}})).toThrow()
   expect(store.read().requests).toEqual([])
 })
+
+it('migrates a stored password once and leaves session-only login data unpopulated', () => withDatabase(db=>{
+  seedLegacy(db,'remembered','fixture-"quoted"\\password')
+  seedLegacy(db,'session',null)
+  db.prepare('UPDATE selection SET environment_id = ?').run('remembered')
+  const oldSession = storedEnvironment(db,'session')
+  reopen()
+  const {environments,environmentId} = store.read()
+  expect(environmentId).toBe('remembered')
+  expect(environments[0]).toMatchObject({...legacyDefinition, id:'remembered', skipCertificateVerification:false,
+    variables:{...legacyDefinition.variables, password:'fixture-"quoted"\\password'}})
+  expect(environments[1].variables).toEqual(legacyDefinition.variables)
+  expect(storedEnvironment(db,'session')).toEqual(oldSession)
+  const disk = storedEnvironment(db,'remembered')
+  expect(disk.ciphertext).toBeNull()
+  expect(JSON.parse(String(disk.definition))).toMatchObject({...legacyDefinition,
+    variables:{...legacyDefinition.variables, password:'fixture-"quoted"\\password'}})
+  store.mutate({type:'env.save', environment:{...environments[0], variables:{...legacyDefinition.variables, password:'edited'}}})
+  reopen()
+  expect(store.read().environments[0].variables.password).toBe('edited')
+}))
+
+it('reports a locked environment and retries its original ciphertext after unrelated edits and a restart', () => withDatabase(db=>{
+  seedLegacy(db,'locked','restored')
+  const encrypted = storedEnvironment(db,'locked')
+  vault.available = false
+  reopen()
+  const locked = store.read().environments[0]
+  expect(locked.passwordMigrationPending).toBe(true)
+  expect(locked.variables).toEqual(legacyDefinition.variables)
+  const library = store.mutate({type:'env.batch', saves:[{environment:{...environment, name:'QA'}}], deletedIds:[]})
+  expect(library.environments[1].name).toBe('QA')
+  expect(storedEnvironment(db,'locked')).toEqual(encrypted)
+  store.mutate({type:'env.save', environment:{...locked, name:'변경'}})
+  expect(storedEnvironment(db,'locked').ciphertext).toEqual(encrypted.ciphertext)
+  vault.available = true
+  reopen()
+  const recovered = store.read().environments[0]
+  expect(recovered).toMatchObject({name:'변경', variables:{password:'restored'}})
+  expect(recovered.passwordMigrationPending).toBeFalsy()
+  expect(storedEnvironment(db,'locked').ciphertext).toBeNull()
+}))
+
+it('rolls back a failed migration write independently and retries it on reopening', () => withDatabase(db=>{
+  seedLegacy(db,'blocked','recover me')
+  seedLegacy(db,'ready','available')
+  const original = storedEnvironment(db,'blocked')
+  db.exec(`CREATE TRIGGER fail_migration AFTER UPDATE ON environments
+    WHEN OLD.id = 'blocked' AND OLD.ciphertext IS NOT NULL AND NEW.ciphertext IS NULL
+    BEGIN SELECT RAISE(FAIL, 'unwritable'); END`)
+  reopen()
+  const [blocked, ready] = store.read().environments
+  expect(blocked.passwordMigrationPending).toBe(true)
+  expect(blocked.variables).toEqual(legacyDefinition.variables)
+  expect(storedEnvironment(db,'blocked')).toEqual(original)
+  expect(ready.variables.password).toBe('available')
+  expect(storedEnvironment(db,'ready').ciphertext).toBeNull()
+  db.exec('DROP TRIGGER fail_migration')
+  reopen()
+  expect(store.read().environments[0].variables.password).toBe('recover me')
+  expect(storedEnvironment(db,'blocked').ciphertext).toBeNull()
+}))
+
+it('can open an existing library while another writer blocks password migration', () => withDatabase(db=>{
+  seedLegacy(db,'busy','retry later')
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    reopen()
+    const [pending] = store.read().environments
+    expect(pending.passwordMigrationPending).toBe(true)
+    expect(pending.variables).toEqual(legacyDefinition.variables)
+  } finally {db.exec('ROLLBACK')}
+  reopen()
+  expect(store.read().environments[0].variables.password).toBe('retry later')
+}))
+
+it('keeps an explicitly edited password including an empty string when the keyring unlocks', () => withDatabase(db=>{
+  seedLegacy(db,'locked','older secret')
+  vault.available = false
+  const locked = store.read().environments[0]
+  store.mutate({type:'env.save', environment:{...locked, variables:{...locked.variables, password:''}}})
+  expect(storedEnvironment(db,'locked').ciphertext).toEqual(new Uint8Array(Buffer.from('locked')))
+  vault.available = true
+  reopen()
+  expect(store.read().environments[0].variables.password).toBe('')
+  expect(storedEnvironment(db,'locked').ciphertext).toBeNull()
+}))
+
+it('deletes a visible password and its legacy ciphertext while the keyring is locked', () => withDatabase(db=>{
+  seedLegacy(db,'locked','legacy')
+  vault.available = false
+  const locked = store.read().environments[0]
+  const visible = store.mutate({type:'env.save', pendingPasswordBeforeEdit:null,
+    environment:{...locked, variables:{...locked.variables, password:''}}}).environments[0]
+  const removal = {type:'env.save' as const, pendingPasswordBeforeEdit:'',
+    environment:{...visible, variables:{...legacyDefinition.variables}}}
+  // Removing the password also requires removing any login references to it.
+  expect(() => store.mutate(removal)).toThrowError(expect.objectContaining({name:'PostRailStoreError'}))
+  expect(store.read().environments[0]).toEqual(visible)
+  const saved = store.mutate({...removal, environment:{...removal.environment, loginBody:'{}'}})
+  expect(saved.environments[0].variables).toEqual(legacyDefinition.variables)
+  expect(saved.environments[0].passwordMigrationPending).toBe(false)
+  expect(storedEnvironment(db,'locked').ciphertext).toBeNull()
+  vault.available = true
+  reopen()
+  expect(store.read().environments[0].variables).toEqual(legacyDefinition.variables)
+}))
+
+it('rejects outdated password edits and deletions while the migration remains pending', () => withDatabase(db=>{
+  seedLegacy(db,'locked','legacy')
+  vault.available = false
+  const locked = store.read().environments[0]
+  const first = store.mutate({type:'env.save', pendingPasswordBeforeEdit:null,
+    environment:{...locked, variables:{...locked.variables, password:'first'}}}).environments[0]
+  const updated = store.mutate({type:'env.save', pendingPasswordBeforeEdit:'first',
+    environment:{...first, variables:{...first.variables, password:'current'}}}).environments[0]
+  const staleEdits = [
+    {environment:{...first, variables:{...first.variables, password:'stale'}}},
+    {environment:{...first, variables:{...legacyDefinition.variables}, loginBody:'{}'}},
+  ]
+  for (const edit of staleEdits) {
+    expect(() => store.mutate({type:'env.batch', saves:[{...edit, pendingPasswordBeforeEdit:'first'}], deletedIds:[]}))
+      .toThrowError(expect.objectContaining({name:'PostRailStoreError'}))
+  }
+  expect(store.read().environments[0]).toEqual(updated)
+  expect(storedEnvironment(db,'locked').ciphertext).not.toBeNull()
+}))
+
+it('preserves a concurrently migrated password on save from an older pending draft', () => withDatabase(db=>{
+  seedLegacy(db,'pending','migrated')
+  vault.available = false
+  const pending = store.read().environments[0]
+  vault.available = true
+  const other = new PostRailStore(dir,vault)
+  try {
+    expect(other.read().environments[0].variables.password).toBe('migrated')
+    const updated = store.mutate({type:'env.batch', saves:[{environment:{...pending, name:'새 이름'}}], deletedIds:[]})
+    expect(updated.environments[0]).toMatchObject({name:'새 이름', variables:{password:'migrated'}})
+  } finally {other.close()}
+}))
+
+it('rejects a stale pending draft that would overwrite a newer password edit', () => withDatabase(db=>{
+  seedLegacy(db,'pending','old keyring value')
+  vault.available = false
+  const locked = store.read().environments[0]
+  const draft = store.mutate({type:'env.save', environment:{...locked, variables:{...locked.variables, password:'first edit'}}})
+    .environments[0]
+  vault.available = true
+  const other = new PostRailStore(dir,vault)
+  try {
+    const migrated = other.read().environments[0]
+    other.mutate({type:'env.save', environment:{...migrated, variables:{...migrated.variables, password:'new edit'}}})
+    expect(() => store.mutate({type:'env.save', environment:{...draft, name:'이전 화면'}}))
+      .toThrowError(expect.objectContaining({name:'PostRailStoreError'}))
+    expect(other.read().environments[0].variables.password).toBe('new edit')
+  } finally {other.close()}
+}))
 
 it('leaves a damaged database untouched', () => {
   store.close()
@@ -144,20 +309,17 @@ it('leaves a damaged database untouched', () => {
   expect(readFileSync(path, 'utf8')).toBe('damaged database')
 })
 
-it('identifies user-facing validation errors while hiding keyring error text', () => {
+it('identifies user-facing validation errors while hiding legacy decryption diagnostics', () => withDatabase(db=>{
   const badRequest = {...request, name:' '}
   expect(() => store.mutate({type:'request.save', request:badRequest})).toThrowError(expect.objectContaining({name:'PostRailStoreError'}))
-  const brokenVault = {...vault, encryptString() {throw Error('private keyring diagnostics')}}
-  const other = new PostRailStore(dir, brokenVault)
-  try {
-    expect(() => other.mutate({type:'env.save', environment, password:'test', remember:true})).toThrowError(expect.objectContaining({
-      name:'PostRailStoreError',
-      message:'비밀번호를 보호하여 저장할 수 없습니다. 이 PC에 저장을 해제하면 현재 세션에서 사용할 수 있습니다.',
-    }))
-  } finally {
-    other.close()
-  }
-})
+  seedLegacy(db,'unreadable','key unavailable')
+  protectedValues.clear()
+  const library = store.read()
+  expect(library.environments[0].passwordMigrationPending).toBe(true)
+  expect(library.environments[0].variables).toEqual(legacyDefinition.variables)
+  expect(JSON.stringify(library)).not.toContain('private keyring diagnostics')
+  expect(storedEnvironment(db,'unreadable').ciphertext).toEqual(new Uint8Array(Buffer.from('unreadable')))
+}))
 it('keeps an editor save and a concurrent sidebar star change independent', () => {
   const current = store.mutate({type:'request.save', request}).requests[0]
   const draft = {...current, body:'{"change":true}', method:'POST' as const}
@@ -167,21 +329,30 @@ it('keeps an editor save and a concurrent sidebar star change independent', () =
 })
 
 it('applies the environment editor in one transaction and keeps the execution selection', () => {
-  const first = store.mutate({type:'env.save', environment, password:'old'}).environments[0]
-  const changed = {environment:{...first, name:'운영'}, password:'new'}
+  const first = store.mutate({type:'env.save', environment:{...environment, variables:{password:'old'}}}).environments[0]
+  const changed = {environment:{...first, name:'운영', variables:{password:'new'}}}
   const added = {environment:{...environment, name:'QA'}}
-  vault.available = false
-  expect(() => store.mutate({type:'env.batch', saves:[changed, {...added, password:'blocked', remember:true}], deletedIds:[]})).toThrow()
+  expect(() => store.mutate({type:'env.batch', saves:[changed,{environment:{...environment,name:' '}}], deletedIds:[]})).toThrow()
   expect(store.read().environments).toEqual([first])
-  expect(store.password(first.id)).toBe('old')
   const saved = store.mutate({type:'env.batch', saves:[changed, added], deletedIds:[]})
   expect(saved.environments.map(env=>env.name)).toEqual(['운영','QA'])
   expect(saved.environmentId).toBe(first.id)
-  expect(store.password(first.id)).toBe('new')
+  expect(saved.environments[0].variables.password).toBe('new')
   const remaining = store.mutate({type:'env.batch', saves:[], deletedIds:[first.id]})
   expect(remaining.environmentId).toBe(saved.environments[1].id)
   expect(store.mutate({type:'env.batch', saves:[], deletedIds:[remaining.environmentId!]}).environmentId).toBeNull()
 })
+
+it('rolls back an environment edit if its resulting library snapshot cannot be read', () => withDatabase(db=>{
+  store.mutate({type:'request.save', request})
+  const original = store.mutate({type:'env.save', environment:{...environment, skipCertificateVerification:true,
+    variables:{password:'original'}}})
+  db.exec(`CREATE TRIGGER break_snapshot AFTER UPDATE ON environments
+    BEGIN UPDATE requests SET next_index = '0'; END`)
+  expect(() => store.mutate({type:'env.save', environment:{...original.environments[0],
+    skipCertificateVerification:false, variables:{password:'changed'}}})).toThrow()
+  expect(store.read()).toEqual(original)
+}))
 
 it('persists only selected file references and binds copied files to the duplicate request', async () => {
   const first = store.mutate({type:'request.save', request:{...request,method:'POST'}}).requests[0]

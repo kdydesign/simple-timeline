@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {PostRailConsole} from './console'
+import {requestCredentials} from './diagnostics'
 import {safeDraftMessage, type PrDraftProblem} from '../../shared/postrail-console'
-import type { PrFile, PrLibrary, PrMethod } from '../../shared/postrail'
+import type { PrEnv, PrFile, PrLibrary, PrMethod } from '../../shared/postrail'
 import { postRailBusy, validPostRailCount, type PrDetail, type PrRow, type PrRunState, type PrStart } from '../../shared/postrail-run'
 import { PostRailRunError, prepareRun, setHeader, type PreparedRun } from './prepare'
 import { PostRailResults } from './results'
@@ -11,7 +12,6 @@ export { PostRailRunError } from './prepare'
 
 interface RunStore {
   read(): PrLibrary
-  password(id:string): string
   reserveIndex(id:string): string
   openFile?(id:string,file:PrFile):()=>Promise<Blob>
 }
@@ -33,7 +33,7 @@ export class PostRailRunner {
 
   constructor(
     private readonly store: RunStore,
-    private readonly fetchImpl: PostRailFetch,
+    private readonly fetchForEnvironment: (env:PrEnv) => PostRailFetch,
     private readonly defaultTimeoutMs = 30000,
     private readonly onChange: () => void = () => {},
   ) {}
@@ -105,7 +105,7 @@ export class PostRailRunner {
     if (this.closing) throw new PostRailRunError('PostRail을 종료하는 중입니다.')
     if (postRailBusy(this.current.phase)) throw new PostRailRunError('현재 실행이 끝난 뒤 다시 보내세요.')
     if (!input || typeof input !== 'object') throw new PostRailRunError('요청 입력을 확인하세요.')
-    return prepareRun(input, this.store.read(), this.defaultTimeoutMs, id => this.store.password(id), !!this.token(input.environmentId), this.store.openFile?.bind(this.store))
+    return prepareRun(input, this.store.read(), this.defaultTimeoutMs, !!this.token(input.environmentId), this.store.openFile?.bind(this.store))
   }
 
   preview(input:PrStart): string[] {
@@ -121,6 +121,7 @@ export class PostRailRunner {
     if (run.httpUrls.length && input.allowPlaintext !== true) throw new PostRailRunError('전송 전 실제 HTTP 평문 주소를 확인하세요.')
     if (input.approvedHttpUrls !== undefined && (!Array.isArray(input.approvedHttpUrls) ||
       run.httpUrls.some(url => !input.approvedHttpUrls!.includes(url)))) throw new PostRailRunError('HTTP 대상이 변경되었습니다. 평문 주소를 다시 확인하세요.')
+    const fetchImpl = this.fetchForEnvironment(run.env)
     const results = new PostRailResults()
     this.results?.close()
     this.results = results
@@ -131,7 +132,7 @@ export class PostRailRunner {
     // A lost IPC reply after dispatch must not be reported as a second, unsent attempt.
     if (input.attemptId) this.console.recordAttempt(input.attemptId)
     this.usingAuth = run.request.useAuth
-    this.active = this.execute(run, results)
+    this.active = this.execute(run, results, fetchImpl)
     this.onChange()
     return this.state()
   }
@@ -146,31 +147,28 @@ export class PostRailRunner {
     this.onChange()
   }
 
-  private async execute(run:PreparedRun, results:PostRailResults) {
+  private async execute(run:PreparedRun, results:PostRailResults, fetchImpl:PostRailFetch) {
     const context = {requestId:run.request.id, requestName:run.request.name, method:run.request.method,
       environmentId:run.env.id, environmentName:run.env.name}
     let authenticating = !!run.login
     try {
       const headers = new Headers(run.headers)
-      const secrets = [run.password]
-      // If a server echoes a manually supplied credential in another field,
-      // protect both the header and its value in the stored response.
-      for (const [name,value] of headers) {
-        if (/authorization|api[-_]?key|token|password/i.test(name)) secrets.push(value, value.replace(/^\S+\s+/, ''))
-      }
+      const secrets = requestCredentials(run)
+      const cachedToken = this.token(run.env.id)
+      if (cachedToken) secrets.push(cachedToken.value)
       if (run.request.useAuth) {
         if (run.login) this.console.write(context, '로그인 시작')
-        const token = run.login ? await login(this.fetchImpl, run, secrets) : this.token(run.env.id)
+        const token = run.login ? await login(fetchImpl, run, secrets) : cachedToken
         if (this.current.phase === 'stopping') return
         if (!token) throw new PostRailRunError('인증이 만료되었습니다. 다시 보내세요.')
         setHeader(headers, run.env.tokenHeader, run.env.tokenPrefix + token.value)
         if (run.login) {
           this.tokens.set(run.env.id,token)
           this.scheduleExpiry()
+          secrets.push(token.value)
         }
         this.console.write(context, run.login ? '토큰 발급' : '토큰 재사용')
         authenticating = false
-        secrets.push(token.value)
       }
       this.current.phase = 'running'
       for (let number = 1n; number <= run.total; number++) {
@@ -187,7 +185,7 @@ export class PostRailRunner {
           catch { throw new PostRailRunError('다음 인덱스를 저장할 수 없어 발송을 중지했습니다.') }
         }
         this.console.write(context, '요청 전송', {iteration:String(number)})
-        const {detail,source} = await sendRequest(this.fetchImpl, run, String(number), index, headers, secrets)
+        const {detail,source} = await sendRequest(fetchImpl, run, String(number), index, headers, secrets)
         this.current.completed = String(number)
         if (detail.outcome === 'error') this.current.failed = String(BigInt(this.current.failed)+1n)
         if (detail.outcome === 'uncertain') this.current.uncertain = String(BigInt(this.current.uncertain)+1n)

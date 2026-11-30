@@ -7,20 +7,33 @@ dialog.pr-environment-dialog {
 .pr-environment-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 83px); }
 .pr-environment-dialog .pr-environment-grid { display: grid; grid-template-columns: 155px minmax(0,1fr); min-height: 0; overflow: auto; }
 .pr-environment-list { padding: 12px 8px; background: var(--control); border-right: 1px solid var(--rim); overflow-y: auto; }
-.pr-environment-list button, .pr-environment-tabs button {
+.pr-environment-list button, .pr-environment-tabs button, .pr-login-views button {
   background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 5px; font: inherit; padding: 5px 8px;
 }
 .pr-environment-list button { width: 100%; text-align: start; overflow-wrap: anywhere; margin-bottom: 2px; }
 .pr-environment-list .pr-new-environment { display: flex; gap: 4px; align-items: center; margin-bottom: 10px; color: var(--accent-text,var(--text)); }
 .pr-new-environment .icon { height: 14px; width: 14px; }
-.pr-environment-list button[aria-pressed=true], .pr-environment-tabs button[aria-pressed=true] {
+.pr-environment-list button[aria-pressed=true], .pr-environment-tabs button[aria-pressed=true], .pr-login-views button[aria-pressed=true] {
   color: var(--text); background: var(--selected-control); border-color: var(--selected-border);
 }
 .pr-environment-fields { padding: 12px 16px; min-height: min(358px,45vh); min-width: 0; overflow-y: auto; }
 .pr-environment-tabs { display: flex; gap: 4px; margin: 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--rim); }
 .pr-variable-heading { font-size: 12px; color: var(--muted); }
-.pr-env-variables > [data-add] { margin-left: auto; }
-.pr-env-variables small[role=alert] { grid-column: 1/-1; }
+.pr-env-rows > .pr-variable-icon { margin-left: auto; }
+.pr-env-rows small[role=alert] { grid-column: 1/-1; }
+.pr-env-tls { display: grid; gap: 5px; margin: 10px 0; }
+.pr-env-tls label { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; font-weight: 600; }
+.pr-env-loading { margin: 16px; }
+.pr-env-note { display: block; margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.pr-migration-state { color: var(--warning-text); font-size: 12px; }
+.pr-login-object { margin-block: 8px 12px; }
+.pr-login-object-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.pr-login-object h4 { margin: 0; font-size: 13px; }
+.pr-login-object .pr-template { --pr-template-pad: 6px 10px; }
+.pr-login-views { display: flex; align-items: center; gap: 2px; }
+.pr-login-views button { padding: 3px 7px; font-size: 12px; }
+.pr-login-views button:disabled { opacity: .6; }
+.pr-origin { display: block; padding: 6px 0; overflow-wrap: anywhere; font-weight: 400; }
 .pr-environment-login h3 { margin-top: 14px; }
 .pr-environment-login h3 small, .pr-env-session { font-size: 11px; color: var(--muted); }
 .pr-env-field { margin-bottom: 8px; }

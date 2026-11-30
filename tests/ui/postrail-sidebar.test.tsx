@@ -14,7 +14,7 @@ import {Sidebar} from '../../src/renderer/postrail/Sidebar'
 const request:PrRequest = {id:'one', groupId:'a', name:'Fetch Notes', method:'GET', url:'https://example.test/hidden',
   body:'', headers:{}, useAuth:false, timeoutMs:null, favorite:true, nextIndex:'42'}
 const env:PrEnv = {id:'dev', name:'개발', variables:{}, loginUrl:'', loginHeaders:{}, loginBody:'',
-  tokenPath:'', tokenHeader:'', tokenPrefix:'', apiOrigin:'', hasPassword:false}
+  tokenPath:'', tokenHeader:'', tokenPrefix:'', apiOrigin:''}
 const library:PrLibrary = {groups:[{id:'a',name:'원본'},{id:'b',name:'목적지'}], requests:[request],
   environments:[env,{...env,id:'qa',name:'QA'}], environmentId:'dev'}
 const button = (name:string) => screen.getByRole('button',{name})
@@ -83,8 +83,7 @@ it.each(['GET','POST','DELETE'] as const)('moves a %s request only after commit 
 
 it('retains an unsaved request body through filtering and a committed group move', async () => {
   const dir = mkdtempSync(join(tmpdir(),'postrail-dirty-move-'))
-  const store = new PostRailStore(dir,{isEncryptionAvailable:()=>false,
-    encryptString:()=>{throw Error()},decryptString:()=>{throw Error()}})
+  const store = new PostRailStore(dir,{isEncryptionAvailable:()=>false,decryptString:()=>{throw Error()}})
   try {
     const group = store.mutate({type:'group.save',name:'그룹'}).groups[0]
     const saved = store.mutate({type:'request.save',request:{...request,id:'',groupId:null,method:'POST',body:'{}'}}).requests[0]

@@ -1,49 +1,66 @@
 import type {PrEnv, PrEnvSave} from '../../shared/postrail'
 import {environmentLoginErrors, type LoginErrors} from '../../shared/postrail-environment'
+import {headerValues, loginObjectDraft, loginRowErrors, type RowErrors} from './login-object-draft'
 
 const blank: PrEnv = {id:'',name:'',variables:{},apiOrigin:'',loginUrl:'',loginHeaders:{},loginBody:'',
-  tokenPath:'data.token',tokenHeader:'Authorization',tokenPrefix:'Bearer ',hasPassword:false}
+  tokenPath:'data.token',tokenHeader:'Authorization',tokenPrefix:'Bearer ',skipCertificateVerification:false}
 
 export function environmentDraft(environment = blank) {
   return {
-    key:environment.id || crypto.randomUUID(), environment, password:'',remember:false,clearPassword:false,
-    headersText:JSON.stringify(environment.loginHeaders,null,2),
+    key:environment.id || crypto.randomUUID(), environment, explicitOrigin:!!environment.apiOrigin,
+    loginBody:loginObjectDraft(environment.loginBody,'loginBody'),
+    loginHeaders:loginObjectDraft(JSON.stringify(environment.loginHeaders,null,2),'loginHeaders'),
     rows:Object.entries(environment.variables).map(([name,value],id)=>({id,name,value})),
   }
 }
 export type EnvironmentDraft = ReturnType<typeof environmentDraft>
 
+function draftContent(draft:EnvironmentDraft) {
+  return JSON.stringify({...draft.environment,skipCertificateVerification:!!draft.environment.skipCertificateVerification,
+    explicitOrigin:draft.explicitOrigin,apiOrigin:draft.explicitOrigin ? draft.environment.apiOrigin : '',
+    loginBody:draft.loginBody.text,loginHeaders:draft.loginHeaders.text,variables:draft.rows.map(row=>[row.name,row.value])})
+}
+
 export function draftChanged(draft:EnvironmentDraft, original?:EnvironmentDraft) {
-  if (original === draft) return false
-  if (!original) return true
-  return JSON.stringify(draft) !== JSON.stringify(original)
+  return draft!==original && (!original || draftContent(draft)!==draftContent(original))
+}
+
+function passwordValue(variables:Record<string,string>):string|null {
+  return Object.hasOwn(variables,'password') ? variables.password : null
 }
 
 export function checkDraft(draft:EnvironmentDraft) {
-  const errors:LoginErrors & {name?:string} = {}
-  const rowErrors: Record<number,string> = {}
-  const env = {...draft.environment,name:draft.environment.name.trim(),loginUrl:draft.environment.loginUrl.trim(),apiOrigin:draft.environment.apiOrigin.trim()}
-  if (!env.name) errors.name = '환경 이름을 입력하세요.'
-  const names = new Set<string>()
-  env.variables = Object.fromEntries(draft.rows.map(row=>{
-    const name = row.name.trim()
-    if (!name) rowErrors[row.id] = '변수 이름을 입력하세요.'
-    else if (['password','index'].includes(name)) rowErrors[row.id] = '예약된 변수 이름입니다.'
-    else if (names.has(name)) rowErrors[row.id] = '같은 이름의 변수가 있습니다.'
+  const rowErrors:RowErrors={}
+  const names=new Set<string>()
+  const variables=Object.fromEntries(draft.rows.map(row=>{
+    const name=row.name.trim()
+    let error=''
+    if (!name) error='변수 이름을 입력하세요.'
+    else if (name==='index') error='예약된 변수 이름입니다.'
+    else if (names.has(name)) error='같은 이름의 변수가 있습니다.'
+    if (error) rowErrors[row.id]={field:'name',message:error}
     names.add(name)
     return [name,row.value]
   }))
-  try {
-    const headers:unknown = JSON.parse(draft.headersText.trim() || '{}')
-    if (!headers || typeof headers !== 'object' || Array.isArray(headers) ||
-        Object.values(headers).some(value=>typeof value !== 'string')) throw Error()
-    env.loginHeaders = headers as Record<string,string>
-  } catch {errors.loginHeaders = '로그인 헤더를 이름과 문자열 값으로 된 JSON 객체로 입력하세요.'}
-  Object.assign(errors,environmentLoginErrors(env))
-  const save:PrEnvSave = {environment:env}
-  if (draft.clearPassword || draft.password) {
-    save.password = draft.clearPassword ? '' : draft.password
-    save.remember = !draft.clearPassword && draft.remember
+  const env:PrEnv={...draft.environment,name:draft.environment.name.trim(),variables,loginUrl:draft.environment.loginUrl.trim(),
+    apiOrigin:draft.explicitOrigin ? draft.environment.apiOrigin.trim() : '',
+    loginBody:draft.loginBody.text,loginHeaders:headerValues(draft.loginHeaders)}
+  const save:PrEnvSave={environment:env}
+  if (env.passwordMigrationPending) {
+    const original=passwordValue(draft.environment.variables)
+    if (original!==passwordValue(variables)) save.pendingPasswordBeforeEdit=original
   }
-  return {errors,rowErrors,save}
+  const awaitingPassword=env.passwordMigrationPending && save.pendingPasswordBeforeEdit===undefined
+  const errors:LoginErrors & {name?:string}=environmentLoginErrors({...env,passwordMigrationPending:awaitingPassword})
+  if (!env.name) errors.name='환경 이름을 입력하세요.'
+  if (draft.explicitOrigin && !env.apiOrigin) errors.apiOrigin='토큰을 보낼 API 서버 주소를 입력하세요.'
+  const loginErrors={
+    loginBody:loginRowErrors(draft.loginBody.rows,'loginBody',variables,awaitingPassword),
+    loginHeaders:loginRowErrors(draft.loginHeaders.rows,'loginHeaders',variables,awaitingPassword),
+  }
+  for (const key of ['loginBody','loginHeaders'] as const) {
+    const issue=draft[key].parseError || Object.values(loginErrors[key])[0]?.message
+    if (issue) errors[key]=issue
+  }
+  return {errors,rowErrors,loginErrors,save}
 }

@@ -1,5 +1,6 @@
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {PrField,PrMethod,PrRequest} from '../../shared/postrail'
+import {environmentLoginErrors} from '../../shared/postrail-environment'
 import {pathNames,queryFromUrl,urlWithQuery} from '../../shared/postrail-parameters'
 import {postRailBusy,usesPostRailIndex,validPostRailCount} from '../../shared/postrail-run'
 import {Select} from '../components/Select'
@@ -127,17 +128,21 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   const badPath=paths.find(name=>pathIssue(name))
   const address=useMemo(()=>checkAddress(input.url,environment,input.queryRows),[input.url,environment,input.queryRows])
   const bodyIssue=useMemo(()=>bodyError(input,environment,mime),[input,environment,mime])
-  const missingLogin=environment ? [
-    !environment.loginUrl && '로그인 URL',!environment.apiOrigin && '토큰 수신 API 주소',!environment.tokenPath && '토큰 JSON 경로',
-    !environment.tokenHeader && '토큰 헤더', !environment.hasPassword && [environment.loginBody,...Object.values(environment.loginHeaders)]
-      .some(v=>v.includes('${password}')) && '보호 비밀번호',
-  ].filter(Boolean).join(', ') : '실행 환경'
+  const authIssue=useMemo(()=>{
+    if (!input.useAuth) return ''
+    if (!environment) return '환경 로그인에 필요한 항목 · 실행 환경'
+    const missing=[
+      !environment.loginUrl && '로그인 URL', !environment.tokenPath && '토큰 JSON 경로', !environment.tokenHeader && '토큰 헤더',
+    ].filter(Boolean).join(', ')
+    if (missing) return '환경 로그인에 필요한 항목 · '+missing
+    return Object.values(environmentLoginErrors({...environment,passwordMigrationPending:false}))[0] ?? ''
+  },[environment,input.useAuth])
   const errors:Record<Field,string>={
     url:address.error,
     headers:parsed?.error || (tableIssue ? (tableIssue.index+1)+'행 · '+tableIssue.message : '') || checkHeaderVariables(headers,environment,input.useAuth),
     params:badPath ? pathIssue(badPath) : '',
     body:bodyIssue,
-    auth:input.useAuth && missingLogin ? '환경 로그인에 필요한 항목 · '+missingLogin : '',
+    auth:authIssue,
     timeout:invalidTimeout?'응답 대기 시간을 양수로 입력하세요(최대 2147483.647초).':'',
   }
   const sendError=request && postrail.sendError(request.id,library.environmentId)

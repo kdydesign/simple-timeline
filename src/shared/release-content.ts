@@ -1,6 +1,13 @@
 export const releaseTypes={Feat:'기능 추가',Fix:'오류 수정',Perf:'성능 개선',Docs:'도움말·문서'} as const
 export interface ReleaseNote {version:string;summary:string;sections:{type:keyof typeof releaseTypes;items:string[]}[];notes?:string[]}
 export const releaseNotes:ReleaseNote[]=[
+ {version:'1.5.0',summary:'PostRail 환경별 HTTPS 설정과 로그인 편집',sections:[
+  {type:'Feat',items:[
+   '환경 관리에서 SSL 인증서 검증 건너뛰기를 켜면 해당 환경의 로그인과 API 호출에 적용됩니다. 기본값은 꺼짐입니다.',
+   '로그인 본문과 헤더를 키/값 행으로 편집할 수 있습니다. 숫자·배열·객체가 필요한 본문은 JSON 원문에서 입력하세요.',
+   '토큰을 보낼 서버는 로그인 URL에서 자동으로 가져옵니다. API 주소가 다르면 다른 API 서버 사용을 선택하세요.',
+  ]},
+ ],notes:['이 PC에 저장했던 로그인 비밀번호는 기존 환경의 password 변수로 이관됩니다. 비밀번호를 포함한 환경 변수 값은 이 PC의 SQLite에 평문으로 저장됩니다.']},
  {version:'1.4.1',summary:'SSH 시작 파일 전송 및 장비 프롬프트 인식',sections:[
   {type:'Feat',items:['TermRail과 DeviceRail에서 새 시작 파일은 인증을 마친 셸에 작업 명령을 한 줄씩 보냅니다. sleep 0.5는 0.5초 대기하고 빈 줄은 Enter 한 번입니다. 기존 첨부는 편집 창에서 전송 방식을 선택할 수 있습니다.']},
   {type:'Fix',items:['SSH 로그인 직후 장비명#>가 표시되거나 커서 표시 제어 문자가 붙어도 시작 파일의 첫 명령이 전달됩니다. 추가 비밀번호는 TermRail 터미널에서 직접 입력할 수 있습니다.']},

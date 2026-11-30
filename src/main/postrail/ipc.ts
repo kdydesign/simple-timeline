@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import {draftProblems, type PrDraftProblem} from '../../shared/postrail-console'
 import {dialog, ipcMain, safeStorage, session, type BrowserWindow, type IpcMainInvokeEvent} from 'electron'
 import type {PrEnv, PrMethod, PrMutation} from '../../shared/postrail'
@@ -5,7 +6,8 @@ import {postRailChannel, postRailChanged, type PostRailChange} from '../../share
 import {postRailBusy, type PrStart} from '../../shared/postrail-run'
 import {isTrustedSender} from '../ipc-core'
 import {PostRailRunner, PostRailRunError} from './runner'
-import {canProtectPostRailPassword, PostRailStore, PostRailStoreError} from './store'
+import {PostRailStore, PostRailStoreError} from './store'
+import type {PostRailFetch} from './transport'
 
 class CommandError extends Error {}
 
@@ -15,21 +17,25 @@ function validAttemptId(value: unknown): value is string {
 
 function authSettings(env: PrEnv) {
   // A rename or a change to a variable used exclusively by the main request can keep the token.
-  let body = env.loginBody
-  try { body = JSON.stringify(JSON.parse(body)) } catch { /* Draft login JSON may be incomplete. */ }
-  const templates = [env.apiOrigin, env.loginUrl, body, ...Object.values(env.loginHeaders)]
+  const templates = [env.apiOrigin, env.loginUrl, ...Object.values(env.loginHeaders)]
+  try {
+    JSON.parse(env.loginBody, (_key, value:unknown) => {
+      if (typeof value === 'string') templates.push(value)
+      return value
+    })
+  } catch { /* An incomplete login body has no usable credential values. */ }
   const names = new Set(templates.flatMap(template => Array.from(template.matchAll(/\$\{([^{}]+)\}/g), match => match[1])))
   const values = [...names].sort().map(name => [name, Object.hasOwn(env.variables,name) ? env.variables[name] : null])
   return JSON.stringify([
     env.apiOrigin, env.loginUrl, Object.entries(env.loginHeaders).sort(), env.loginBody,
-    env.tokenHeader, env.tokenPath, env.tokenPrefix, env.hasPassword, values,
+    env.tokenHeader, env.tokenPath, env.tokenPrefix, env.skipCertificateVerification === true, values,
   ])
 }
 
 export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, profile: string, blocked: () => boolean) {
   let store: PostRailStore | undefined
   let runner: PostRailRunner | undefined
-  let transport: Electron.Session | undefined
+  const transports = new Map<string, PostRailFetch>()
   let runTimer: ReturnType<typeof setTimeout> | undefined
   let approval: AbortController | undefined
   let closing = false
@@ -52,16 +58,26 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
     }, 100)
   }
 
+  function transportFor(env: PrEnv): PostRailFetch {
+    const existing = transports.get(env.id)
+    if (existing) return existing
+    // Chromium caches certificate decisions and keeps sockets alive within a Session.
+    // A fresh in-memory partition gives every policy revision its own connection pool.
+    const connection = session.fromPartition('postrail-' + randomUUID(), {cache:false})
+    if (env.skipCertificateVerification === true) {
+      connection.setCertificateVerifyProc((_request, verify) => verify(0))
+    }
+    const fetch: PostRailFetch = (url, init) => connection.fetch(url, {...init, bypassCustomProtocolHandlers:true})
+    transports.set(env.id, fetch)
+    return fetch
+  }
+
   function getRunner() {
     return runner ??= new PostRailRunner({
       read: () => getStore().read(),
-      password: id => getStore().password(id),
       reserveIndex: id => getStore().reserveIndex(id),
       openFile: (id,file) => getStore().openFile(id,file),
-    }, (url, init) => {
-      transport ??= session.fromPartition('postrail', {cache:false})
-      return transport.fetch(url, {...init, redirect:'manual', credentials:'omit', cache:'no-store', bypassCustomProtocolHandlers:true})
-    }, 30_000, changed)
+    }, transportFor, 30_000, changed)
   }
 
   function checkOpen(event: IpcMainInvokeEvent, writing: boolean) {
@@ -110,12 +126,13 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
     // An open confirmation applies to the definition and credentials shown at preview time.
     approval?.abort()
     if (runner && before.length) {
-      const saves = cmd.type === 'env.save' ? [cmd] : cmd.type === 'env.batch' ? cmd.saves : []
-      const passwords = new Set(saves.filter(item => item.password !== undefined).map(item => item.environment.id))
       const byId = new Map(library.environments.map(env => [env.id, env]))
       for (const previous of before) {
         const next = byId.get(previous.id)
-        if (!next || passwords.has(previous.id) || authSettings(previous) !== authSettings(next)) {
+        if (!next || !!previous.skipCertificateVerification !== !!next.skipCertificateVerification) {
+          transports.delete(previous.id)
+        }
+        if (!next || authSettings(previous) !== authSettings(next)) {
           runner.invalidateEnvironment(previous.id)
         }
       }
@@ -139,7 +156,6 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
           }
           break
         }
-        case 'capability': if (!args.length) return canProtectPostRailPassword(safeStorage); break
         case 'clearConsole': if (!args.length) return getRunner().clearConsole(); break
         case 'console':
           if (args.length === 1 && typeof args[0] === 'number' && Number.isSafeInteger(args[0]) && args[0] >= 0) return getRunner().consoleSince(args[0])

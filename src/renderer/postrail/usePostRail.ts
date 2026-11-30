@@ -18,26 +18,29 @@ export function usePostRail(enabled: boolean) {
   const [run, setRun] = useState<PrRunState|null>(null)
   const [error, setError] = useState('')
   const [unreported, setUnreported] = useState<PrSendError[]>([])
-  const [canRememberPassword, setCanRememberPassword] = useState(false)
   const [ready, setReady] = useState(false)
   const [submittingRequestId, setSubmittingRequestId] = useState<string|null>(null)
   const submitting = submittingRequestId !== null
-  const versions = useRef({library:0, run:0})
+  const latestLibrary = useRef<Promise<PrLibrary>|null>(null)
+  const runVersion = useRef(0)
   const lastRun = useRef<PrRunState|null>(null)
   const starting = useRef(false)
   const clearError = useCallback(()=>setError(''), [])
   const report = useCallback((e:unknown)=>setError(displayError(e)), [])
-  const readLibrary = useCallback(async()=>{
-    if (!api) return
-    const seq = ++versions.current.library
-    const value = await api.read()
-    if (seq === versions.current.library) {setLibrary(value); setReady(true)}
+  const readLibrary = useCallback(async():Promise<PrLibrary>=>{
+    if (!api) throw new Error('PostRail 환경을 읽을 수 없습니다.')
+    const reading = api.read()
+    latestLibrary.current = reading
+    const value = await reading
+    if (latestLibrary.current !== reading) return latestLibrary.current
+    setLibrary(value); setReady(true)
+    return value
   },[api])
   const readRun = useCallback(async()=>{
     if (!api) return
-    const seq = ++versions.current.run
+    const seq = ++runVersion.current
     const value = await api.state()
-    if (seq !== versions.current.run) return
+    if (seq !== runVersion.current) return
     const previous = lastRun.current
     lastRun.current=value
     setRun(value)
@@ -48,7 +51,7 @@ export function usePostRail(enabled: boolean) {
   const refresh = useCallback(async()=>{
     if (!api) return
     try {
-      await Promise.all([readLibrary(), readRun(), api.capability().then(setCanRememberPassword)])
+      await Promise.all([readLibrary(), readRun()])
     } catch(e) { report(e) }
   },[api,readLibrary,readRun,report])
   useEffect(()=>{
@@ -64,7 +67,7 @@ export function usePostRail(enabled: boolean) {
     clearError()
     try {
       const value=await api.mutate(command)
-      ++versions.current.library
+      latestLibrary.current=Promise.resolve(value)
       setLibrary(value);setReady(true)
       return value
     } catch(e) {report(e);return null}
@@ -124,8 +127,8 @@ export function usePostRail(enabled: boolean) {
     if (!api||!runId) return null
     try {return await api.detail(iteration,runId)} catch(e) {report(e);return null}
   },[api,report])
-  return useMemo(()=>({library,run,error,available:!!api && ready,submitting,submittingRequestId,sendError,consoleSince,clearConsole:api?.clearConsole,invalidDraft,canRememberPassword,
-    refresh,mutate,start,stop,logout,page,detail,clearError}),
-    [library,run,error,api,ready,submitting,submittingRequestId,sendError,consoleSince,invalidDraft,canRememberPassword,refresh,mutate,start,stop,logout,page,detail,clearError])
+  return useMemo(()=>({library,run,error,available:!!api && ready,submitting,submittingRequestId,sendError,consoleSince,clearConsole:api?.clearConsole,invalidDraft,
+    refresh,reloadLibrary:readLibrary,mutate,start,stop,logout,page,detail,clearError}),
+    [library,run,error,api,ready,submitting,submittingRequestId,sendError,consoleSince,invalidDraft,refresh,readLibrary,mutate,start,stop,logout,page,detail,clearError])
 }
 export type PostRailController=ReturnType<typeof usePostRail>

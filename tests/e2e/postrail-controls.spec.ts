@@ -6,7 +6,7 @@ test('keeps request controls compact and displays the send diagnostic above the 
   await page.evaluate(async()=>{
     const api=window.postRail!
     await api.mutate({type:'env.save',environment:{id:'',name:'로컬',variables:{},apiOrigin:'',loginUrl:'',
-      loginHeaders:{},loginBody:'',tokenPath:'',tokenHeader:'',tokenPrefix:'',hasPassword:false}})
+      loginHeaders:{},loginBody:'',tokenPath:'',tokenHeader:'',tokenPrefix:''}})
     await api.mutate({type:'request.save',request:{id:'',name:'레이아웃 확인',groupId:null,method:'GET',
       url:'https://example.test',headers:{},body:'',useAuth:false,timeoutMs:null,favorite:false,nextIndex:'1'}})
   })

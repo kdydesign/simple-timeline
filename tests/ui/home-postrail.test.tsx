@@ -19,8 +19,8 @@ const library: PrLibrary = {
   groups: [{ id: 'samples', name: '샘플' }, { id: 'devices', name: '장비' }],
   requests: [request('분류 전', null), request('조회', 'devices'), post, request('삭제', 'samples', 'DELETE'),
     request('상태', 'devices'), request('로그', 'devices')],
-  environments: [{ id: 'qa', name: '검수 환경', variables: {}, apiOrigin: 'https://qa.example.test', loginUrl: 'https://qa.example.test/login', loginHeaders: {},
-    loginBody: '', tokenPath: '', tokenHeader: '', tokenPrefix: '', hasPassword: false }],
+  environments: [{ id: 'qa', name: '검수 환경', variables: {}, apiOrigin: '', loginUrl: 'https://qa.example.test/login', loginHeaders: {},
+    loginBody: '', tokenPath: 'token', tokenHeader: 'Authorization', tokenPrefix: 'Bearer ' }],
   environmentId: 'qa',
 }
 const run: PrRunState = { phase: 'running', runId: 'run1', requestId: 'old', requestName: '이전 요청', environmentId: 'old',

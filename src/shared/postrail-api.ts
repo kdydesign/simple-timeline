@@ -9,7 +9,6 @@ export type PostRailChange = 'library' | 'run'
 export interface PostRailApi {
   read(): Promise<PrLibrary>
   chooseFile(requestId:string, retainedIds?:string[]):Promise<PrFile|null>
-  capability(): Promise<boolean>
   state(): Promise<PrRunState>
   clearConsole(): Promise<number>
   consoleSince(after: number): Promise<PrConsoleLine[]>

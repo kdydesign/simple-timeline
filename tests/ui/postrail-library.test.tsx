@@ -15,13 +15,13 @@ HTMLDialogElement.prototype.close ??= function () { this.open = false }
 const request: PrRequest = {id:'r', name:'장비 조회', groupId:'g', method:'POST', url:'${deviceUrl}/sensor',
   headers:{Accept:'application/json'}, body:'{"sample":"${index}"}', useAuth:true, timeoutMs:65000, favorite:true, nextIndex:'87'}
 const environment: PrEnv = {id:'dev', name:'개발', variables:{deviceUrl:'https://dev.test'}, apiOrigin:'https://dev.test',
-  loginUrl:'', loginHeaders:{}, loginBody:'', tokenPath:'data.token', tokenHeader:'Authorization', tokenPrefix:'Bearer ', hasPassword:true}
+  loginUrl:'', loginHeaders:{}, loginBody:'', tokenPath:'data.token', tokenHeader:'Authorization', tokenPrefix:'Bearer '}
 const library: PrLibrary = {groups:[{id:'g',name:'장비'},{id:'h',name:'기록'}], requests:[request], environments:[environment], environmentId:'dev'}
 const click = (name: string) => fireEvent.click(screen.getByRole('button', {name}))
 const menuItem = (name:string) => fireEvent.click(screen.getByRole('menuitem', {name}))
 const change = (name:string, value:string) => fireEvent.change(screen.getByLabelText(name), {target:{value}})
-const controller = () => ({library, mutate:vi.fn<(change:PrMutation)=>Promise<PrLibrary|null>>().mockResolvedValue(library),
-  canRememberPassword:true, logout:vi.fn().mockResolvedValue(undefined)})
+const controller = () => ({library, reloadLibrary:vi.fn<()=>Promise<PrLibrary>>().mockResolvedValue(library), mutate:vi.fn<(change:PrMutation)=>Promise<PrLibrary|null>>().mockResolvedValue(library),
+  logout:vi.fn().mockResolvedValue(undefined)})
 
 it('copies a saved snapshot to the focused group after the source changes, without touching the system clipboard', async () => {
   const postrail=controller(), onSelect=vi.fn()
@@ -68,53 +68,144 @@ it('keeps a group when its delete confirmation is dismissed and toggles the save
   await waitFor(()=>expect(postrail.mutate).toHaveBeenCalledWith({type:'request.favorite',id:'r',favorite:false}))
 })
 
-it('adds and focuses a variable, blocks reserved or duplicate names, and saves password separately', async () => {
+it('edits password as an ordinary variable, retaining validation for index and duplicate names', async () => {
   const postrail=controller()
   render(<EnvironmentManagerButton postrail={postrail}/>)
-  click('환경 관리'); click('변수 추가')
+  click('환경 관리')
+  expect(screen.getByText('변수 값은 이 PC에 평문으로 저장됩니다.')).toBeVisible()
+  const firstValue=screen.getByLabelText('변수 값')
+  expect(firstValue.compareDocumentPosition(screen.getByRole('button',{name:'변수 추가'})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  click('변수 추가')
   const name=screen.getAllByLabelText('변수 이름').at(-1)!
   expect(name).toHaveFocus()
-  for(const invalid of ['index','deviceUrl','password']){
-    fireEvent.change(name,{target:{value:invalid}}); click('저장')
-    expect(screen.getByRole('alert')).toBeInTheDocument()
+  for (const invalid of ['index','deviceUrl']) {
+    fireEvent.change(name,{target:{value:invalid}})
+    click('저장')
+    expect(name).toHaveAttribute('aria-invalid','true')
     expect(postrail.mutate).not.toHaveBeenCalled()
   }
-  fireEvent.change(name,{target:{value:'site'}})
-  fireEvent.change(screen.getAllByLabelText('변수 값')[1],{target:{value:'QA'}})
-  fireEvent.click(screen.getByText('로그인 설정'))
-  expect(screen.getByLabelText('비밀번호')).toHaveAttribute('type','password')
-  change('비밀번호','test-password'); change('로그인 URL','https://login.test/auth')
-  fireEvent.click(screen.getByLabelText('이 PC에 저장'))
-  click('저장')
-  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:{...environment,
-    loginUrl:'https://login.test/auth', variables:{deviceUrl:'https://dev.test',site:'QA'}},password:'test-password',remember:true}],deletedIds:[]})
-  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.change(name,{target:{value:'password'}})
+  fireEvent.change(screen.getAllByLabelText('변수 값')[1],{target:{value:'test-password'}})
+  click('로그인 설정')
+  expect(screen.queryByLabelText('비밀번호')).toBeNull()
+  expect(screen.queryByLabelText('이 PC에 저장')).toBeNull()
+  change('로그인 본문 1행 키','password')
+  change('로그인 본문 1행 값','${password}')
+  await act(async()=>click('저장'))
+  const command=postrail.mutate.mock.lastCall?.[0]
+  expect(command).toEqual({type:'env.batch',saves:[{environment:{...environment,
+    variables:{deviceUrl:'https://dev.test',password:'test-password'},loginBody:expect.any(String)}}],deletedIds:[]})
+  if (command?.type==='env.batch') expect(JSON.parse(command.saves[0].environment.loginBody)).toEqual({password:'${password}'})
 })
 
-
-it('creates the first environment and preserves existing credentials on later definition edits', async () => {
+it('saves a certificate exception without configuring login and starts with verification enabled for each environment', async () => {
   const postrail=controller()
   const empty={...library,environments:[],environmentId:null}
   const view=render(<EnvironmentManagerButton postrail={{...postrail,library:empty}}/>)
   click('환경 관리')
   expect(screen.getByLabelText('환경 이름')).toHaveFocus()
+  const policy=()=>screen.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})
+  expect(policy()).not.toBeChecked()
+  expect(policy()).toHaveAccessibleDescription('켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.')
+  fireEvent.click(policy())
   change('환경 이름','QA')
-  click('저장')
-  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
-  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:expect.objectContaining({id:'',name:'QA',hasPassword:false})}],deletedIds:[]})
-  view.rerender(<EnvironmentManagerButton postrail={{...postrail,canRememberPassword:false}}/>)
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:expect.objectContaining({
+    id:'',name:'QA',skipCertificateVerification:true,apiOrigin:'',loginUrl:''})}],deletedIds:[]})
+  view.rerender(<EnvironmentManagerButton postrail={postrail}/>)
   click('환경 관리')
-  fireEvent.click(screen.getByText('로그인 설정'))
-  expect(screen.getByLabelText('비밀번호')).toHaveValue('')
-  change('비밀번호','session-only')
-  expect(screen.getByLabelText('이 PC에 저장')).toBeDisabled()
-  change('비밀번호','')
-  change('토큰 수신 API 주소','https://new.test')
-  click('저장')
-  expect(postrail.mutate).toHaveBeenLastCalledWith({type:'env.batch',saves:[{environment:{...environment,apiOrigin:'https://new.test'}}],deletedIds:[]})
-  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
+  expect(policy()).not.toBeChecked()
 })
 
+it('shows a pending password migration only in the affected environment and preserves it on unrelated edits', async () => {
+  const postrail=controller()
+  const qa={...environment,id:'qa',name:'QA',passwordMigrationPending:true,loginBody:'{"pwd":"${password}"}'}
+  const data={...library,environments:[environment,qa]}
+  postrail.reloadLibrary.mockResolvedValue(data)
+  render(<EnvironmentManagerButton postrail={{...postrail,library:data}}/>)
+  click('환경 관리')
+  await screen.findByRole('button',{name:'QA'})
+  expect(screen.queryByText(/비밀번호 이관/)).toBeNull()
+  click('QA')
+  expect(screen.getByText(/비밀번호 이관/)).toBeVisible()
+  change('환경 이름','QA 2')
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:{...qa,name:'QA 2'}}],deletedIds:[]})
+})
+
+async function openPendingEnvironment(env:PrEnv) {
+  const postrail=controller()
+  const data={...library,environments:[{...env,passwordMigrationPending:true}]}
+  postrail.reloadLibrary.mockResolvedValue(data)
+  render(<EnvironmentManagerButton postrail={{...postrail,library:data}}/>)
+  click('환경 관리')
+  await screen.findByText(/비밀번호 이관/)
+  return postrail
+}
+
+it('validates login references when deleting a visible pending password and sends its original value on save', async () => {
+  const env={...environment,variables:{...environment.variables,password:'previous'},
+    loginBody:'{"credentials":{"pass":"${password}"}}',loginHeaders:{'X-Login':'${password}'}}
+  const postrail=await openPendingEnvironment(env)
+  click('password 변수 삭제')
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('로그인 본문 (JSON)')).toHaveAccessibleDescription(/등록되지 않은/)
+  expect(screen.getByLabelText('로그인 헤더 1행 값')).toHaveAccessibleDescription(/등록되지 않은/)
+  change('로그인 본문 (JSON)','')
+  click('로그인 헤더 1행 삭제')
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',deletedIds:[],saves:[{pendingPasswordBeforeEdit:'previous',
+    environment:{...env,passwordMigrationPending:true,variables:environment.variables,loginBody:'',loginHeaders:{}}}]})
+})
+
+it.each([[null,''],['','replacement']] as const)('distinguishes an absent pending password from an empty string when changing it', async (before,after) => {
+  const vars={...environment.variables}
+  if (before!==null) vars.password=before
+  const postrail=await openPendingEnvironment({...environment,variables:vars})
+  if (before===null) {
+    click('변수 추가')
+    fireEvent.change(screen.getAllByLabelText('변수 이름').at(-1)!,{target:{value:'password'}})
+  }
+  fireEvent.change(screen.getAllByLabelText('변수 값').at(-1)!,{target:{value:after}})
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{pendingPasswordBeforeEdit:before,
+    environment:{...environment,passwordMigrationPending:true,variables:{...environment.variables,password:after}}}],deletedIds:[]})
+})
+
+it('rechecks locked passwords on either entry to the manager and keeps open drafts across library refreshes', async () => {
+  const postrail=controller()
+  const locked={...environment,passwordMigrationPending:true}
+  const before={...library,environments:[locked]}
+  const after={...library,environments:[{...environment,variables:{...environment.variables,password:'migrated'}}]}
+  postrail.reloadLibrary.mockResolvedValueOnce(before).mockResolvedValueOnce(after)
+  const view=render(<EnvironmentManagerButton postrail={{...postrail,library:before}}/>)
+  click('환경 관리')
+  await screen.findByText(/비밀번호 이관/)
+  change('환경 이름','편집 중')
+  view.rerender(<EnvironmentManagerButton postrail={{...postrail,library:after}}/>)
+  expect(screen.getByLabelText('환경 이름')).toHaveValue('편집 중')
+  click('닫기')
+  click('폐기')
+  view.rerender(<EnvironmentManagerButton open postrail={{...postrail,library:before}}/>)
+  await screen.findByLabelText('로그인 URL')
+  click('변수')
+  expect(screen.queryByText(/비밀번호 이관/)).toBeNull()
+  expect(screen.getByDisplayValue('password')).toBeVisible()
+  expect(screen.getByDisplayValue('migrated')).toBeVisible()
+  expect(postrail.reloadLibrary).toHaveBeenCalledTimes(2)
+})
+
+it('keeps the pending environment available if refreshing its library fails', async () => {
+  const postrail=controller()
+  postrail.reloadLibrary.mockRejectedValueOnce(Error('read failed'))
+  const data={...library,environments:[{...environment,passwordMigrationPending:true}]}
+  render(<EnvironmentManagerButton postrail={{...postrail,library:data}}/>)
+  click('환경 관리')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/읽/)
+  expect(screen.getByText(/비밀번호 이관/)).toBeVisible()
+  expect(screen.getByLabelText('환경 이름')).toHaveValue('개발')
+})
 
 it('commits sidebar edits, moves requests to 미분류 on group deletion and removes only the confirmed environment', async () => {
   const directory=mkdtempSync(join(tmpdir(),'postrail-library-ui-'))
@@ -124,7 +215,7 @@ it('commits sidebar edits, moves requests to 미분류 on group deletion and rem
   function Workspace() {
     const [data,setData]=useState(()=>store.read())
     const [selectedId,onSelect]=useState<string|null>(null)
-    const postrail={canRememberPassword:false,logout:async()=>{},library:data,mutate:async(cmd:PrMutation)=>{
+    const postrail={logout:async()=>{},library:data,reloadLibrary:async()=>store.read(),mutate:async(cmd:PrMutation)=>{
       const committed=store.mutate(cmd)
       setData(committed)
       return committed
@@ -183,6 +274,7 @@ it('shows login configuration errors at the field, preserves an explicitly empty
   const postrail=controller()
   render(<EnvironmentManagerButton postrail={postrail}/>)
   click('환경 관리'); click('로그인 설정')
+  click('로그인 본문 JSON 원문')
   change('로그인 본문 (JSON)','{')
   click('저장')
   expect(screen.getByLabelText('로그인 본문 (JSON)')).toHaveAttribute('aria-invalid','true')
@@ -200,6 +292,193 @@ it('shows login configuration errors at the field, preserves an explicitly empty
   click('저장')
   await waitFor(()=>expect(postrail.mutate).toHaveBeenCalledWith(expect.objectContaining({
     saves:[{environment:expect.objectContaining({tokenPrefix:'Team  '})}]})))
+})
+
+function openLogin(env:PrEnv) {
+  const postrail=controller()
+  render(<EnvironmentManagerButton postrail={{...postrail,library:{...library,environments:[env]}}}/>)
+  click('환경 관리')
+  click('로그인 설정')
+  return postrail
+}
+
+it('keeps strings and empty values when editing login rows in either view; skips untouched rows', async () => {
+  const postrail=openLogin({...environment,loginHeaders:{'X-Site':'${deviceUrl}'}})
+  expect(screen.getByLabelText('로그인 헤더 1행 키')).toHaveValue('X-Site')
+  change('로그인 본문 1행 키','code')
+  change('로그인 본문 1행 값','001')
+  click('로그인 본문 추가')
+  expect(screen.getByLabelText('로그인 본문 2행 키')).toHaveFocus()
+  change('로그인 본문 2행 키','empty')
+  click('로그인 본문 추가')
+  click('로그인 본문 JSON 원문')
+  const body=screen.getByLabelText<HTMLTextAreaElement>('로그인 본문 (JSON)')
+  expect(JSON.parse(body.value)).toEqual({code:'001',empty:''})
+  change('로그인 본문 (JSON)','{"code":"001","empty":"","path":"C:\\\\temp"}')
+  click('로그인 본문 표')
+  expect(screen.getByLabelText('로그인 본문 3행 값')).toHaveValue('C:\\temp')
+  click('로그인 헤더 추가')
+  change('로그인 헤더 2행 키','X-Remove')
+  click('로그인 헤더 1행 삭제')
+  click('로그인 헤더 JSON 원문')
+  const headers=screen.getByLabelText<HTMLTextAreaElement>('로그인 헤더 (JSON)')
+  expect(JSON.parse(headers.value)).toEqual({'X-Remove':''})
+  change('로그인 헤더 (JSON)','{"X-Empty": "", "X-Code": "001"}')
+  click('로그인 헤더 표')
+  expect(screen.getByLabelText('로그인 헤더 2행 값')).toHaveValue('001')
+  click('로그인 헤더 추가')
+  await act(async()=>click('저장'))
+  const cmd=postrail.mutate.mock.lastCall?.[0]
+  expect(cmd).toMatchObject({type:'env.batch',saves:[{environment:{loginHeaders:{'X-Empty':'','X-Code':'001'}}}]})
+  if (cmd?.type==='env.batch') expect(JSON.parse(cmd.saves[0].environment.loginBody)).toEqual({code:'001',empty:'',path:'C:\\temp'})
+})
+
+it('locates missing, duplicate and invalid login entries at their table cells', async () => {
+  const postrail=openLogin({...environment,variables:{tenant:'team',bad:'header\nvalue'}})
+  change('로그인 본문 1행 값','${unknown}')
+  click('저장')
+  const bodyKey=screen.getByLabelText('로그인 본문 1행 키')
+  expect(bodyKey).toHaveAccessibleDescription(/키/)
+  change('로그인 본문 1행 키','tenant')
+  expect(screen.getByLabelText('로그인 본문 1행 값')).toHaveAccessibleDescription(/변수/)
+  change('로그인 본문 1행 값','${tenant}')
+  click('로그인 본문 추가')
+  change('로그인 본문 2행 키','tenant')
+  expect(screen.getByLabelText('로그인 본문 2행 키')).toHaveAccessibleDescription(/같은|중복/)
+  click('로그인 본문 2행 삭제')
+  change('로그인 헤더 1행 키','X-Site')
+  change('로그인 헤더 1행 값','${tenant}')
+  click('로그인 헤더 추가')
+  change('로그인 헤더 2행 키','x-site')
+  expect(screen.getByLabelText('로그인 헤더 2행 키')).toHaveAccessibleDescription(/같은|중복/)
+  change('로그인 헤더 2행 키','Bad Header')
+  expect(screen.getByLabelText('로그인 헤더 2행 키')).toHaveAccessibleDescription(/헤더/)
+  change('로그인 헤더 2행 키','X-Other')
+  change('로그인 헤더 2행 값','${bad}')
+  expect(screen.getByLabelText('로그인 헤더 2행 값')).toHaveAccessibleDescription(/헤더|제어/)
+  click('저장')
+  expect(postrail.mutate).not.toHaveBeenCalled()
+  change('로그인 헤더 2행 값','')
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith(expect.objectContaining({saves:[{environment:expect.objectContaining({
+    loginHeaders:{'X-Site':'${tenant}','X-Other':''}})}]}))
+})
+
+it('keeps line breaks in string keys and values when a JSON body opens as rows', async () => {
+  const raw=String.raw`{"line\nkey":"a\nb"}`
+  const postrail=openLogin({...environment,loginBody:raw})
+  expect(screen.getByLabelText('로그인 본문 1행 키')).toHaveValue('line\nkey')
+  expect(screen.getByLabelText('로그인 본문 1행 값')).toHaveValue('a\nb')
+  change('로그인 본문 1행 값','c\nd')
+  await act(async()=>click('저장'))
+  const cmd=postrail.mutate.mock.lastCall?.[0]
+  expect(cmd?.type).toBe('env.batch')
+  if (cmd?.type==='env.batch') expect(JSON.parse(cmd.saves[0].environment.loginBody)).toEqual({'line\nkey':'c\nd'})
+})
+
+it('opens typed login bodies in raw mode and keeps their exact numbers when another field changes', async () => {
+  const raw='{"large":900719925474099312345,"data":[true,null,{"name":"${deviceUrl}"}]}'
+  const postrail=openLogin({...environment,loginBody:raw})
+  const source=screen.getByLabelText('로그인 본문 (JSON)')
+  expect(source).toHaveValue(raw)
+  const table=screen.getByRole('button',{name:'로그인 본문 표'})
+  expect(table).toBeDisabled()
+  expect(table).toHaveAccessibleDescription(/문자열/)
+  change('로그인 헤더 1행 키','X-Empty')
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith(expect.objectContaining({saves:[{environment:expect.objectContaining({
+    loginBody:raw,loginHeaders:{'X-Empty':''}})}]}))
+})
+
+it.each(['','{  }'])('retains the original empty body form %j across row and raw view switches', async raw => {
+  const postrail=openLogin({...environment,loginBody:raw})
+  change('로그인 본문 1행 키','temporary')
+  click('로그인 본문 JSON 원문')
+  click('로그인 본문 표')
+  click('로그인 본문 1행 삭제')
+  click('로그인 본문 추가')
+  click('로그인 본문 JSON 원문')
+  expect(screen.getByLabelText('로그인 본문 (JSON)')).toHaveValue(raw)
+  click('로그인 본문 표')
+  change('환경 이름','개발 2')
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith(expect.objectContaining({saves:[{environment:expect.objectContaining({loginBody:raw})}]}))
+})
+
+it('retains invalid raw input and rejects duplicate JSON keys before they can be collapsed', () => {
+  const postrail=openLogin(environment)
+  click('로그인 본문 JSON 원문')
+  const duplicate=String.raw`{"code":123,"co\u0064e":"001"}`
+  change('로그인 본문 (JSON)',duplicate)
+  click('저장')
+  expect(screen.getByLabelText('로그인 본문 (JSON)')).toHaveAccessibleDescription(/같은|중복/)
+  expect(screen.getByLabelText('로그인 본문 (JSON)')).toHaveValue(duplicate)
+  expect(screen.getByRole('button',{name:'로그인 본문 표'})).toBeDisabled()
+  change('로그인 본문 (JSON)','{"nested":[{"code":1,"code":2}]}')
+  expect(screen.getByLabelText('로그인 본문 (JSON)')).toHaveAccessibleDescription(/같은|중복/)
+  change('로그인 본문 (JSON)','{"code":"001"}')
+  click('로그인 본문 표')
+  expect(screen.getByLabelText('로그인 본문 1행 값')).toHaveValue('001')
+  click('로그인 헤더 JSON 원문')
+  change('로그인 헤더 (JSON)','{"X-Test":"a","x-test":"b"}')
+  expect(screen.getByLabelText('로그인 헤더 (JSON)')).toHaveAccessibleDescription(/같은|중복/)
+  change('로그인 헤더 (JSON)','{"X-Test":2}')
+  expect(screen.getByLabelText('로그인 헤더 (JSON)')).toHaveAccessibleDescription(/문자열/)
+  change('로그인 헤더 (JSON)','\u00a0{"X-Test":"v"}')
+  expect(screen.getByLabelText('로그인 헤더 (JSON)')).toHaveAccessibleDescription(/JSON 객체/)
+  change('로그인 헤더 (JSON)','{"":"v"}')
+  expect(screen.getByLabelText('로그인 헤더 (JSON)')).toHaveAccessibleDescription(/키|이름/)
+  click('저장')
+  expect(postrail.mutate).not.toHaveBeenCalled()
+})
+
+it('restores the automatic login origin with the resolved port and keeps an independent explicit template in the draft', async () => {
+  const env={...environment,variables:{LOGIN:'https://qa.test:8450',API:'https://qa.test:8450'},
+    loginUrl:'${LOGIN}/auth/login',apiOrigin:'${API}'}
+  const postrail=openLogin(env)
+  const useOther=screen.getByRole('checkbox',{name:'다른 API 서버 사용'})
+  expect(useOther).toBeChecked()
+  expect(screen.getByLabelText('토큰을 보낼 서버')).toHaveValue('${API}')
+  fireEvent.click(useOther)
+  expect(screen.getByLabelText('토큰을 보낼 서버')).toHaveTextContent('https://qa.test:8450')
+  fireEvent.click(useOther)
+  expect(screen.getByLabelText('토큰을 보낼 서버')).toHaveValue('${API}')
+  change('토큰을 보낼 서버','')
+  click('저장')
+  expect(screen.getByLabelText('토큰을 보낼 서버')).toHaveAttribute('aria-invalid','true')
+  expect(postrail.mutate).not.toHaveBeenCalled()
+  fireEvent.click(useOther)
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:{...env,apiOrigin:''}}],deletedIds:[]})
+})
+
+it('can close after viewing raw text and discards edited body, header and policy drafts across environments', () => {
+  const postrail=controller()
+  const qa={...environment,id:'qa',name:'QA'}
+  render(<EnvironmentManagerButton postrail={{...postrail,library:{...library,environments:[environment,qa]}}}/>)
+  click('환경 관리')
+  click('로그인 설정')
+  click('로그인 본문 JSON 원문')
+  click('닫기')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  click('환경 관리')
+  click('로그인 설정')
+  change('로그인 본문 1행 키','dev-only')
+  click('QA')
+  click('로그인 헤더 JSON 원문')
+  change('로그인 헤더 (JSON)','{"X-Group":"QA"}')
+  fireEvent.click(screen.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'}))
+  click('개발')
+  expect(screen.getByLabelText('로그인 본문 1행 키')).toHaveValue('dev-only')
+  expect(screen.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})).not.toBeChecked()
+  click('QA')
+  expect(screen.getByLabelText('로그인 헤더 (JSON)')).toHaveValue('{"X-Group":"QA"}')
+  click('닫기')
+  click('폐기')
+  expect(postrail.mutate).not.toHaveBeenCalled()
+  click('환경 관리')
+  click('로그인 설정')
+  expect(screen.getByLabelText('로그인 본문 1행 키')).toHaveValue('')
 })
 
 it('discards a token immediately for the edited environment only, independently of definition drafts', async () => {

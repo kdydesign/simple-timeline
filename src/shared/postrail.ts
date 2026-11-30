@@ -43,7 +43,8 @@ export interface PrEnv {
   tokenPath: string
   tokenHeader: string
   tokenPrefix: string
-  hasPassword: boolean
+  skipCertificateVerification?: boolean
+  passwordMigrationPending?: boolean
 }
 
 export interface PrLibrary {
@@ -55,8 +56,8 @@ export interface PrLibrary {
 
 export interface PrEnvSave {
   environment: PrEnv
-  password?: string
-  remember?: boolean
+  /** Compare an explicit password edit with the value shown while migration was pending. */
+  pendingPasswordBeforeEdit?: string | null
 }
 
 export type PrMutation =
