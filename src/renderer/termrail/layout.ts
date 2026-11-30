@@ -1,7 +1,7 @@
 import {termRailSessionLimit, type TermRailStartupRef} from '../../shared/termrail-ssh'
 import type {TermWindowBounds} from '../../shared/term-window'
 
-export type Profile = {id: string; name: string; host: string; port: number; startup?: TermRailStartupRef}
+export type Profile = {id: string; name: string; host: string; port: number; startup?: TermRailStartupRef; startupMode?: 'lines'}
 export type Bounds = TermWindowBounds
 export type Tree<T> = {kind: 'pane'; pane: T} | {
   kind: 'split'; direction: 'row' | 'column'; ratio: number; first: Tree<T>; second: Tree<T>
@@ -26,6 +26,7 @@ function integer(value: unknown): value is number {
 function profile(value: unknown): value is Profile {
   return record(value) && nonempty(value.id) && nonempty(value.name) && typeof value.host === 'string'
     && integer(value.port) && value.port > 0 && value.port <= 65535
+    && (value.startupMode === undefined || (value.startupMode === 'lines' && value.startup !== undefined))
     && (value.startup === undefined || (record(value.startup) && nonempty(value.startup.id) && nonempty(value.startup.name)))
 }
 export function readLibrary(raw: string | null): Library {

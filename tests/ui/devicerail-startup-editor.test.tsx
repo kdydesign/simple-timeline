@@ -17,7 +17,8 @@ it('replaces an imported missing attachment, keeps the choice on picker cancella
   expect(form.getByLabelText('셸 명령')).not.toBeRequired()
   fireEvent.click(form.getByRole('button',{name:'저장'}))
   const editorId = api.pickStartup.mock.calls[0][2]
-  await waitFor(() => expect(api.save).toHaveBeenCalledWith(value.devices[0],{macroId:'info',editorId}))
+  await waitFor(() => expect(api.save).toHaveBeenCalledWith(
+    {...value.devices[0], macros:[{...value.devices[0].macros[0], startupMode:'lines'}]}, {macroId:'info',editorId}))
   expect(api.runMacro).not.toHaveBeenCalled()
 })
 

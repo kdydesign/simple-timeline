@@ -7,6 +7,7 @@ import './terminal-pane.css'
 interface PaneProps {
   sessionId: string
   startupId?: string
+  startupMode?: 'lines'
   active?: boolean
   onClose(): void
   onEnded?(): void
@@ -80,7 +81,7 @@ function HostKeyPrompt({status, trust, onClose}: {status: TerminalStatus; trust(
   </section>
 }
 
-function SessionPane({sessionId, startupId, active, onClose, onEnded}: PaneProps) {
+function SessionPane({sessionId, startupId, startupMode, active, onClose, onEnded}: PaneProps) {
   const mount = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const terminal = useRef<Terminal | null>(null)
@@ -128,13 +129,14 @@ function SessionPane({sessionId, startupId, active, onClose, onEnded}: PaneProps
     <div ref={mount} className="termrail-xterm" style={{visibility: connected || ended ? 'visible' : 'hidden'}} />
     {truncated && <small className="termrail-transcript-note">최근 출력부터 표시합니다.</small>}
     {connected && status.startupInput && <small className="termrail-console-status" role="status">
-      {status.startupInput === 'waiting' ? '시작 명령 대기 중' : '시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.'}
+      {status.startupInput === 'confirm-shell' ? '작업 셸(#)을 확인한 뒤 Enter를 누르면 파일 명령을 시작합니다.'
+        : status.startupInput === 'shell' ? '셸 대기 중 · 추가 인증은 터미널에서 입력하세요.' : status.startupInput === 'waiting' ? '시작 명령 대기 중' : '시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.'}
     </small>}
     {ended ? <div className="termrail-console-status" role="status">
       {error || status.message || (status.phase === 'closed' ? '연결이 종료되었습니다.' : '서버에 연결하지 못했습니다.')}
     </div> : !connected && <div className="termrail-console-prompt">
       {status.phase === 'login'
-        ? <LoginPrompt active={active} onStartup={startupId ? () => api!.startProfile(sessionId, startupId) : undefined}
+        ? <LoginPrompt active={active} onStartup={startupId ? () => api!.startProfile(sessionId, startupId, startupMode) : undefined}
             onLogin={(username, password) => api!.login(sessionId, username, password).catch(handleActionError)} />
         : status.phase === 'host-key'
           ? <HostKeyPrompt key={status.fingerprint} status={status} onClose={onClose}

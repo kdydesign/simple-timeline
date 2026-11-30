@@ -58,7 +58,7 @@ function Pane({node, path, stage}: {node: Session | null; path: Branch; stage: S
       </div>
       {stage.errors.has(node.id)
         ? <p className="termrail-session-error" role="alert">SSH 연결을 시작할 수 없습니다.</p>
-        : <TerminalPane key={node.id} sessionId={node.id} startupId={startupId} active={stage.active && node.id === stage.focused} onClose={close} onEnded={() => stage.onEnded(node.id)}/>}
+        : <TerminalPane key={node.id} sessionId={node.id} startupId={startupId} startupMode={savedProfile?.startupMode} active={stage.active && node.id === stage.focused} onClose={close} onEnded={() => stage.onEnded(node.id)}/>}
     </> : <span className="termrail-empty">서버를 여기에 놓으세요</span>}
     {hint && <div aria-hidden="true" className={'termrail-drop ' + hint}/>}
   </div>

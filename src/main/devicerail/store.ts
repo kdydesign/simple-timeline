@@ -60,6 +60,8 @@ export function definition(input: unknown, creatingMacroIds: boolean): RailDevic
     ids.add(id)
     if (macro.requiresStartup !== undefined && typeof macro.requiresStartup !== 'boolean')
       throw new DeviceInputError('시작 파일 설정을 확인하세요.')
+    if (macro.startupMode !== undefined && (macro.startupMode !== 'lines' || (!macro.startup && !macro.requiresStartup)))
+      throw new DeviceInputError('시작 파일 전송 방식을 확인하세요.')
     let startup: DeviceMacro['startup']
     if (macro.startup !== undefined) {
       const ref = object(macro.startup)
@@ -71,6 +73,7 @@ export function definition(input: unknown, creatingMacroIds: boolean): RailDevic
     }
     return {id, name:text(macro.name, '매크로 이름', 256, true).trim(),
       commands:text(macro.commands, '명령', 65536, !startup && !macro.requiresStartup),
+      ...(macro.startupMode === 'lines' ? {startupMode:'lines' as const} : {}),
       ...(startup ? {startup} : macro.requiresStartup ? {requiresStartup:true} : {})}
   })
   return {

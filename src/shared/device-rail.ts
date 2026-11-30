@@ -7,6 +7,7 @@ export interface DeviceMacro {
   id:string; name:string; commands:string
   startup?:TermRailStartupRef
   requiresStartup?:boolean
+  startupMode?:'lines'
 }
 export interface DeviceStartupSelection {macroId:string; editorId:string}
 export interface RailDevice {

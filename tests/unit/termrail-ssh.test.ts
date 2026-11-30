@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import {attachBash, sendLoopbackRepliesImmediately} from '../fixtures/ssh-loopback'
 import { once } from 'node:events'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -24,6 +24,7 @@ it('verifies the host before login and keeps PTY output, dimensions, and pins ac
   const dimensions: string[] = []
   let shell: ServerChannel | undefined
   const server = new Server({ hostKeys: [key] }, connection => {
+    sendLoopbackRepliesImmediately(connection)
     connection.on('error', () => {})
     connection.on('authentication', auth => {
       if (auth.method === 'password') {
@@ -114,6 +115,7 @@ it('requires approval of a changed host key at the same endpoint and cancels a p
   function startServer(port: number) {
     const key = createTestSshHostKey()
     const server = new Server({ hostKeys: [key] }, connection => {
+      sendLoopbackRepliesImmediately(connection)
       connection.on('error', () => {}).on('authentication', auth => {
         attempts.push(auth.username)
         auth.reject()
@@ -167,6 +169,7 @@ it('sends a stored login once after host approval and opens no shell after rejec
   const users: string[] = []
   let sessions = 0
   const server = new Server({ hostKeys: [createTestSshHostKey()] }, connection => {
+    sendLoopbackRepliesImmediately(connection)
     connection.on('error', () => {}).on('authentication', auth => {
       users.push(auth.username)
       auth.reject(['password'])
@@ -226,6 +229,7 @@ async function withStartupShell(run: (fixture: {
   const requests: string[] = []
   const input: Buffer[] = []
   const server = new Server({ hostKeys: [createTestSshHostKey()] }, connection => {
+    sendLoopbackRepliesImmediately(connection)
     connection.on('error', () => {}).on('authentication', auth => {
       users.push(auth.username)
       if (auth.method === 'password' && auth.username === username && auth.password === password)
@@ -272,20 +276,7 @@ it.skipIf(process.platform !== 'linux').each([
   await withStartupShell(async fixture => {
     const { directory, service, id, target, transcript, input, requests, users } = fixture
     writeFileSync(join(directory, 'listing-witness.txt'), '')
-    writeFileSync(join(directory, '.bashrc'), "PS1='remote@fixture:~$ '\nbind 'set enable-bracketed-paste on'\n")
-    fixture.openShell = accept => {
-      const channel = accept()
-      // util-linux script gives the server's normal Bash a controlling PTY and readline.
-      const shell = spawn('script', ['-qef', '-c', '/bin/bash -i', '/dev/null'], {
-        cwd: directory, env: { PATH: process.env.PATH, HOME: directory, SHELL: '/bin/bash', TERM: 'xterm-256color' },
-      })
-      channel.pipe(shell.stdin)
-      shell.stdout.pipe(channel, { end: false })
-      shell.stderr.pipe(channel.stderr, { end: false })
-      shell.stdin.on('error', () => {})
-      shell.on('close', code => { channel.exit(code ?? 1); channel.end() })
-      channel.on('close', () => shell.kill())
-    }
+    fixture.openShell = accept => attachBash(accept(),directory,'remote@fixture:~$ ')
     const startup = { username, password, body }
     service.open(id, target, origin === 'restored pane' ? undefined : startup)
     await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
@@ -483,5 +474,72 @@ it.each(['장비명>', '장비명#>'])('accepts direct terminal input while %s w
     await vi.waitFor(() => expect(transcript()).toContain('\r\n#'))
     await service.write(id, 'pwd\r')
     await vi.waitFor(() => expect(input()).toBe('fixture-command\rtyped-response\rpwd\r'))
+  })
+})
+
+it('runs work-file lines only in the prepared shell, including a local fractional wait and blank Enter', async () => {
+  await withStartupShell(async fixture => {
+    const {service, id, target, input} = fixture
+    let channel!: ServerChannel
+    fixture.openShell = accept => { channel = accept() }
+    service.open(id, target, {username, password, mode:'lines', body:'pwd\nsleep 0.25\n\nls\n'})
+    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
+    service.trust(id, service.read(id, 0).fingerprint!)
+    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('connected'))
+    channel.write('fixture#>')
+    await vi.waitFor(() => expect(fixture.transcript()).toContain('fixture#>'))
+    expect(input()).toBe('')
+    await service.write(id, 'manual\r')
+    const prompt = username + '@box:~$ '
+    channel.write('\r\n' + prompt)
+    await vi.waitFor(() => expect(input()).toBe('manual\rpwd\r'))
+    const start = performance.now()
+    channel.write('pwd\r\n/tmp\r\n' + prompt)
+    await vi.waitFor(() => expect(input()).toBe('manual\rpwd\r\r'))
+    expect(performance.now() - start).toBeGreaterThanOrEqual(240)
+    channel.write('\r\n' + prompt)
+    await vi.waitFor(() => expect(input()).toBe('manual\rpwd\r\rls\r'))
+    channel.write('ls\r\nfile.txt\r\n' + prompt)
+    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBeUndefined())
+    expect(input()).toBe('manual\rpwd\r\rls\r')
+  })
+})
+
+it.each(['EOF','exit status'])('cancels a pending local wait when the shell reports %s before channel close', async end => {
+  await withStartupShell(async fixture => {
+    const {service,id,target,input} = fixture
+    let channel!: ServerChannel
+    fixture.openShell = accept => { channel = accept() }
+    service.open(id,target,{username,password,mode:'lines',body:'pwd\nsleep 0.3\nls'})
+    await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
+    service.trust(id,service.read(id,0).fingerprint!)
+    await vi.waitFor(() => expect(service.read(id,0).phase).toBe('connected'))
+    const prompt = username + '@host:~$ '
+    channel.write(prompt)
+    await vi.waitFor(() => expect(input()).toBe('pwd\r'))
+    channel.write('pwd\r\n' + prompt)
+    if (end === 'EOF') channel.eof()
+    else channel.exit(0)
+    await vi.waitFor(() => expect(service.read(id,0).startupInput).toBe('manual'))
+    expect(input()).toBe('pwd\r')
+  })
+})
+
+it.skipIf(process.platform !== 'linux')('runs exact file lines at a confirmed bare Bash prompt and restores PS1', async () => {
+  await withStartupShell(async fixture => {
+    const {service,id,target,directory,input,transcript} = fixture
+    writeFileSync(join(directory,'output-witness.txt'),'')
+    fixture.openShell = permit => attachBash(permit(),directory,'# ')
+    service.open(id,target,{username,password,mode:'lines',body:"pwd\nsleep .125\n\nls\n"})
+    await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
+    service.trust(id,service.read(id,0).fingerprint!)
+    await vi.waitFor(() => expect(service.read(id,0).startupInput).toBe('confirm-shell'))
+    expect(input()).toBe('')
+    await service.write(id,'\r')
+    await vi.waitFor(() => expect(service.read(id,0).startupInput).toBeUndefined(),{timeout:3000})
+    expect(input()).toContain('\rpwd\r\rls\r')
+    expect(transcript()).toContain('output-witness.txt')
+    await service.write(id,"printf 'current-prompt=<%s>\\n' \"$PS1\"\r")
+    await vi.waitFor(() => expect(transcript()).toContain('current-prompt=<# >'))
   })
 })

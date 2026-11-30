@@ -1,7 +1,8 @@
 export const releaseTypes={Feat:'기능 추가',Fix:'오류 수정',Perf:'성능 개선',Docs:'도움말·문서'} as const
 export interface ReleaseNote {version:string;summary:string;sections:{type:keyof typeof releaseTypes;items:string[]}[];notes?:string[]}
 export const releaseNotes:ReleaseNote[]=[
- {version:'1.4.1',summary:'SSH 장비의 초기 프롬프트 인식 수정',sections:[
+ {version:'1.4.1',summary:'SSH 시작 파일 전송 및 장비 프롬프트 인식',sections:[
+  {type:'Feat',items:['TermRail과 DeviceRail에서 새 시작 파일은 인증을 마친 셸에 작업 명령을 한 줄씩 보냅니다. sleep 0.5는 0.5초 대기하고 빈 줄은 Enter 한 번입니다. 기존 첨부는 편집 창에서 전송 방식을 선택할 수 있습니다.']},
   {type:'Fix',items:['SSH 로그인 직후 장비명#>가 표시되거나 커서 표시 제어 문자가 붙어도 시작 파일의 첫 명령이 전달됩니다. 추가 비밀번호는 TermRail 터미널에서 직접 입력할 수 있습니다.']},
  ]},
  {version:'1.4.0',summary:'터미널 직접 입력과 장비 실행 결과 확인',sections:[

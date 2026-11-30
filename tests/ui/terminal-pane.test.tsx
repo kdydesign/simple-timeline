@@ -204,7 +204,7 @@ it('offers stored login only after host verification and applies it to one exist
   const button = await right.findByRole('button',login)
   expect(api.startProfile).not.toHaveBeenCalled()
   fireEvent.click(button)
-  expect(api.startProfile).toHaveBeenCalledExactlyOnceWith('right', 'right-file')
+  expect(api.startProfile).toHaveBeenCalledExactlyOnceWith('right', 'right-file', undefined)
   expect(api.open).not.toHaveBeenCalled()
 })
 

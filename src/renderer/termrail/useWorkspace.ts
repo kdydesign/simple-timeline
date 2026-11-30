@@ -73,7 +73,7 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
     const api = window.termRailSsh
     if (!api) { failed(); return }
     const {host, port, startup} = session.profile
-    void api.open(session.id, {host, port, ...(!session.restored && startup && {startupId: startup.id})}).catch(failed)
+    void api.open(session.id, {host, port, ...(!session.restored && startup && {startupId: startup.id, startupMode: session.profile.startupMode})}).catch(failed)
   }
   function stop(id: string) {
     if (!live.current.delete(id)) return

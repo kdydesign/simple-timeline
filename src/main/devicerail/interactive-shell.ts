@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {StringDecoder} from 'node:string_decoder'
 import type {ClientChannel} from 'ssh2'
 import type {DeviceMacroInputAction, DeviceMacroRun} from '../../shared/device-rail'
+import {PostLoginFile} from '../termrail/post-login-file'
 import {TerminalSecretEcho} from '../termrail/terminal-secret-echo'
 import type {TermRailStartup} from '../termrail/startup-files'
 import {isStartupPasswordPrompt, StartupPrompt} from '../termrail/startup-prompt'
@@ -29,6 +30,7 @@ export class InteractiveMacroShell {
   private startupLines:string[] = []
   private bodyLines:string[] = []
   private fileOnly = false
+  private filePlayback?:PostLoginFile
   private reviewed = false
   private afterPassword = false
   private discardedTail = false
@@ -51,7 +53,9 @@ export class InteractiveMacroShell {
     channel.stderr.on('data', (chunk:Buffer) => this.receive(chunk,true))
     channel.once('exit', (code:number|null) => {
       if (this.run && typeof code === 'number') this.run.exitCode = code
+      if (this.filePlayback) this.lost()
     })
+    channel.once('end', () => { if (this.filePlayback) this.lost() })
     channel.once('close', () => this.lost())
     channel.on('error', (error:Error) => this.lost(error))
     channel.stderr.on('error', (error:Error) => this.lost(error))
@@ -66,13 +70,26 @@ export class InteractiveMacroShell {
     this.run = run
     this.bodyLines = lines(body)
     this.fileOnly = !this.bodyLines.length
-    this.startupLines = startup ? lines(startup.body) : []
+    this.startupLines = startup && startup.mode !== 'lines' ? lines(startup.body) : []
     this.reviewed = !!startup?.interactive
     this.reusable = false
     this.discardedTail = false
     run.phase = 'running'
     if (!startup) this.advance(this.preparedPrompt!)
-    else {
+    else if (startup.mode === 'lines') {
+      this.filePlayback = new PostLoginFile(startup.body, startup.username, {
+        writable: () => !this.closed && this.channel.writable && !this.channel.readableEnded && this.events.authorized() &&
+          !this.channel.readableLength && !this.channel.stderr.readableLength,
+        send: line => this.send(line, true),
+        stopped: () => this.complete('uncertain','셸 입력 상태가 바뀌어 남은 시작 명령을 중단했습니다.'),
+        done: () => {
+          this.filePlayback = undefined
+          this.afterPassword = false
+          this.advance(this.lastLine())
+        },
+      })
+      this.armManual()
+    } else {
       if (this.startupLines.length) this.prompt = new StartupPrompt(undefined, {})
       this.armManual()
     }
@@ -90,6 +107,7 @@ export class InteractiveMacroShell {
       if (!validLine(value) || value.length > 4096) return false
       this.discardLegacyTail()
       this.secret?.dispose()
+      this.filePlayback?.manualInput(true)
       this.secret = new TerminalSecretEcho(value)
       this.afterPassword = true
       this.send(value, false, true)
@@ -98,10 +116,16 @@ export class InteractiveMacroShell {
     if (run.phase !== 'input') return false
     if (action === 'ready' && run.canConfirmReady) {
       this.afterPassword = false
+      if (this.filePlayback) return this.filePlayback.confirmShell()
       this.advance(this.lastLine())
       return true
     }
     if (action === 'line' && validLine(value)) {
+      if (this.filePlayback) {
+        this.filePlayback.manualInput(true)
+        this.send(value, true)
+        return true
+      }
       if (!this.startupLines.length) this.preparedPrompt ??= this.lastLine()
       const queued = this.startupLines.length ? this.startupLines : this.bodyLines
       if (queued.at(-1) === value) queued.pop()
@@ -127,11 +151,24 @@ export class InteractiveMacroShell {
       this.events.output(output,error || denied)
       this.safeTail = (this.safeTail + output).slice(-4096)
     }
-    const signal = this.prompt.push(chunk)
     const last = this.lastLine()
     if (this.afterPassword && (denied || isStartupPasswordPrompt(last))) {
       return this.complete('failed','디버그 인증이 거부되었습니다.')
     }
+    const file = this.filePlayback
+    if (file) {
+      const signal = file.receive(chunk, error)
+      if (this.filePlayback !== file) return
+      if (!file.preparing) {
+        this.afterPassword = false
+        clearTimeout(this.manualDeadline)
+        this.clearInput()
+        this.events.changed()
+      } else if (isStartupPasswordPrompt(last)) this.wait('debug-password',false)
+      else if (signal === 'manual') this.wait('input',file.needsConfirmation)
+      return
+    }
+    const signal = this.prompt.push(chunk)
     if (isStartupPasswordPrompt(last)) {
       this.discardLegacyTail()
       return this.wait('debug-password',false)
@@ -179,6 +216,7 @@ export class InteractiveMacroShell {
     run.promptOutput = this.safeTail.slice(-2048)
     run.canConfirmReady = ready
     run.message = this.discardedTail ? '추가 인증 이후 기존 파일의 남은 줄은 건너뜁니다. 비밀번호 줄을 제거하고 다시 첨부하세요.'
+      : this.filePlayback?.needsConfirmation ? '작업 셸(#)을 확인한 뒤 셸 준비 확인을 누르세요.'
       : phase === 'debug-password' ? '장비가 디버그 비밀번호를 요청했습니다.'
       : '장비 출력을 확인하고 다음 입력을 선택하세요.'
     this.events.changed()
@@ -215,7 +253,7 @@ export class InteractiveMacroShell {
     this.safeTail = ''
     this.protocolTail = ''
     this.fileEcho?.dispose()
-    this.fileEcho = hideEcho ? new TerminalSecretEcho(line) : undefined
+    this.fileEcho = hideEcho && line ? new TerminalSecretEcho(line) : undefined
     this.clearInput()
     this.armManual()
     this.events.changed()
@@ -227,6 +265,8 @@ export class InteractiveMacroShell {
   private complete(phase:'uncertain'|'failed'|'cancelled', message:string, isError = phase === 'failed') {
     clearTimeout(this.manualDeadline)
     this.clearInput()
+    this.filePlayback?.dispose()
+    this.filePlayback = undefined
     this.run = undefined
     this.startupLines = []
     this.bodyLines = []
@@ -251,6 +291,8 @@ export class InteractiveMacroShell {
     if (this.closed) return
     this.closed = true
     clearTimeout(this.manualDeadline)
+    this.filePlayback?.dispose()
+    this.filePlayback = undefined
     this.run = undefined
     this.startupLines = []
     this.bodyLines = []

@@ -1,6 +1,7 @@
 import {useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {hostError, portError} from '../../shared/termrail-endpoint'
 import type {Profile} from './layout'
+import {StartupModeField} from '../components/StartupModeField'
 import {useStartupFile} from './useStartupFile'
 import './workspace-dialog.css'
 
@@ -87,7 +88,7 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
         if (!validate(['name', 'host', 'port'])) return
         await startup.save(file => {
           saveProfile({id: source?.id ?? crypto.randomUUID(), name: name.trim(), ...endpoint,
-            ...(file ? {startup: file} : {})}, editor.kind === 'connect')
+            ...(file ? {startup: file} : {}), ...(file && startup.lines ? {startupMode:'lines'} : {})}, editor.kind === 'connect')
         }, dismiss)
         return
       }
@@ -124,6 +125,7 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
             onClick={() => void startup.pick()}>가져오기</button>
           {startup.name && <button type="button" aria-label="시작 파일 제거" disabled={startup.busy} onClick={startup.remove}>×</button>}
         </div>
+        {startup.name && <StartupModeField lines={startup.lines} change={startup.setLines} disabled={startup.busy}/>}
         {startup.name && <small>원본 파일을 수정하면 다시 가져와 저장하세요. 디버그 비밀번호는 장비가 요청할 때 터미널에 입력하세요.</small>}
         {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
         {startup.pickError && <p role="alert">{startup.pickError}</p>}

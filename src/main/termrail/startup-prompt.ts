@@ -7,6 +7,7 @@ const maxOutput = 1024 * 1024
 export interface StartupPromptSession {
   username?: string
   equipmentPrompt?: string
+  shellOnly?: boolean
 }
 
 const devicePrompt = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]{0,252})#?> ?$/u
@@ -53,7 +54,7 @@ export class StartupPrompt {
   constructor(previousLine?: string, private readonly session?: StartupPromptSession) {
     this.initial = previousLine === undefined
     this.submitted = this.initial
-    if (previousLine?.trim()) this.expectedEcho = previousLine
+    if (previousLine?.trim() || session?.shellOnly) this.expectedEcho = previousLine
   }
 
   push(chunk: Buffer): 'prompt' | 'manual' | undefined {
@@ -72,12 +73,15 @@ export class StartupPrompt {
       if (this.manual) return 'manual'
     }
     if (!chunk.length || this.control !== 'text') return
-    const equipment = this.session && matchEquipmentPrompt(this.line)
+    const equipment = this.session && !this.session.shellOnly && matchEquipmentPrompt(this.line)
     if (equipment && (this.phase === 'output' || this.phase === 'readline')) {
       if (this.initial || equipment === this.session?.equipmentPrompt) this.phase = 'ready'
       else this.manual = true
-    } else if (this.phase === 'output' && this.matchesLoginPrompt()) this.phase = 'ready'
-    else if (this.requiresHandoff() && !this.mayCompleteEquipmentPrompt()) this.manual = true
+    } else if (this.session?.shellOnly && /^# ?$/u.test(this.line) && (this.phase === 'output' || this.phase === 'readline')) {
+      this.phase = 'ready'
+    } else if ((this.phase === 'output' || (this.phase === 'readline' && this.session?.shellOnly)) &&
+        this.matchesLoginPrompt()) this.phase = 'ready'
+    else if (!(this.session?.shellOnly && this.phase === 'ready') && this.requiresHandoff() && !this.mayCompleteEquipmentPrompt()) this.manual = true
     if (this.phase === 'readline') {
       const match = conventionalPrompt.exec(this.line)
       if (match) {
@@ -86,6 +90,7 @@ export class StartupPrompt {
       }
     }
     if (this.phase === 'ready' && this.session?.equipmentPrompt && equipment !== this.session.equipmentPrompt) this.manual = true
+    if (this.phase === 'ready' && this.session?.shellOnly && !/[$#] ?$/u.test(this.line)) this.manual = true
     if (this.phase === 'ready' && !this.submitted) this.manual = true
     if (this.manual) return 'manual'
     // A partial UTF-8 character after a candidate can still become extra input.
@@ -96,9 +101,21 @@ export class StartupPrompt {
     }
   }
 
+  get shellIdentity() {
+    // The directory can change after cd. A different user, host or privilege
+    // sigil represents a different input context.
+    const host = /^(?:\[)?([\w.-]+@[\w.-]+)[: ]/u.exec(this.line)?.[1]
+    const prompt = this.line.trimEnd()
+    return host ? host + prompt.at(-1) : prompt
+  }
+
+  get bareShell() { return this.phase === 'ready' && /^# ?$/u.test(this.line) }
+
   private mayCompleteEquipmentPrompt(): boolean {
     // A named CLI prompt may be split between '#' and '>'. A newline closes the line.
-    if (!this.session || (this.phase !== 'output' && this.phase !== 'readline') || !this.line.endsWith('#')) return false
+    if (this.session?.shellOnly && this.line.endsWith('#') &&
+        conventionalPrompt.exec(this.line + ' ')?.[0] === this.line + ' ') return true
+    if (!this.session || this.session.shellOnly || (this.phase !== 'output' && this.phase !== 'readline') || !this.line.endsWith('#')) return false
     const candidate = matchEquipmentPrompt(this.line + '>')
     return !!candidate && (this.initial || candidate === this.session.equipmentPrompt)
   }
@@ -109,7 +126,7 @@ export class StartupPrompt {
   }
 
   private matchesLoginPrompt(): boolean {
-    if (!this.session?.username || !this.line.endsWith('$ ') || conventionalPrompt.exec(this.line)?.[0] !== this.line)
+    if (!this.session?.username || !(this.line.endsWith('$ ') || (this.session.shellOnly && this.line.endsWith('# '))) || conventionalPrompt.exec(this.line)?.[0] !== this.line)
       return false
     const login = this.session.username + '@'
     return this.line.startsWith(login) || this.line.startsWith('[' + login)
@@ -157,6 +174,7 @@ export class StartupPrompt {
           this.expectedEcho = undefined
           this.line = ''
         } else if (char === '\x07') return
+        else if (this.session?.shellOnly && this.phase === 'ready' && this.line === '#' && char === ' ') this.line += char
         else if (this.phase === 'ready' || this.line.length >= maxLine || /[\x00-\x08\x0a-\x1f\x7f-\x9f]/.test(char)) {
           this.manual = true
         } else this.line += char

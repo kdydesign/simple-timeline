@@ -1,3 +1,4 @@
+import {attachBash, sendLoopbackRepliesImmediately} from '../fixtures/ssh-loopback'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtempSync, mkdirSync, readFileSync, rmSync} from 'node:fs'
@@ -24,6 +25,7 @@ async function fixture() {
   let shell: (channel:ServerChannel) => void = channel => channel.end()
   async function listen(port:number) {
     const server = new Server({hostKeys:[createTestSshHostKey()]}, peer => {
+      sendLoopbackRepliesImmediately(peer)
       peers.add(peer)
       peer.on('error', () => {}).once('close', () => peers.delete(peer))
       peer.on('authentication', auth => {
@@ -501,5 +503,80 @@ it('preserves remote shell status without treating PTY exit as a macro result', 
     expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({
       text:'remote failure\r\nsecond line\r\n', error:true,
     }))
+  } finally {await f.close()}
+})
+
+it('runs a post-login file and the macro body in one shell, without forwarding a local sleep', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep 0.25\n\nls\n',mode:'lines' as const}
+  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'id'}
+  const input:string[] = []
+  const times:number[] = []
+  f.onShell(channel => {
+    channel.write('fixture#>')
+    channel.on('data',(data:Buffer) => {
+      const line = data.toString().replace(/\r$/, '')
+      input.push(line)
+      times.push(performance.now())
+      channel.write(line + '\r\noperator@box:~$ ')
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,attached,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    const initial = await f.phase('input')
+    expect(input).toEqual([])
+    f.macros.macroInput(f.device.id,id,initial.inputToken!,'line','manual')
+    await vi.waitFor(() => expect(input.at(-1)).toBe('id'))
+    const bodyReturn = await f.phase('input')
+    f.macros.macroInput(f.device.id,id,bodyReturn.inputToken!,'ready')
+    await f.phase('uncertain')
+    expect(input).toEqual(['manual','pwd','','ls','id'])
+    expect(times[2] - times[1]).toBeGreaterThanOrEqual(240)
+  } finally {await f.close()}
+})
+
+it.skipIf(process.platform !== 'linux')('waits for operator confirmation at bare #, then finishes the file on a real PTY', async () => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep .125\n\nls',mode:'lines' as const}
+  const macro = {...f.macro,startup:{id:'file',name:'work.txt'},commands:''}
+  const input: string[] = []
+  f.onShell(channel => {
+    channel.on('data',(chunk:Buffer) => input.push(chunk.toString()))
+    attachBash(channel,f.directory,'# ')
+  })
+  try {
+    const id = f.macros.start(f.device,macro,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    const ready = await f.phase('input')
+    expect(ready.canConfirmReady).toBe(true)
+    expect(input).toEqual([])
+    f.macros.macroInput(f.device.id,id,ready.inputToken!,'ready')
+    const result = await f.phase('uncertain')
+    expect(result.stdout).toContain('nested')
+    expect(input.join('')).toContain('\rpwd\r\rls\r')
+  } finally {await f.close()}
+})
+
+it.each(['eof','exit'])('drops the post-login queue on a remote %s and preserves the macro body', async ending => {
+  const f = await fixture()
+  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep .2\nls',mode:'lines' as const}
+  const macro = {...f.macro,startup:{id:'file',name:'work.txt'},commands:'id'}
+  const input:string[] = []
+  f.onShell(channel => {
+    channel.write('operator@box:~$ ')
+    channel.on('data',(chunk:Buffer) => {
+      input.push(chunk.toString())
+      channel.write('pwd\r\n/tmp\r\noperator@box:~$ ')
+      if (ending === 'eof') channel.eof()
+      else channel.exit(7)
+    })
+  })
+  try {
+    const id = f.macros.start(f.device,macro,startup)
+    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
+    await f.phase('uncertain')
+    expect(f.run().finishedAt).toBeDefined()
+    expect(input).toEqual(['pwd\r'])
   } finally {await f.close()}
 })

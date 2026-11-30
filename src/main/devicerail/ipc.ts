@@ -49,7 +49,7 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
     }
     if (macro.requiresStartup) throw new DeviceInputError('시작 파일을 다시 선택하세요.')
     const address = device.host.includes(':') ? `[${device.host}]:${device.port}` : `${device.host}:${device.port}`
-    return {name:device.name, address, macro:macro.name, commands:macro.commands, startup:macro.startup}
+    return {name:device.name, address, macro:macro.name, commands:macro.commands, startup:macro.startup, startupMode:macro.startupMode}
   }
 
   async function runMacro(event:IpcMainInvokeEvent, deviceId:string, macroId:string) {
@@ -67,7 +67,7 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
       checkOpen(event,true)
       const current = preview(deviceId,macroId)
       if (current.name !== target.name || current.address !== target.address || current.macro !== target.macro ||
-          current.commands !== target.commands || current.startup?.id !== target.startup?.id) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
+          current.commands !== target.commands || current.startupMode !== target.startupMode || current.startup?.id !== target.startup?.id) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
       if (!target.startup) return service!.runMacro(deviceId,macroId)
       await service!.runMacro(deviceId,macroId,() => !prompt.signal.aborted && active(event))
     } finally {

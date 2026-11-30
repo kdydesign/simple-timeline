@@ -92,3 +92,16 @@ it('drops a draft when its editor closes during the native file dialog', async (
   await expect(save()).rejects.toThrow('다시 선택')
   expect(service.snapshot().devices[0].macros).toEqual([])
 })
+
+it('persists a changed file mode on the existing device attachment and drops it when the endpoint changes', async () => {
+  await pick()
+  const attached = (await save()).device
+  const original = attached.macros[0]
+  expect(original.startupMode).toBeUndefined()
+  service.save({...attached,macros:[{...original,startupMode:'lines'}]})
+  service.close()
+  service = createDeviceService(profile,() => {},undefined,files)
+  const reopened = service.snapshot().devices[0]
+  expect(reopened.macros[0]).toEqual({...original,startupMode:'lines'})
+  expect(service.save({...reopened,port:2202}).device.macros[0]).toEqual({...macro,requiresStartup:true})
+})

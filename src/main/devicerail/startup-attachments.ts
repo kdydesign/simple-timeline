@@ -72,6 +72,7 @@ export function checkStartupOwnership(device:RailDevice, previous:RailDevice|und
     if (!original || macro.startup.id !== original.id || macro.startup.name !== original.name) throw unavailable()
     if (previous?.host !== device.host || previous.port !== device.port) {
       delete macro.startup
+      delete macro.startupMode
       macro.requiresStartup = true
     }
   }

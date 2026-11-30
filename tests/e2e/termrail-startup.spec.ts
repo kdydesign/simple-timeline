@@ -9,15 +9,15 @@ import { createTestSshHostKey } from '../fixtures/ssh-host-key'
 
 test.use({ initialTool: 'home' })
 
-test('imports a startup file through the native picker and authenticates only after host trust', async ({ desktop }) => {
+for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup file and authenticates only after host trust`, async ({ desktop }) => {
   const { app, page, profile } = desktop
   const password = randomUUID()
   const typedResponse = randomUUID()
   const file = join(profile, 'startup-fixture.sh')
-  await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + '\nls\npwd\necho queued\n')
+  await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + (mode === 'lines' ? '\nls\nsleep 0.125' : '\nls') + '\npwd\necho queued\n')
   const clients = new Set<Connection>()
   const shells: { channel: ServerChannel, received: Buffer[] }[] = []
-  const prompt = '장비명>'
+  const prompt = mode === 'lines' ? 'fixture@device:~$ ' : '장비명>'
   const passwordRequests: (() => void)[] = []
   const shellRequests: (() => void)[] = []
   let execRequests = 0
@@ -56,7 +56,7 @@ test('imports a startup file through the native picker and authenticates only af
     shellRequests[sessionIndex]()
     const rows = page.locator('.termrail-console[data-state=connected] .xterm-rows')
     await expect(rows).toContainText('Connected to disposable server')
-    await expect(page.getByText('시작 명령 대기 중', {exact: false})).toBeVisible()
+    await expect(page.getByText(mode === 'lines' ? '셸 대기 중' : '시작 명령 대기 중', {exact: false})).toBeVisible()
     const {channel, received} = shells[sessionIndex]
     const input = () => Buffer.concat(received).toString()
     expect(input()).toBe('')
@@ -102,6 +102,12 @@ test('imports a startup file through the native picker and authenticates only af
       return
     }
     await expect(dialog.getByText('startup-fixture.sh', { exact: true })).toBeVisible()
+    const selector = dialog.getByRole('combobox', {name:'시작 파일 전송 방식'})
+    await expect(selector).toHaveText('인증 후 줄별 전송')
+    if (mode === 'prompt') {
+      await selector.click()
+      await dialog.getByRole('option', {name:'기존 프롬프트 대기'}).click()
+    }
     await dialog.getByRole('button', { name: '저장하고 연결' }).click()
     await expect(dialog.getByLabel('서버 이름')).toBeFocused()
     expect(transports).toBe(0)
