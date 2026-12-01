@@ -43,7 +43,11 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     const savedIds = initial.library.profiles.flatMap(profile => profile.startup ? [profile.startup.id] : [])
     void window.termRailSsh?.recoverStartup(savedIds).catch(() => report('이전 편집 창의 시작 파일을 정리할 수 없습니다.'))
   }, [initial])
-  useEffect(() => {if (!active) {setMenu(null); setEditor(null); setTabAction(null)}}, [active])
+  useEffect(() => {if (!active) {
+    setMenu(open => open?.anchor.ownerDocument === document ? null : open)
+    setEditor(null)
+    setTabAction(open => open?.anchor.ownerDocument === document ? null : open)
+  }}, [active])
   useEffect(() => {
     if (!active || !deviceTarget || lastDeviceRequest.current === deviceTarget.requestId) return
     lastDeviceRequest.current = deviceTarget.requestId
@@ -72,9 +76,17 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     const target = selected ? document.getElementById('tab-' + selected) : addTab.current
     target?.focus()
   }, [tabs, selected])
-  function closeTab(id: string) {
-    focusTabList.current = true
-    desk.closeTab(id)
+  function closeTabs(ids: string[], anchor: HTMLElement) {
+    const main = anchor.ownerDocument === document
+    const local = main ? tabs : windows.filter(w => w.mount.ownerDocument === anchor.ownerDocument).map(w => w.tab)
+    if (main) focusTabList.current = true
+    for (const tab of local) if (ids.includes(tab.id)) desk.closeTab(tab.id)
+  }
+  function requestClose(targets: Tab[], anchor: HTMLElement) {
+    const ids = targets.map(tab => tab.id)
+    const count = targets.reduce((sum, tab) => sum + desk.liveCount(tab), 0)
+    if (count) setTabAction({kind:'close', ids, count, anchor})
+    else closeTabs(ids, anchor)
   }
   function persist(next: Library) {
     if (initial.error) throw Error(initial.error)
@@ -127,6 +139,42 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
       onResize: (path, ratio) => tab && desk.resize(tab.id, path, ratio),
       onDrop: (path, profileId, side) => desk.drop(tab?.id ?? null, path, profileId, side)}}/>
   }
+  function workTab(tab: Tab, index: number, local: Tab[], floating = false) {
+    const title = desk.title(tab)
+    const commands = context(anchor => {
+      const items: CommandMenuState['items'] = floating ? [] : [
+        ['별도 창으로 열기', () => desk.detach(tab.id)],
+        ['작업 이름 변경…', () => setTabAction({kind:'rename', id:tab.id, name:tab.workName, anchor})],
+        ['전체 작업 배치 저장…', () => setEditor({kind:'layout', name:title, anchor})],
+      ]
+      return [...items, ['작업 탭 닫기', () => requestClose([tab], anchor)], ['전체 닫기', () => requestClose(local, anchor)]]
+    })
+    const chosen = floating || tab.id === selected
+    return <div role="presentation" className="termrail-work-tab" key={tab.id} data-selected={chosen}>
+      <button type="button" role="tab" aria-selected={chosen} aria-controls={'stage-' + tab.id}
+        id={'tab-' + tab.id} tabIndex={chosen ? 0 : -1}
+        onClick={() => {if (!floating) desk.selected(tab.id)}} {...commands} onKeyDown={event => {
+          if (!floating && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+            event.preventDefault()
+            const next = local[(index + (event.key === 'ArrowRight' ? 1 : local.length - 1)) % local.length]
+            if (next.id !== selected) {focusTabList.current = true; desk.selected(next.id)}
+          } else commands.onKeyDown(event)
+        }}>{title}</button>
+      <button type="button" className="termrail-close-tab" aria-label={title + ' 작업 탭 닫기'}
+        onClick={event => requestClose([tab], event.currentTarget)}>×</button>
+    </div>
+  }
+  function tabOverlays(doc: Document) {
+    return <>
+      {menu?.anchor.ownerDocument === doc && menu.anchor.isConnected && <CommandMenu menu={menu} dismiss={() => setMenu(null)}/>}
+      {tabAction?.anchor.ownerDocument === doc && tabAction.anchor.isConnected &&
+        <WorkTabDialog action={tabAction} dismiss={() => setTabAction(null)} apply={name => {
+          setTabAction(null)
+          if (tabAction.kind === 'close') closeTabs(tabAction.ids, tabAction.anchor)
+          else {desk.rename(tabAction.id, name); tabAction.anchor.focus()}
+        }}/>}
+    </>
+  }
   return <>
     <section aria-label="TermRail" inert={!active} className="termrail">
       <aside className="termrail-sidebar">
@@ -152,30 +200,7 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
       </aside>
       <div className="termrail-work">
         <div className="termrail-tabs">
-          <div role="tablist" aria-label="작업 탭">{tabs.map((tab, index) => {
-            const commands = context(anchor => [
-              ['별도 창으로 열기', () => desk.detach(tab.id)],
-              ['작업 이름 변경…', () => setTabAction({kind:'rename', id:tab.id, name:tab.workName, anchor})],
-              ['전체 작업 배치 저장…', () => setEditor({kind: 'layout', name: desk.title(tab), anchor})],
-              ['작업 탭 닫기', () => {
-                const count = desk.liveCount(tab)
-                if (count > 1) setTabAction({kind:'close', id:tab.id, name:tab.workName, count, anchor})
-                else closeTab(tab.id)
-              }],
-            ])
-            return <button type="button" key={tab.id} role="tab" aria-selected={tab.id === selected} aria-controls={'stage-' + tab.id}
-              id={'tab-' + tab.id} tabIndex={tab.id === selected ? 0 : -1}
-              onClick={() => desk.selected(tab.id)} {...commands} onKeyDown={e => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  e.preventDefault()
-                  const next = tabs[(index + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]
-                  if (next.id !== selected) {
-                    focusTabList.current = true
-                    desk.selected(next.id)
-                  }
-                } else commands.onKeyDown(e)
-              }}>{desk.title(tab)}</button>
-          })}</div>
+          <div role="tablist" aria-label="작업 탭">{tabs.map((tab, index) => workTab(tab, index, tabs))}</div>
           <button type="button" ref={addTab} className="termrail-add-tab" aria-label="서버 선택" aria-haspopup="menu" onClick={e => {
             const anchor = e.currentTarget
             popup(e, [['새 터미널…', () => setEditor({kind: 'connect', anchor})],
@@ -187,16 +212,17 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
           className="termrail-stage" hidden={tab !== current}>{stage(tab, active && tab === current)}</div>)}
       </div>
       {notice && <div role="alert" className="termrail-notice">{notice}<button type="button" aria-label="안내 닫기" onClick={() => report('')}>×</button></div>}
-      {menu && active && <CommandMenu menu={menu} dismiss={() => setMenu(null)}/>}
-      {tabAction && active && <WorkTabDialog action={tabAction} dismiss={() => setTabAction(null)} apply={name => {
-        setTabAction(null)
-        if (tabAction.kind === 'close') closeTab(tabAction.id)
-        else {desk.rename(tabAction.id, name); tabAction.anchor.focus()}
-      }}/>}
+      {active && tabOverlays(document)}
       {editor && active && <WorkspaceDialog report={report} editor={editor} profiles={library.profiles} close={() => setEditor(null)}
         saveProfile={saveProfile} saveLayout={saveLayout} temporaryProfiles={editor.kind === 'layout' ? desk.temporaryProfiles() : undefined}
         removeProfile={profile => persist({...library, profiles: library.profiles.filter(p => p.id !== profile.id)})}/>}
     </section>
-    {windows.map(entry => createPortal(stage(entry.tab, true), entry.mount, entry.tab.id))}
+    {windows.map(entry => createPortal(<>
+      <div className="termrail-tabs"><div role="tablist" aria-label="작업 탭">{workTab(entry.tab, 0, [entry.tab], true)}</div></div>
+      <div role="tabpanel" className="termrail-stage" id={'stage-' + entry.tab.id} aria-labelledby={'tab-' + entry.tab.id}>
+        {stage(entry.tab, true)}
+      </div>
+      {tabOverlays(entry.mount.ownerDocument)}
+    </>, entry.mount, entry.tab.id))}
   </>
 }

@@ -1,14 +1,15 @@
 import {useId, useLayoutEffect, useRef, useState, type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {Star} from 'lucide-react'
-import {postRailCopyName, type PrLibrary, type PrMutation, type PrRequest} from '../../shared/postrail'
+import {postRailCopyName, type PrLibrary, type PrMethod, type PrMutation, type PrRequest} from '../../shared/postrail'
 import {Icon} from '../components/Icon'
 import {Select} from '../components/Select'
 import {CommandMenu, type CommandMenuState} from '../components/CommandMenu'
+import {LibraryTransfer} from './LibraryTransfer'
 import {PostRailPopup} from './PostRailPopup'
 import {changedAddress} from './request-address'
 import {variableIssue} from './request-fields'
-import {TemplateField} from './TemplateField'
+import {EnvironmentVariables,TemplateField} from './TemplateField'
 import type {PostRailController} from './usePostRail'
 
 type LibraryAccess = Pick<PostRailController, 'library' | 'mutate'>
@@ -195,6 +196,7 @@ export function Sidebar({postrail, selectedId, onSelect}: {
         </section>
       })}
     </div>
+    {library && <LibraryTransfer library={library}/>}
     <small role="status" className="pr-copy-status">{copyStatus}</small>
     {menu && createPortal(<CommandMenu menu={menu} dismiss={() => setMenu(null)}/>, document.body)}
     {editor && library && <LibraryDialog key={editor.kind} editor={editor} library={library} onClose={() => setEditor(null)}
@@ -213,12 +215,14 @@ function LibraryDialog({editor, library, onClose, onDelete, save}: {
   const request = 'request' in editor ? editor.request : undefined
   const [name, setName] = useState(group?.name ?? request?.name ?? '')
   const [url, setUrl] = useState(request?.url ?? '')
+  const [method,setMethod] = useState<PrMethod>('GET')
   const [groupId, setGroupId] = useState(editor.kind === 'request' ? editor.groupId : null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const nameErrorId = useId()
   const urlErrorId = useId()
-  const urlError = variableIssue(url,library.environments.find(env=>env.id===library.environmentId),'URL')
+  const environment=library.environments.find(env=>env.id===library.environmentId)
+  const urlError = variableIssue(url,environment,'URL')
   const removing = editor.kind === 'deleteGroup' || editor.kind === 'deleteRequest'
   const noun = editor.kind === 'group' || editor.kind === 'deleteGroup' ? '그룹' : '요청'
   const title = noun + (removing ? ' 삭제' : request || group ? ' 수정' : ' 추가')
@@ -242,8 +246,8 @@ function LibraryDialog({editor, library, onClose, onDelete, save}: {
           }
           break
         }
-        const source: PrRequest = {id:'', name:'', groupId:null, method:'GET', url:'', headers:{},
-          body:'', useAuth:false, timeoutMs:null, favorite:false, nextIndex:'1'}
+        const source: PrRequest = {id:'', name:'', groupId:null, method, url:'', headers:{},
+          body:'', useAuth:false, authMode:'inherit', timeoutMs:null, favorite:false, nextIndex:'1'}
         command = {type:'request.save', request:{...source,...changedAddress(source,url.trim()),name:name.trim(),groupId}}
         break
       }
@@ -268,9 +272,12 @@ function LibraryDialog({editor, library, onClose, onDelete, save}: {
             }}
             onChange={e => {setName(e.target.value); setError('')}}/></label>
           {editor.kind === 'request' && <>
-            <label className="pr-field">URL<TemplateField required pattern=".*\S.*" value={url}
+            {!request && <label className="pr-field">HTTP 메서드<select value={method} onChange={e=>setMethod(e.target.value as PrMethod)}>
+              {(['GET','POST','DELETE'] as const).map(value=><option key={value}>{value}</option>)}
+            </select></label>}
+            <EnvironmentVariables.Provider value={environment?.variables}><label className="pr-field">URL<TemplateField completeUrl required pattern=".*\S.*" value={url}
               aria-label="URL" aria-invalid={!!urlError} aria-describedby={urlError ? urlErrorId : undefined}
-              className="pr-library-url" placeholder="${deviceUrl}/api/samples" onValueChange={setUrl}/></label>
+              className="pr-library-url" placeholder="${deviceUrl}/api/samples" onValueChange={setUrl}/></label></EnvironmentVariables.Provider>
             {urlError && <p id={urlErrorId} className="pr-error">{urlError}</p>}
             <label className="pr-field">그룹<select value={groupId ?? ''} onChange={e => setGroupId(e.target.value || null)}>
               {library.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="">미분류</option>

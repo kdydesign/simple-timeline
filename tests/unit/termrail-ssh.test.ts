@@ -525,21 +525,39 @@ it.each(['EOF','exit status'])('cancels a pending local wait when the shell repo
   })
 })
 
-it.skipIf(process.platform !== 'linux')('runs exact file lines at a confirmed bare Bash prompt and restores PS1', async () => {
-  await withStartupShell(async fixture => {
-    const {service,id,target,directory,input,transcript} = fixture
-    writeFileSync(join(directory,'output-witness.txt'),'')
-    fixture.openShell = permit => attachBash(permit(),directory,'# ')
-    service.open(id,target,{username,password,mode:'lines',body:"pwd\nsleep .125\n\nls\n"})
-    await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
-    service.trust(id,service.read(id,0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id,0).startupInput).toBe('confirm-shell'))
-    expect(input()).toBe('')
-    await service.write(id,'\r')
-    await vi.waitFor(() => expect(service.read(id,0).startupInput).toBeUndefined(),{timeout:3000})
-    expect(input()).toContain('\rpwd\r\rls\r')
-    expect(transcript()).toContain('output-witness.txt')
-    await service.write(id,"printf 'current-prompt=<%s>\\n' \"$PS1\"\r")
-    await vi.waitFor(() => expect(transcript()).toContain('current-prompt=<# >'))
+it.skipIf(process.platform !== 'linux').each(['장비#>', '장비(192.0.2.10)#>'])(
+  'runs the work file in the same Bash PTY after manual authentication at %s', async devicePrompt => {
+    await withStartupShell(async fixture => {
+      const {service,id,target,directory,input,transcript,requests} = fixture
+      writeFileSync(join(directory,'output-witness.txt'),'')
+      let channel!: ServerChannel
+      fixture.openShell = permit => {
+        channel = permit()
+        channel.write(devicePrompt)
+      }
+      service.open(id,target,{username,password,mode:'lines',body:"pwd\nsleep .125\n\nls\n"})
+      await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
+      service.trust(id,service.read(id,0).fingerprint!)
+      await vi.waitFor(() => expect(transcript()).toContain(devicePrompt))
+      expect(input()).toBe('')
+      await service.write(id,'manual\r')
+      await vi.waitFor(() => expect(input()).toBe('manual\r'))
+      channel.write('\r\nPassword: ')
+      await vi.waitFor(() => expect(transcript()).toContain('Password: '))
+      await service.write(id,'fixture-response\r')
+      await vi.waitFor(() => expect(input()).toBe('manual\rfixture-response\r'))
+      channel.write('\r\n#\r\n')
+      attachBash(channel,directory,'# ')
+      await vi.waitFor(() => expect(service.read(id,0).startupInput).toBe('confirm-shell'))
+      expect(input()).toBe('manual\rfixture-response\r')
+      await service.write(id,'\r')
+      await vi.waitFor(() => expect(service.read(id,0).startupInput).toBeUndefined(),{timeout:3000})
+      expect(input().split('\r').filter(line => line === 'pwd' || line === 'ls')).toEqual(['pwd','ls'])
+      expect(input()).toContain('\rpwd\r\rls\r')
+      expect(transcript()).toContain(directory)
+      expect(transcript()).toContain('output-witness.txt')
+      expect(requests).toEqual(['pty','shell'])
+      await service.write(id,"printf 'current-prompt=<%s>\\n' \"$PS1\"\r")
+      await vi.waitFor(() => expect(transcript()).toContain('current-prompt=<# >'))
+    })
   })
-})

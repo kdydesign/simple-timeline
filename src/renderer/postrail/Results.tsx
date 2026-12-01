@@ -119,11 +119,12 @@ function LogDrawer({postrail, selected, onSelect, active}: {postrail:PostRailCon
   </section>
 }
 
-export function ResultsFooter({postrail, selected, onSelect, active, environmentButton, openConsole, requestId}: {
-  postrail:PostRailController, selected:string, onSelect:(iteration:string)=>void, active:boolean, environmentButton:ReactNode, openConsole?:number, requestId?:string
+export function ResultsFooter({postrail, selected, onSelect, active, environmentButton, openConsole, openResults, requestId}: {
+  postrail:PostRailController, selected:string, onSelect:(iteration:string)=>void, active:boolean, environmentButton:ReactNode, openConsole?:number, openResults?:number, requestId?:string
 }) {
   const {run} = postrail
   const [open,setOpen] = useState<'results'|'console'|null>(null)
+  useEffect(()=>{ if(openResults) setOpen('results') },[openResults])
   const resultsToggle = useRef<HTMLButtonElement>(null)
   const consoleToggle = useRef<HTMLButtonElement>(null)
   const preflight = requestId && postrail.sendError(requestId, postrail.library.environmentId)?.preflight &&
@@ -146,7 +147,7 @@ export function ResultsFooter({postrail, selected, onSelect, active, environment
   },[open,active])
   return <footer className="pr-footer">
     {open === 'console' && <ConsoleDrawer postrail={postrail} active={active}/>}
-    {open === 'results' && <LogDrawer key={run?.runId} postrail={postrail} selected={selected} onSelect={onSelect} active={active}/>}
+    {open === 'results' && <LogDrawer key={JSON.stringify([run?.runId,openResults])} postrail={postrail} selected={selected} onSelect={onSelect} active={active}/>}
     <div className="planrail-status pr-status">
       <i aria-hidden="true" data-warning={!!preflight || !!run && (run.failed!=='0' || run.uncertain!=='0' || run.phase==='failed')}/>
       <span className="pr-summary" title={summary}>{summary}</span>

@@ -16,6 +16,7 @@ export function PostRail({postrail, active, onDirtyChange, resultTarget, onResul
   const [picked,setPicked] = useState<{runId:string,iteration:string}|null>(null)
   const [environmentOpen,setEnvironmentOpen] = useState(false)
   const [consoleKey,setConsoleKey] = useState(0)
+  const [resultsKey,setResultsKey] = useState(0)
   const [bodyFocusKey,setBodyFocusKey] = useState(0)
   const [unavailable,setUnavailable] = useState(false)
   const [pointerFocus,setPointerFocus] = useState(false)
@@ -27,6 +28,7 @@ export function PostRail({postrail, active, onDirtyChange, resultTarget, onResul
     if (matches) {
       setRequestId(resultTarget.requestId)
       setPicked(resultTarget)
+      if (resultTarget.repeat || run?.total !== '1') setResultsKey(key=>key+1)
       setBodyFocusKey(key=>key+1)
     }
     onResultOpened?.()
@@ -63,7 +65,7 @@ export function PostRail({postrail, active, onDirtyChange, resultTarget, onResul
         <ResponsePane bodyFocusKey={bodyFocusKey} key={run?.runId} postrail={postrail} active={active} selected={selected}/>}
       </div>
     </div>
-    <ResultsFooter openConsole={consoleKey} requestId={request?.id} postrail={postrail} selected={selected} active={active}
+    <ResultsFooter openResults={resultsKey} openConsole={consoleKey} requestId={request?.id} postrail={postrail} selected={selected} active={active}
       onSelect={iteration=>run && setPicked({runId:run.runId,iteration})}
       environmentButton={<EnvironmentManagerButton postrail={postrail} open={environmentOpen} onOpenChange={setEnvironmentOpen}/>}/>
   </section>

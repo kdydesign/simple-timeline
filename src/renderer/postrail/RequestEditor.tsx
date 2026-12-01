@@ -1,11 +1,11 @@
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import type {PrField,PrMethod,PrRequest} from '../../shared/postrail'
-import {environmentLoginErrors} from '../../shared/postrail-environment'
+import type {PrField,PrMethod,PrRepeatVariable,PrRequest} from '../../shared/postrail'
+import {environmentLoginErrors, missingLoginSettings, requestAuthMode, usesEnvironmentLogin} from '../../shared/postrail-environment'
 import {pathNames,queryFromUrl,urlWithQuery} from '../../shared/postrail-parameters'
-import {postRailBusy,usesPostRailIndex,validPostRailCount} from '../../shared/postrail-run'
+import {postRailBusy,postRailRepeatVariables,repeatVariablesError,usesPostRailIndex,validPostRailCount} from '../../shared/postrail-run'
 import {Select} from '../components/Select'
 import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from '../components/ui/tooltip'
-import {TemplateField} from './TemplateField'
+import {EnvironmentVariables,TemplateField} from './TemplateField'
 import {ParameterTable} from './ParameterTable'
 import {bodyError,emptyField,RequestBody} from './RequestBody'
 import {activeHeaders,headerIssue,mergeEnabled,parseRawHeaders,rawHeaders} from './header-fields'
@@ -16,7 +16,7 @@ import './request-editor.css'
 
 type Tab='params'|'body'|'headers'|'auth'
 type Field=Tab|'url'|'timeout'
-type Draft=Partial<PrRequest> & {rawText?:string,timeoutText?:string}
+type Draft=Partial<PrRequest> & {rawText?:string,timeoutText?:string,repeatBase?:PrRepeatVariable[]}
 const tabs:Record<Tab,string>={params:'파라미터',body:'본문',headers:'헤더',auth:'인증'}
 const methods=[
   {value:'GET',label:'GET',textColor:'var(--workrail-status-green)'},
@@ -56,10 +56,12 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
     if (!request) return
     setDrafts(previous=>{
       const next={...previous[request.id],...patch}
-      const defaults:Draft={...request,timeoutText:timeoutText(request),savedRepeatCount:request.savedRepeatCount ?? null}
+      const defaults:Draft={...request,authMode:requestAuthMode(request),
+        repeatVariables:postRailRepeatVariables(request),timeoutText:timeoutText(request),savedRepeatCount:request.savedRepeatCount ?? null}
       for (const key of Object.keys(patch) as (keyof Draft)[]) {
         if (equivalent(next[key],defaults[key]) || next[key]===undefined) delete next[key]
       }
+      if (!next.repeatVariables) delete next.repeatBase
       return {...previous,[request.id]:next}
     })
   }
@@ -92,10 +94,13 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
 
   const rawText=draft?.rawText
   const input=useMemo(()=>{
-    const {rawText:_raw,timeoutText:_seconds,...changes}=draft ?? {}
+    const {rawText:_raw,timeoutText:_seconds,repeatBase:_repeatBase,...changes}=draft ?? {}
     return {...base,...changes}
   },[base,draft])
   const environment=library.environments.find(e=>e.id===library.environmentId)
+  const authMode=requestAuthMode(input)
+  const useAuth=usesEnvironmentLogin(authMode,environment)
+  const authLabel=useAuth ? '환경 로그인 사용' : '인증 없음'
   const rows=useMemo(()=>input.headerRows ?? Object.entries(input.headers).map(([name,value])=>({enabled:true,name,value})),[input.headerRows,input.headers])
   const raw=useMemo(()=>rawText ?? rawHeaders(rows),[rawText,rows])
   const parsed=useMemo(()=>rawText===undefined ? null : parseRawHeaders(rawText),[rawText])
@@ -112,10 +117,16 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   const rawCount=repeating ? input.savedRepeatCount! : '1'
   const count=validPostRailCount(rawCount) ? BigInt(rawCount) : 0n
   const indexed=useMemo(()=>usesPostRailIndex(input),[input])
+  const repeatRows=postRailRepeatVariables(input)
+  const repeatIssue=repeatVariablesError(repeatRows)
+  const nextIndex=repeatRows.find(row=>row.name==='index')?.next
+  function editCounters(repeatVariables:PrRepeatVariable[]) {
+    edit({repeatVariables,repeatBase:draft?.repeatBase ?? postRailRepeatVariables(base)})
+  }
   let range=''
   if (!count) range='횟수는 양의 정수로 입력하세요.'
-  else if (indexed) range='인덱스 '+input.nextIndex+(count>1n ? ' – '+(BigInt(input.nextIndex)+count-1n) : '')
-  else if (repeating && count>1n) range='같은 요청을 반복합니다.'
+  else if (indexed && !repeatIssue && nextIndex) range='인덱스 '+nextIndex+(count>1n ? ' – '+(BigInt(nextIndex)+count-1n) : '')
+  else if (repeating && count>1n && repeatRows.length===1) range='같은 요청을 반복합니다.'
 
   const tab=view.tab && !(view.tab==='body' && input.method==='GET') ? view.tab : input.method==='GET'?'headers':'body'
   const queryRows=useMemo(()=>input.queryRows ?? queryFromUrl(input.url),[input.queryRows,input.url])
@@ -129,17 +140,13 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   const address=useMemo(()=>checkAddress(input.url,environment,input.queryRows),[input.url,environment,input.queryRows])
   const bodyIssue=useMemo(()=>bodyError(input,environment,mime),[input,environment,mime])
   const authIssue=useMemo(()=>{
-    if (!input.useAuth) return ''
-    if (!environment) return '환경 로그인에 필요한 항목 · 실행 환경'
-    const missing=[
-      !environment.loginUrl && '로그인 URL', !environment.tokenPath && '토큰 JSON 경로', !environment.tokenHeader && '토큰 헤더',
-    ].filter(Boolean).join(', ')
-    if (missing) return '환경 로그인에 필요한 항목 · '+missing
-    return Object.values(environmentLoginErrors({...environment,passwordMigrationPending:false}))[0] ?? ''
-  },[environment,input.useAuth])
+    if (!useAuth) return ''
+    return missingLoginSettings(environment) || (environment &&
+      Object.values(environmentLoginErrors({...environment,passwordMigrationPending:false}))[0]) || ''
+  },[environment,useAuth])
   const errors:Record<Field,string>={
     url:address.error,
-    headers:parsed?.error || (tableIssue ? (tableIssue.index+1)+'행 · '+tableIssue.message : '') || checkHeaderVariables(headers,environment,input.useAuth),
+    headers:parsed?.error || (tableIssue ? (tableIssue.index+1)+'행 · '+tableIssue.message : '') || checkHeaderVariables(headers,environment,useAuth),
     params:badPath ? pathIssue(badPath) : '',
     body:bodyIssue,
     auth:authIssue,
@@ -171,12 +178,13 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
     if (mimeRow<0) changeRows([...headerRows,{enabled:true,name:'Content-Type',value}])
     else changeRows(value ? headerRows.map((row,i)=>i===mimeRow ? {...row,value} : row) : headerRows.filter((_,i)=>i!==mimeRow))
   }
-  const saveBlocked=!!(parsed?.error || tableIssue) || invalidTimeout || !input.url.trim() || !count
+  const saveBlocked=!!(parsed?.error || tableIssue) || invalidTimeout || !input.url.trim() || !count || !!repeatIssue
   async function save() {
     if (!request || saveBlocked || saving) return
     setSaving(true)
     try {
-      if (await postrail.mutate({type:'request.content',request:snapshot,baseUrl:request.url})) setDrafts(previous=>{
+      if (await postrail.mutate({type:'request.content',request:snapshot,baseUrl:request.url,
+        ...(draft?.repeatBase ? {baseRepeatVariables:draft.repeatBase} : {})})) setDrafts(previous=>{
         if (previous[request.id]!==draft) return previous
         const next={...previous}
         delete next[request.id]
@@ -185,7 +193,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
     } finally {setSaving(false)}
   }
   async function send() {
-    if (!request || !environment || !count || busy || postrail.submitting) return
+    if (!request || !environment || !count || repeatIssue || saving || busy || postrail.submitting) return
     const field=(Object.keys(errors) as Field[]).find(field=>errors[field])
     if (field) {
       if (field!=='url') viewAs({tab:field==='timeout'?'auth':field,...(field==='params'?{path:true}:{})})
@@ -193,16 +201,33 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
       await postrail.invalidDraft(snapshot,environment.id,field,errors[field])
       return
     }
+    let sending=snapshot
+    if (draft?.repeatBase && draft.repeatVariables) {
+      setSaving(true)
+      try {
+        const library=await postrail.mutate({type:'request.repeat',id:request.id,variables:draft.repeatVariables,baseRepeatVariables:draft.repeatBase})
+        const saved=library?.requests.find(row=>row.id===request.id)
+        if (!saved) return
+        sending={...snapshot,repeatVariables:saved.repeatVariables,nextIndex:saved.nextIndex}
+        setDrafts(previous=>{
+          const remaining={...previous[request.id]}
+          if (remaining.repeatVariables!==draft.repeatVariables) return previous
+          delete remaining.repeatVariables
+          delete remaining.repeatBase
+          return {...previous,[request.id]:remaining}
+        })
+      } finally {setSaving(false)}
+    }
     fileCheck.current={requestId:snapshot.id,environmentId:environment.id}
-    if (await postrail.start(snapshot,environment.id,String(count))) fileCheck.current=null
+    if (await postrail.start(sending,environment.id,String(count))) fileCheck.current=null
   }
 
-  return <>
+  return <EnvironmentVariables.Provider value={environment?.variables}>
     <div className="workrail-surface pr-compose">
       <div className="pr-request-name">
         {request && <span>{library.groups.find(g=>g.id===request.groupId)?.name ?? '미분류'} /</span>}
         <h1>{request?.name ?? '저장한 요청 없음'}</h1>
-        {request && <button className="pr-auth-badge" onClick={()=>viewAs({tab:'auth'})}>{input.useAuth?'환경 로그인 사용':'인증 없음'}</button>}
+        {request && <button className="pr-auth-badge" onClick={()=>viewAs({tab:'auth'})}>{authLabel}</button>}
         {dirty && <button className="pr-link" disabled={saving || saveBlocked} onClick={()=>void save()}>{saving?'저장 중…':'변경 저장'}</button>}
       </div>
       <div className="pr-endpoint">
@@ -218,12 +243,12 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
             <TooltipContent className="pr-send-tooltip" side="bottom" align="start" sideOffset={5}
               hideWhenDetached collisionPadding={{top:48,bottom:8,left:8,right:8}}>{sendError.message}</TooltipContent>
           </Tooltip></TooltipProvider>}
-          <TemplateField {...fieldProps('url')} aria-label="요청 URL" value={input.url} disabled={!request || saving} onValueChange={url=>edit(changedAddress(input,url))}/>
+          <TemplateField completeUrl {...fieldProps('url')} aria-label="요청 URL" value={input.url} disabled={!request || saving} onValueChange={url=>edit(changedAddress(input,url))}/>
         </div>
         {busy ? <button className="workrail-control" disabled={run?.phase==='stopping'} onClick={()=>void postrail.stop()}>
           {run?.phase==='stopping'?'중지 중…':'중지'}</button> :
           <button className="workrail-control workrail-primary pr-send" onClick={()=>void send()}
-            disabled={!request || !environment || !count || postrail.submitting || !postrail.available}>{repeating && count ? count+'회 보내기':'보내기'}</button>}
+            disabled={!request || !environment || !count || !!repeatIssue || saving || postrail.submitting || !postrail.available}>{repeating && count ? count+'회 보내기':'보내기'}</button>}
       </div>
       {fieldError('url')}
       <div className="pr-options">
@@ -236,6 +261,25 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
         {busy && <span>{run?.completed} / {run?.total}회 완료</span>}
         {address.plaintext && <span className="pr-http">HTTP 평문 연결</span>}
       </div>
+      {(repeating || !!repeatIssue) && <div className="pr-counter-settings">
+        <div className="pr-counter-rows pr-scroll" role="group" aria-label="반복 키와 다음 번호">
+          {repeatRows.map((row,i)=>{
+            const fixed=i===repeatRows.findIndex(item=>item.name==='index')
+            return <div className="pr-counter-row" key={i}>
+              <label>반복 키 <input aria-label={(i+1)+'행 반복 키'} value={row.name} readOnly={fixed} disabled={busy || saving}
+                onChange={e=>editCounters(repeatRows.map((item,j)=>j===i ? {...row,name:e.target.value} : item))}/></label>
+              <label>다음 번호 <input aria-label={(i+1)+'행 다음 번호'} value={row.next} inputMode="numeric" disabled={busy || saving}
+                onChange={e=>editCounters(repeatRows.map((item,j)=>j===i ? {...row,next:e.target.value} : item))}/></label>
+              {!fixed && <button aria-label={(i+1)+'행 반복 키 삭제'} disabled={busy || saving}
+                onClick={()=>editCounters(repeatRows.filter((_,j)=>j!==i))}>×</button>}
+            </div>
+          })}
+        </div>
+        <button className="pr-link" disabled={busy || saving} onClick={()=>editCounters([...repeatRows,{name:'',next:'1'}])}>반복 키 추가</button>
+        {draft?.repeatBase && !equivalent(draft.repeatBase,postRailRepeatVariables(base)) &&
+          <button className="pr-link" disabled={busy || saving} onClick={()=>edit({repeatVariables:undefined})}>저장된 다음 번호 불러오기</button>}
+        {repeatIssue && <span className="pr-error">{repeatIssue}</span>}
+      </div>}
     </div>
     <section className="workrail-surface pr-pane pr-request-pane" aria-label="요청">
       <div className="pr-bar"><h2>요청</h2>
@@ -275,10 +319,12 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
             })}/>}
         </> : <div className="pr-auth">
           <div role="group" aria-label="이 요청의 인증" className="pr-modes"><span>이 요청의 인증</span>
-            <button aria-pressed={!input.useAuth} onClick={()=>edit({useAuth:false})}>인증 없음</button>
-            <button aria-pressed={input.useAuth} onClick={()=>edit({useAuth:true})}>환경 로그인 사용</button>
+            <button aria-pressed={authMode==='inherit'} onClick={()=>edit({authMode:'inherit',useAuth:false})}>환경 설정 따르기</button>
+            <button aria-pressed={authMode==='environment'} onClick={()=>edit({authMode:'environment',useAuth:true})}>환경 로그인 사용</button>
+            <button aria-pressed={authMode==='none'} onClick={()=>edit({authMode:'none',useAuth:false})}>인증 없음</button>
           </div>
-          {!input.useAuth ? <p>환경 토큰을 보내지 않습니다. 직접 입력한 요청 헤더는 전송됩니다.</p> :
+          <output aria-label="현재 적용 결과">현재 적용 결과 · {environment ? environment.name+' · '+authLabel : '환경 미선택'}</output>
+          {!useAuth ? <p>환경 토큰을 보내지 않습니다. 직접 입력한 요청 헤더는 전송됩니다.</p> :
             errors.auth ? <div>{fieldError('auth')}<button id={id+'auth'} onClick={onOpenEnvironment}>환경 관리 열기</button></div> :
             <p>{run?.authenticatedEnvironmentIds.includes(environment!.id)?'이 환경에 발급된 토큰을 재사용합니다.':'첫 전송 전에 이 환경의 로그인 요청으로 토큰을 발급받습니다.'}</p>}
           <label>응답 대기 시간(초)<input {...fieldProps('timeout')} inputMode="decimal" placeholder="공통 기본값" value={seconds}
@@ -287,5 +333,5 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
         </div>}
       </div>
     </section>
-  </>
+  </EnvironmentVariables.Provider>
 }

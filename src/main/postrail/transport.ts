@@ -99,10 +99,9 @@ function transportFailure(error: unknown, method:string): Pick<PrDetail, 'outcom
   return method === 'GET' ? {outcome:'error',message:'응답을 받지 못했습니다.'} : {outcome:'uncertain',message:'응답을 받지 못했습니다. 결과 확인 필요'}
 }
 
-export async function sendRequest(fetchImpl:PostRailFetch, run:PreparedRun, iteration:string, index:string | null, headers: Headers, secrets:string[]): Promise<{detail:PrDetail,source?:string}> {
+export async function sendRequest(fetchImpl:PostRailFetch, run:PreparedRun, iteration:string, index:string | null, body:string|Blob|undefined, headers: Headers, secrets:string[]): Promise<{detail:PrDetail,source?:string}> {
   const started = performance.now()
   const base = { iteration, index, headers:{}, body:'', status:null }
-  const body = await run.body(index ?? undefined)
   try {
     const response = await transfer(fetchImpl, run.url, { method:run.request.method, headers, body }, run.timeoutMs)
     const ok = response.status >= 200 && response.status < 300

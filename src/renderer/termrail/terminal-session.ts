@@ -1,5 +1,6 @@
 import {Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
+import {bindTerminalClipboard} from './terminal-clipboard'
 import type {TermRailSshApi, TermRailSshRead} from '../../shared/termrail-ssh'
 
 export type TerminalStatus = Pick<TermRailSshRead, 'phase' | 'host' | 'port' | 'fingerprint' | 'previousFingerprint' | 'message' | 'startupInput'>
@@ -54,6 +55,7 @@ class SessionTerminal {
     }
     if (previous) host.appendChild(previous)
     this.term.open(host)
+    const releaseClipboard = bindTerminalClipboard(host, this.term, () => this.status.phase === 'connected')
     if (previous) this.term.refresh(0, this.term.rows - 1)
     const measure = () => { if (host.clientWidth && host.clientHeight) this.fit.fit() }
     const observer = new ResizeObserver(measure)
@@ -68,6 +70,7 @@ class SessionTerminal {
     }
     return () => {
       this.listener = undefined
+      releaseClipboard()
       observer.disconnect()
       appearance.disconnect()
     }

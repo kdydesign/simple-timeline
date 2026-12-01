@@ -3,7 +3,7 @@ import {environmentLoginErrors, type LoginErrors} from '../../shared/postrail-en
 import {headerValues, loginObjectDraft, loginRowErrors, type RowErrors} from './login-object-draft'
 
 const blank: PrEnv = {id:'',name:'',variables:{},apiOrigin:'',loginUrl:'',loginHeaders:{},loginBody:'',
-  tokenPath:'data.token',tokenHeader:'Authorization',tokenPrefix:'Bearer ',skipCertificateVerification:false}
+  tokenPath:'data.token',tokenHeader:'Authorization',tokenPrefix:'Bearer ',skipCertificateVerification:true,defaultUseAuth:true}
 
 export function environmentDraft(environment = blank) {
   return {
@@ -16,7 +16,8 @@ export function environmentDraft(environment = blank) {
 export type EnvironmentDraft = ReturnType<typeof environmentDraft>
 
 function draftContent(draft:EnvironmentDraft) {
-  return JSON.stringify({...draft.environment,skipCertificateVerification:!!draft.environment.skipCertificateVerification,
+  return JSON.stringify({...draft.environment,defaultUseAuth:draft.environment.defaultUseAuth!==false,
+    skipCertificateVerification:!!draft.environment.skipCertificateVerification,
     explicitOrigin:draft.explicitOrigin,apiOrigin:draft.explicitOrigin ? draft.environment.apiOrigin : '',
     loginBody:draft.loginBody.text,loginHeaders:draft.loginHeaders.text,variables:draft.rows.map(row=>[row.name,row.value])})
 }

@@ -2,18 +2,20 @@ import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 
 const workArea = { x: -1280, y: 0, width: 1280, height: 800 }
-vi.mock('electron', () => ({ screen: { getDisplayMatching: () => ({ workArea }) } }))
+const {readText} = vi.hoisted(() => ({readText:vi.fn(async () => '복사한 출력')}))
+vi.mock('electron', () => ({ clipboard:{readText}, screen: { getDisplayMatching: () => ({ workArea }) } }))
 import { installTermWindows } from '../../src/main/term-window'
-import { termWindowChannel } from '../../src/shared/term-window'
+import { termWindowChannel, termPasteChannel } from '../../src/shared/term-window'
 
 const url = 'file:///renderer/index.html'
 function createHost() {
   const mainFrame = { url }
+  const handlers = new Map<string, Function>()
   const webContents = Object.assign(new EventEmitter(), {
-    ipc: new EventEmitter(), mainFrame, getURL: () => mainFrame.url, setWindowOpenHandler: vi.fn(),
+    ipc: Object.assign(new EventEmitter(), {handle:(name:string, fn:Function) => handlers.set(name,fn)}), mainFrame, getURL: () => mainFrame.url, setWindowOpenHandler: vi.fn(),
   })
   const host = Object.assign(new EventEmitter(), {
-    webContents, getBounds: () => ({ ...workArea, width: 1000 }), isDestroyed: () => false, isVisible: () => true,
+    webContents, isFocused: vi.fn(() => true), getBounds: () => ({ ...workArea, width: 1000 }), isDestroyed: () => false, isVisible: () => true,
   })
   installTermWindows(host as never, url)
   function grant(bounds?: unknown, frame = mainFrame) {
@@ -28,7 +30,7 @@ function createHost() {
       frameName: name, url: to, features, disposition: 'new-window', postBody: null,
     })
   }
-  return { host, grant, open, mainFrame }
+  return { host, grant, open, mainFrame, handlers }
 }
 
 it('grants one blank terminal window to the exact main frame and clamps restored bounds', () => {
@@ -62,4 +64,26 @@ it('revokes a grant when navigation starts and when its short deadline expires',
     vi.advanceTimersByTime(30_000)
     expect(open(expired).action).toBe('deny')
   } finally { vi.useRealTimers() }
+})
+
+it('allows one clipboard read per paste gesture in the requested WorkRail window', async () => {
+  const { host, mainFrame, handlers } = createHost()
+  const child = Object.assign(new EventEmitter(), {
+    webContents:Object.assign(new EventEmitter(), {setWindowOpenHandler:vi.fn()}),
+    setMenu:vi.fn(), isFocused:() => true, isDestroyed:() => false,
+  })
+  host.webContents.emit('did-create-window', child, {frameName:'termrail-child'})
+  const request = (name: string, frame = mainFrame) => handlers.get(termPasteChannel)?.(
+    {sender:host.webContents, senderFrame:frame}, name)
+  expect(await request('')).toBeNull()
+  host.webContents.emit('before-mouse-event', {}, {type:'mouseDown',button:'right'})
+  expect(await request('', {url})).toBeNull()
+  expect(await request('termrail-child')).toBeNull()
+  expect(await request('')).toBe('복사한 출력')
+  expect(await request('')).toBeNull()
+  child.webContents.emit('before-mouse-event', {}, {type:'mouseDown',button:'right'})
+  expect(await request('termrail-child')).toBe('복사한 출력')
+  child.emit('closed')
+  expect(await request('termrail-child')).toBeNull()
+  expect(readText).toHaveBeenCalledTimes(2)
 })

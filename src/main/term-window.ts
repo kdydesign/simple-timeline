@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { screen, type BrowserWindow } from 'electron'
-import { termWindowChannel, type TermWindowBounds } from '../shared/term-window'
+import { clipboard, screen, type BrowserWindow } from 'electron'
+import { termPasteChannel, termWindowChannel, type TermWindowBounds } from '../shared/term-window'
 
 function validBounds(value: unknown): value is TermWindowBounds {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -27,7 +27,7 @@ function visibleBounds(host: BrowserWindow, saved?: TermWindowBounds): TermWindo
 // Only the main window's exact top frame can mint a single-use target name.
 export function installTermWindows(host: BrowserWindow, url: string, icon?: string) {
   const contents = host.webContents
-  const children = new Set<BrowserWindow>()
+  const children = new Map<string, BrowserWindow>()
   const hiddenWithHost = new Set<BrowserWindow>()
   let grant: { name: string; expires: number; bounds: TermWindowBounds } | undefined
   contents.ipc.on(termWindowChannel, (event, ...args: unknown[]) => {
@@ -39,6 +39,29 @@ export function installTermWindows(host: BrowserWindow, url: string, icon?: stri
     }
     grant = { name: 'termrail-' + randomUUID(), expires: Date.now() + 5000, bounds: visibleBounds(host, args[0]) }
     event.returnValue = grant.name
+  })
+  const gestures = new Map<BrowserWindow, number[]>()
+  function watchPaste(target: BrowserWindow) {
+    function grantPaste() {
+      const now = Date.now()
+      const recent = (gestures.get(target) ?? []).filter(expires => expires >= now)
+      gestures.set(target, [...recent, now + 5000])
+    }
+    target.webContents.on('before-mouse-event', (_event, input) => {
+      if (input.type === 'mouseDown' && input.button === 'right') grantPaste()
+    })
+    target.once('closed', () => gestures.delete(target))
+  }
+  watchPaste(host)
+  contents.ipc.handle(termPasteChannel, async (event, frameName: unknown) => {
+    if (host.isDestroyed() || event.sender !== contents || !event.senderFrame ||
+        event.senderFrame !== contents.mainFrame || event.senderFrame.url !== url || typeof frameName !== 'string') return null
+    const target = frameName === '' ? host : children.get(frameName)
+    if (!target || target.isDestroyed()) return null
+    const recent = (gestures.get(target) ?? []).filter(expires => expires >= Date.now())
+    if (!recent.length) return null
+    gestures.set(target, recent.slice(1))
+    return clipboard.readText()
   })
   contents.setWindowOpenHandler(request => {
     const ticket = grant
@@ -52,17 +75,19 @@ export function installTermWindows(host: BrowserWindow, url: string, icon?: stri
       },
     }
   })
-  contents.on('did-create-window', child => {
-    children.add(child)
+  contents.on('did-create-window', (child, {frameName}) => {
+    children.set(frameName, child)
+    watchPaste(child)
     child.setMenu(null)
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     child.webContents.on('will-frame-navigate', event => event.preventDefault())
     child.webContents.on('will-attach-webview', event => event.preventDefault())
-    child.once('closed', () => { children.delete(child); hiddenWithHost.delete(child) })
+    child.once('closed', () => { children.delete(frameName); hiddenWithHost.delete(child) })
   })
   host.on('hide', () => {
+    gestures.clear()
     grant = undefined
-    for (const child of children) {
+    for (const child of children.values()) {
       if (!child.isDestroyed() && child.isVisible()) { hiddenWithHost.add(child); child.hide() }
     }
   })
@@ -71,8 +96,9 @@ export function installTermWindows(host: BrowserWindow, url: string, icon?: stri
     hiddenWithHost.clear()
   })
   const reset = () => {
+    gestures.clear()
     grant = undefined
-    for (const child of children) if (!child.isDestroyed()) child.destroy()
+    for (const child of children.values()) if (!child.isDestroyed()) child.destroy()
   }
   contents.on('did-start-navigation', event => { if (event.isMainFrame && !event.isSameDocument) reset() })
   contents.on('render-process-gone', reset)

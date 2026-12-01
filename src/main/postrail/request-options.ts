@@ -1,6 +1,6 @@
 import {postRailHeaderNameError} from '../../shared/postrail-parameters'
 import type {PrField, PrFile, PrPart, PrQuery, PrRequest, PrRequestOptions} from '../../shared/postrail'
-import {validPostRailCount} from '../../shared/postrail-run'
+import {repeatVariablesError, validPostRailCount} from '../../shared/postrail-run'
 
 export class PostRailRunError extends Error {}
 
@@ -69,6 +69,11 @@ export function requestOptions(request:PrRequest) {
     result.rawBody=request.rawBody
   }
   if (request.binaryFile!==undefined) result.binaryFile=file(request.binaryFile)
+  if (request.repeatVariables!==undefined) {
+    const error=repeatVariablesError(request.repeatVariables)
+    if (error) throw new PostRailRunError(error)
+    result.repeatVariables=request.repeatVariables.map(({name,next})=>({name,next}))
+  }
   if (request.savedRepeatCount!=null && request.method==='POST' && !validPostRailCount(request.savedRepeatCount)) {
     throw new PostRailRunError('반복 횟수에 양의 정수를 입력하세요.')
   }

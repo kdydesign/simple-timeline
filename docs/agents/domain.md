@@ -5,6 +5,7 @@
 
 | 확인할 내용 | 기준과 읽을 문서 |
 | --- | --- |
+| PostRail 환경 로그인·요청별 반복 변수·JSON 이전, TermRail 시작 파일·창별 탭 닫기 | [1.6.0 승인 설계](../design/postrail-termrail-2026-12-01.md) · [구현·검증](../implementation/2026-12-01-postrail-termrail.md) · [환경 관리 시안](../design/mockups/postrail-environment-scroll.html) |
 | PostRail 환경별 인증서 검증·로그인 변수·토큰 전송 대상 | [1.5.0 승인 설계](../superpowers/specs/2026-11-30-postrail-environment-login.md) · [구현과 검증](../implementation/2026-11-30-postrail-environment-login.md) · [환경 설정 방법](../release/user-guide.md#postrail-환경에-로그인과-https-설정하기) |
 | DeviceRail 대화형 매크로·JSON 이전과 Home 위젯 | [확정 설계](../superpowers/specs/2026-11-30-device-workflows.md) · [구현·검증](../implementation/2026-11-30-device-workflows.md) · [장비별 매크로 사용법](../release/user-guide.md#장비별-매크로-실행하기) |
 | WorkRail 1.2.0 서버 화면·PostRail 스크롤·새 아이콘·Windows 설치 기본값 | [통합 확정 설계](../superpowers/specs/2026-11-28-workrail-ui-install-design.md) · [서버 UI 상세](../superpowers/specs/2026-11-28-devicerail-server-ui-design.md) · [배포 정책](../release/policy.md) |

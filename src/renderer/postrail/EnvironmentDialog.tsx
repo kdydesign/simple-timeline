@@ -183,27 +183,33 @@ function EnvironmentEditor({postrail,anchor,onClose,initialTab='variables',libra
             onClick={()=>{setEditing(item.key);setFailed('')}}>{label(item)}</button>)}
         </div>
         <div className="pr-environment-fields">{draft && result ? <>
-          <label className="pr-field">환경 이름<input ref={nameInput} data-initial-focus value={draft.environment.name}
-            aria-invalid={!!feedback?.errors.name} onChange={e=>updateEnv('name',e.target.value)}/></label>
+          <div className="pr-environment-toolbar">
+            <label className="pr-field">환경 이름<input ref={nameInput} data-initial-focus value={draft.environment.name}
+              aria-invalid={!!feedback?.errors.name} onChange={e=>updateEnv('name',e.target.value)}/></label>
+            <div className="pr-environment-tabs">
+              <button type="button" aria-pressed={tab==='variables'} onClick={()=>setTab('variables')}>변수</button>
+              <button type="button" aria-pressed={tab==='login'} onClick={()=>setTab('login')}>로그인 설정</button>
+            </div>
+          </div>
           {feedback?.errors.name && <p role="alert">{feedback.errors.name}</p>}
-          <div className="pr-env-tls">
-            <label htmlFor={tlsId}><Switch id={tlsId} checked={!!draft.environment.skipCertificateVerification}
-              aria-describedby={tlsId+'-note'} onCheckedChange={skip=>updateEnv('skipCertificateVerification',skip)}/>
-              SSL 인증서 검증 건너뛰기</label>
-            <small id={tlsId+'-note'} className="pr-env-note">켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.</small>
+          <div key={editing+':'+tab} className="pr-environment-scroll" role="region"
+            aria-label={tab==='login'?'로그인 설정 본문':'환경 변수 설정 본문'} tabIndex={0}>
+            {tab==='login' && <EnvironmentLogin key={editing} draft={draft} variables={result.save.environment.variables}
+              errors={feedback?.errors} loginErrors={result.loginErrors} update={update} updateEnv={updateEnv}
+              advanced={advanced} setAdvanced={setAdvanced} hasToken={hasToken} clearToken={()=>setConfirmation('token')}/>}
+            <div className="pr-env-tls">
+              <label htmlFor={tlsId}><Switch id={tlsId} checked={!!draft.environment.skipCertificateVerification}
+                aria-describedby={tlsId+'-note'} onCheckedChange={skip=>updateEnv('skipCertificateVerification',skip)}/>
+                SSL 인증서 검증 건너뛰기</label>
+              <small id={tlsId+'-note'} className="pr-env-note">켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.</small>
+            </div>
+            {draft.environment.passwordMigrationPending && <p role="status" className="pr-migration-state">
+              기존 비밀번호 이관 대기 중입니다. 보호된 원본은 이 PC에 보관되어 있습니다.</p>}
+            {tab==='variables' && <>
+              <p className="pr-env-note">변수 값은 이 PC에 평문으로 저장됩니다.</p>
+              <EnvironmentRows key={editing} label="변수" rows={draft.rows} errors={feedback?.rowErrors} onChange={rows=>update({rows})}/>
+            </>}
           </div>
-          {draft.environment.passwordMigrationPending && <p role="status" className="pr-migration-state">
-            기존 비밀번호 이관 대기 중입니다. 보호된 원본은 이 PC에 보관되어 있습니다.</p>}
-          <div className="pr-environment-tabs">
-            <button type="button" aria-pressed={tab==='variables'} onClick={()=>setTab('variables')}>변수</button>
-            <button type="button" aria-pressed={tab==='login'} onClick={()=>setTab('login')}>로그인 설정</button>
-          </div>
-          {tab==='variables' ? <>
-            <p className="pr-env-note">변수 값은 이 PC에 평문으로 저장됩니다.</p>
-            <EnvironmentRows key={editing} label="변수" rows={draft.rows} errors={feedback?.rowErrors} onChange={rows=>update({rows})}/>
-          </> : <EnvironmentLogin key={editing} draft={draft} variables={result.save.environment.variables}
-            errors={feedback?.errors} loginErrors={result.loginErrors} update={update} updateEnv={updateEnv}
-            advanced={advanced} setAdvanced={setAdvanced} hasToken={hasToken} clearToken={()=>setConfirmation('token')}/>}
         </> : <p>환경 없음</p>}</div>
       </fieldset>
       {failed && <p role="alert" className="pr-environment-error">{postrail.error || failed}</p>}

@@ -2,11 +2,12 @@ import {urlWithQuery} from '../../shared/postrail-parameters'
 import {parsePostRailUrl, passwordUrlError} from '../../shared/postrail-environment'
 import type {PrEnv, PrMethod, PrQuery} from '../../shared/postrail'
 
-export function variableIssue(text:string, env:PrEnv|undefined, field:'URL'|'헤더'|'본문', allowIndex=false) {
+export function variableIssue(text:string, env:PrEnv|undefined, field:'URL'|'헤더'|'본문', repeatNames?:ReadonlySet<string>) {
   for (const match of text.matchAll(/\$\{([^{}]*)\}/g)) {
     const name = match[1]
+    if (repeatNames?.has(name)) continue
     if (name==='index') {
-      if (!allowIndex) return 'index는 POST 본문의 문자열 값에서만 사용할 수 있습니다.'
+      return 'index는 POST 본문의 문자열 값에서만 사용할 수 있습니다.'
     } else if (field==='URL' && name==='password') {
       return passwordUrlError
     } else if (env && !Object.hasOwn(env.variables,name)) {
@@ -36,12 +37,12 @@ export function checkHeaderVariables(headers:Record<string,string>, env:PrEnv|un
   return ''
 }
 
-export function checkBody(text:string, method:PrMethod, env:PrEnv|undefined) {
+export function checkBody(text:string, method:PrMethod, env:PrEnv|undefined,repeatNames?:ReadonlySet<string>) {
   if (method==='GET' || !text.trim()) return ''
   let issue = ''
   try {
     const object:unknown = JSON.parse(text,(_key,value:unknown)=>{
-      if (typeof value==='string' && !issue) issue=variableIssue(value,env,'본문',method==='POST')
+      if (typeof value==='string' && !issue) issue=variableIssue(value,env,'본문',repeatNames)
       return value
     })
     if (object===null || typeof object!=='object' || Array.isArray(object)) return '본문에 JSON 객체를 입력하세요.'

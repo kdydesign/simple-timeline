@@ -12,7 +12,7 @@ export { PostRailRunError } from './prepare'
 
 interface RunStore {
   read(): PrLibrary
-  reserveIndex(id:string): string
+  reserveVariables(id:string,names:string[]):Record<string,string>
   openFile?(id:string,file:PrFile):()=>Promise<Blob>
 }
 
@@ -173,19 +173,22 @@ export class PostRailRunner {
       this.current.phase = 'running'
       for (let number = 1n; number <= run.total; number++) {
         if (this.stopping()) break
+        const files=run.body.loadFiles ? await run.body.loadFiles() : []
+        if (this.stopping()) break
         if (run.request.useAuth && !this.token(run.env.id)) {
           this.current.phase = 'stopping'
           this.current.message = '인증이 만료되어 중지했습니다. 다음 실행에서 다시 로그인합니다.'
           this.console.write(context, this.current.message, {error:true})
           break
         }
-        let index: string | null = null
-        if (run.indexed) {
-          try { index = this.store.reserveIndex(run.request.id) }
-          catch { throw new PostRailRunError('다음 인덱스를 저장할 수 없어 발송을 중지했습니다.') }
+        let values:Record<string,string>={}
+        if (run.repeatNames.length) {
+          try { values=this.store.reserveVariables(run.request.id,run.repeatNames) }
+          catch { throw new PostRailRunError('다음 번호를 저장할 수 없어 발송을 중지했습니다.') }
         }
+        const body=run.body.render(values,files)
         this.console.write(context, '요청 전송', {iteration:String(number)})
-        const {detail,source} = await sendRequest(fetchImpl, run, String(number), index, headers, secrets)
+        const {detail,source} = await sendRequest(fetchImpl, run, String(number), values.index ?? null, body, headers, secrets)
         this.current.completed = String(number)
         if (detail.outcome === 'error') this.current.failed = String(BigInt(this.current.failed)+1n)
         if (detail.outcome === 'uncertain') this.current.uncertain = String(BigInt(this.current.uncertain)+1n)

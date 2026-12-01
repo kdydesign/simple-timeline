@@ -26,6 +26,9 @@ function popup() {
   const frame = document.createElement('iframe')
   document.body.append(frame)
   const win = frame.contentWindow!
+  const dialog = Object.getPrototypeOf(win.document.createElement('dialog'))
+  dialog.showModal ??= HTMLDialogElement.prototype.showModal
+  dialog.close ??= HTMLDialogElement.prototype.close
   vi.spyOn(win, 'focus').mockImplementation(() => {})
   vi.spyOn(win, 'close').mockImplementation(() => {
     win.dispatchEvent(new Event('pagehide'))
@@ -255,18 +258,50 @@ it('confirms closing only the selected work tab and focuses the surviving tab or
   drop('개발', within(screen.getByRole('tabpanel')).getByTestId('session').closest('.termrail-leaf')!, 195, 50)
   const ids = within(screen.getByRole('tabpanel')).getAllByTestId('session').map(el => el.textContent)
   tabCommand('작업 3 · 2', '작업 탭 닫기')
-  expect(screen.getByRole('dialog')).toHaveTextContent('작업 3의 터미널 2개를 종료할까요?')
+  expect(screen.getByRole('dialog')).toHaveTextContent('작업 탭 1개와 연결 중이거나 연결된 터미널 2개')
   fireEvent.click(button('취소'))
   expect(ssh.close).not.toHaveBeenCalled()
-  tabCommand('작업 3 · 2', '작업 탭 닫기')
+  fireEvent.click(button('작업 3 · 2 작업 탭 닫기'))
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'닫기'}))
   expect(ssh.close.mock.calls.map(([id]) => id)).toEqual(ids)
   expect(screen.getByRole('tab',{name:'개발'})).toHaveFocus()
   tabCommand('개발', '작업 탭 닫기')
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'닫기'}))
   expect(screen.queryByRole('tab')).toBeNull()
   expect(button('서버 선택')).toHaveFocus()
   expect(within(win.document.body).getByTestId('session')).toHaveTextContent(detachedId!)
   act(() => win.close())
+})
+
+it('closes all tabs only in the window where the command was opened', () => {
+  const win = popup()
+  vi.mocked(openTermWindow).mockReturnValue(win)
+  const app = render(<TermRail active/>)
+  openDev()
+  detachDev()
+  const floating = within(win.document.body)
+  const detached = floating.getByTestId('session').textContent
+  openDev()
+  fireEvent.doubleClick(button('검증'))
+  drop('개발', within(screen.getByRole('tabpanel')).getByTestId('session').closest('.termrail-leaf')!, 195, 50)
+  tabCommand('개발', '전체 닫기')
+  expect(screen.getByRole('dialog')).toHaveTextContent('작업 탭 2개와 연결 중이거나 연결된 터미널 3개')
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name:'닫기'}))
+  expect(screen.queryByRole('tab')).toBeNull()
+  expect(ssh.close).toHaveBeenCalledTimes(3)
+  expect(ssh.close).not.toHaveBeenCalledWith(detached)
+
+  openDev()
+  const main = screen.getByTestId('session').textContent
+  app.rerender(<TermRail active={false}/>)
+  fireEvent.contextMenu(floating.getByRole('tab', {name:'개발'}))
+  fireEvent.click(floating.getByRole('menuitem', {name:'전체 닫기'}))
+  expect(floating.getByRole('dialog')).toHaveTextContent('작업 탭 1개와 연결 중이거나 연결된 터미널 1개')
+  fireEvent.click(within(floating.getByRole('dialog')).getByRole('button', {name:'닫기'}))
+  expect(win.close).toHaveBeenCalledOnce()
+  expect(ssh.close).toHaveBeenCalledWith(detached)
+  app.rerender(<TermRail active/>)
+  expect(screen.getByTestId('session')).toHaveTextContent(main!)
 })
 
 it('counts only live connections when closing a split and preserves the saved layout', async () => {
@@ -278,7 +313,8 @@ it('counts only live connections when closing a split and preserves the saved la
   fireEvent.click(button('배치'))
   expect(await screen.findByRole('alert')).toHaveTextContent('SSH 연결을 시작할 수 없습니다.')
   tabCommand('작업 1 · 2', '작업 탭 닫기')
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('dialog')).toHaveTextContent('연결 중이거나 연결된 터미널 1개')
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'닫기'}))
   expect(screen.queryByRole('tab')).toBeNull()
   expect(ssh.close).toHaveBeenCalledTimes(2)
   fireEvent.click(button('배치'))

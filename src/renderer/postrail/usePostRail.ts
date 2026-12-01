@@ -73,17 +73,17 @@ export function usePostRail(enabled: boolean) {
     } catch(e) {report(e);return null}
   },[api,clearError,report])
   const start = useCallback(async(request:PrRequest,environmentId:string,count:string)=>{
-    if (!api||starting.current) return false
+    if (!api||starting.current) return null
     const attemptId = crypto.randomUUID()
     const sameScope = (error:PrSendError) => error.requestId === request.id && error.environmentId === environmentId
     const clearFallback = () => setUnreported(previous => previous.some(sameScope) ? previous.filter(error => !sameScope(error)) : previous)
     starting.current=true;setSubmittingRequestId(request.id);clearError()
     try {
       const started=await api.start({request,environmentId,count,attemptId})
-      if (!started) return false
+      if (!started) return null
       clearFallback()
       await readRun().catch(report)
-      return true
+      return started.runId
     } catch {
       try {
         // Main keeps the first diagnosis for this attempt. A rejected IPC call may
@@ -96,7 +96,7 @@ export function usePostRail(enabled: boolean) {
           requestId:request.id, environmentId, preflight:false, message:'PostRail에서 전송 요청의 처리 여부를 확인할 수 없습니다.',
         }])
       }
-      return false
+      return null
     } finally {starting.current=false;setSubmittingRequestId(null)}
   },[api,readRun,clearError,report])
   const stop = useCallback(async()=>{

@@ -8,13 +8,16 @@ test('renderer has no Node/raw IPC and malformed inputs never reach storage', as
     sharingKeys: Object.keys(window.timelineSharing!),
     nodeKeys: Object.keys(window.workrailNodeManagement!),
     postRailKeys: Object.keys(window.postRail!),
+    termWindowKeys: Object.keys(window.workrailTermWindow!),
   }))
   expect(shape.node).toBe('undefined')
   expect(shape.keys.sort()).toEqual(['getStatus','getSnapshot','createProject','updateProject','deleteProject','createSchedule','updateSchedule','deleteSchedule','updateScheduleReminder'].sort())
   expect(shape.keys).not.toContain('invoke')
   expect(shape.sharingKeys.sort()).toEqual(['switchRole','getDormantData','savePersonalHolidays','saveHolidays','getState','configureHost','setHosting','connect','confirmHost','approve','saveDevice','deleteDevice','revokeDevice','saveProject','saveReminder','sync','disconnect','acknowledgeSettings','setChangeNotifications','retryChangeNotifications','acknowledgeChange','onChange'].sort())
   expect(shape.nodeKeys.sort()).toEqual(['selectEnvironment','startEnvironment','cancelOperation','getState','refreshCatalog','installManager','install','use','removeStandalone','openMaintenance','openManagerFolder','openManagerRelease','onChange'].sort())
-  expect(shape.postRailKeys.sort()).toEqual(['chooseFile','clearConsole','consoleSince','invalidDraft','read','state','mutate','logout','start','stop','page','detail','onChange'].sort())
+  expect(shape.postRailKeys.sort()).toEqual(['applyImport','cancelImport','chooseFile','clearConsole','consoleSince','exportLibrary','invalidDraft','read','state','mutate','logout','previewImport','start','stop','page','detail','onChange'].sort())
+  expect(shape.termWindowKeys.sort()).toEqual(['prepare','readPaste'])
+  expect(await d.page.evaluate(() => window.workrailTermWindow!.readPaste(''))).toBeNull()
   const unconfirmed=await d.page.evaluate(()=>window.timelineSharing!.switchRole({role:'host',confirmed:false} as never))
   expect(unconfirmed).toMatchObject({ok:false,error:{code:'VALIDATION_ERROR'}})
   const sandbox = await d.app.evaluate(({app,BrowserWindow})=>({disabled:app.commandLine.hasSwitch('no-sandbox'),renderer:(BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/index.html'))!.webContents as unknown as {getLastWebPreferences():{sandbox?:boolean}}).getLastWebPreferences().sandbox}))

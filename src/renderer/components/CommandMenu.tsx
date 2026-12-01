@@ -6,19 +6,21 @@ export function CommandMenu({menu, dismiss}: {menu: CommandMenuState; dismiss: (
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = ref.current!
+    const doc = element.ownerDocument
+    const viewport = doc.defaultView!
     const bounds = element.getBoundingClientRect()
-    element.style.left = Math.max(0, Math.min(menu.x, innerWidth - bounds.width)) + 'px'
-    element.style.top = Math.max(0, Math.min(menu.y, innerHeight - bounds.height)) + 'px'
+    element.style.left = Math.max(0, Math.min(menu.x, viewport.innerWidth - bounds.width)) + 'px'
+    element.style.top = Math.max(0, Math.min(menu.y, viewport.innerHeight - bounds.height)) + 'px'
     element.querySelector('button')?.focus()
     const outside = (event: PointerEvent) => {if (!element.contains(event.target as Node)) dismiss()}
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    doc.addEventListener('pointerdown', outside)
+    return () => doc.removeEventListener('pointerdown', outside)
   }, [menu])
   return <div className="workrail-command-menu" role="menu" aria-label={menu.label ?? '작업 메뉴'} ref={ref}
     onBlur={e => {if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) dismiss()}}
     onKeyDown={e => {
       const buttons = [...e.currentTarget.querySelectorAll('button')]
-      const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+      const index = buttons.indexOf(e.currentTarget.ownerDocument.activeElement as HTMLButtonElement)
       if (e.key === 'Escape') {e.preventDefault(); e.stopPropagation(); dismiss(); menu.anchor.focus(); return}
       const next = e.key === 'ArrowDown' ? (index + 1) % buttons.length
         : e.key === 'ArrowUp' ? (index + buttons.length - 1) % buttons.length

@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import type {BrowserWindow, IpcMainInvokeEvent} from 'electron'
@@ -11,7 +11,7 @@ const electron = vi.hoisted(() => ({
   ipcMain:{handle:vi.fn(), removeHandler:vi.fn()},
   safeStorage:{isEncryptionAvailable:()=>false},
   session:{fromPartition:vi.fn()},
-  dialog:{showMessageBox:vi.fn(),showOpenDialog:vi.fn()},
+  dialog:{showMessageBox:vi.fn(),showOpenDialog:vi.fn(),showSaveDialog:vi.fn()},
 }))
 vi.mock('electron', () => electron)
 const frame = {url:'file:///app/index.html'}
@@ -43,12 +43,69 @@ describe('PostRail IPC', () => {
   })
   async function setup() {
     const library = await invoke('mutate', {type:'env.save', environment:{
-      id:'', name:'개발', variables:{}, apiOrigin:'', loginUrl:'', loginHeaders:{},
+      id:'', name:'개발', skipCertificateVerification:false, variables:{}, apiOrigin:'', loginUrl:'', loginHeaders:{},
       loginBody:'', tokenPath:'token', tokenHeader:'Authorization', tokenPrefix:'Bearer ',
     }}) as PrLibrary
     const saved = await invoke('mutate', {type:'request.save', request}) as PrLibrary
     return {request:saved.requests[0], environmentId:library.environmentId!, count:'1'}
   }
+
+  it('moves saved library definitions through native JSON dialogs and compares counters before updating duplicates', async () => {
+    const {request:saved,environmentId} = await setup()
+    const env = (await invoke('read') as PrLibrary).environments[0]
+    await invoke('mutate',{type:'env.save', environment:{...env,variables:{password:'fixture-secret'}}})
+    const group = (await invoke('mutate',{type:'group.save',name:'QA'}) as PrLibrary).groups[0]
+    const path = join(dir,'fixture.bin')
+    writeFileSync(path,'fixture bytes outside JSON')
+    electron.dialog.showOpenDialog.mockResolvedValue({canceled:false,filePaths:[path]})
+    const binaryFile = await invoke('chooseFile',saved.id)
+    await invoke('mutate',{type:'request.save', request:{...saved,groupId:group.id,method:'POST',bodyMode:'binary',binaryFile,savedRepeatCount:'2'}})
+    const transfer = join(dir,'postrail.json')
+    electron.dialog.showSaveDialog.mockResolvedValue({canceled:false,filePath:transfer})
+    await invoke('exportLibrary')
+    const json = readFileSync(transfer,'utf8')
+    expect(json).toContain('fixture-secret')
+    expect(json).toContain(JSON.stringify(path))
+    expect(json).not.toContain('fixture bytes outside JSON')
+    await invoke('mutate',{type:'group.delete',id:group.id})
+    await invoke('mutate',{type:'group.save',name:'QA'})
+    await invoke('mutate',{type:'request.delete',id:saved.id})
+    await invoke('mutate',{type:'env.delete',id:environmentId})
+    electron.dialog.showOpenDialog.mockResolvedValue({canceled:false,filePaths:[transfer]})
+    const canceled = await invoke('previewImport') as {token:string}
+    await invoke('cancelImport',canceled.token)
+    await expect(invoke('applyImport',canceled.token,[])).rejects.toThrow()
+    expect((await invoke('read') as PrLibrary).requests).toHaveLength(0)
+
+    const preview = await invoke('previewImport') as {token:string}
+    await invoke('applyImport',preview.token,[])
+    const restored = await invoke('read') as PrLibrary
+    expect(restored.groups.filter(g=>g.name==='QA')).toHaveLength(2)
+    expect(restored.environmentId).toBe(environmentId)
+    expect(restored.environments[0].variables.password).toBe('fixture-secret')
+    expect(restored.requests[0]).toMatchObject({id:saved.id,groupId:group.id,binaryFile,savedRepeatCount:'2'})
+    const doc = JSON.parse(json)
+    doc.requests[0].nextIndex = '13'
+    const index = doc.requests[0].repeatVariables?.find((row:{name:string})=>row.name==='index')
+    if (index) index.next = '13'
+    writeFileSync(transfer,JSON.stringify(doc))
+    type Preview = {token:string,rows:{kind:string,id:string,existing:boolean,localNext?:unknown,fileNext?:unknown}[]}
+    const again = await invoke('previewImport') as Preview
+    expect(again.rows.find(r=>r.id===saved.id)).toMatchObject({existing:true,localNext:[{name:'index',next:'1'}],fileNext:[{name:'index',next:'13'}]})
+    await invoke('applyImport',again.token,[])
+    expect((await invoke('read') as PrLibrary).requests[0].nextIndex).toBe('1')
+    const stale = await invoke('previewImport') as Preview
+    await invoke('mutate',{type:'request.metadata',id:saved.id,name:'changed'})
+    await expect(invoke('applyImport',stale.token,[{kind:'request',id:saved.id}])).rejects.toThrow()
+    const latest = await invoke('previewImport') as Preview
+    await invoke('applyImport',latest.token,[{kind:'request',id:saved.id}])
+    expect((await invoke('read') as PrLibrary).requests).toMatchObject([{id:saved.id,name:saved.name,nextIndex:'13'}])
+    doc.requests[0].groupId = 'missing-group'
+    writeFileSync(transfer,JSON.stringify(doc))
+    const invalid = await invoke('previewImport') as {token:string,errors:string[]}
+    expect(invalid.errors.length).toBeGreaterThan(0)
+    await expect(invoke('applyImport',invalid.token,[])).rejects.toThrow()
+  })
 
   it('rejects other frames and blocked changes before opening a network session', async () => {
     blocked = true

@@ -1,3 +1,4 @@
+import type {PostRailTransferApi} from './postrail-transfer'
 import type {PrConsoleLine, PrDraftProblem} from './postrail-console'
 import type {PrFile, PrLibrary, PrMethod, PrMutation} from './postrail'
 import type {PrDetail, PrRow, PrRunState, PrStart} from './postrail-run'
@@ -6,7 +7,7 @@ export const postRailChannel = 'postrail:command'
 export const postRailChanged = 'postrail:changed'
 export type PostRailChange = 'library' | 'run'
 
-export interface PostRailApi {
+export interface PostRailApi extends PostRailTransferApi {
   read(): Promise<PrLibrary>
   chooseFile(requestId:string, retainedIds?:string[]):Promise<PrFile|null>
   state(): Promise<PrRunState>

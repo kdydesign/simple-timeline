@@ -1,39 +1,35 @@
-import {memo, useRef, type ReactNode, type AriaAttributes} from 'react'
+import {memo, type ReactNode} from 'react'
 
-/** Highlight only the presentation layer. Both the editor and clipboard retain the original text. */
-export const JsonText = memo(function JsonText({text, templates = false}: {text:string, templates?:boolean}) {
-  if (text.length > 65536) return <>{text}</>
+export function templateText(text:string) {
+  if (!text.includes('${')) return text
+  return text.split(/(\$\{[^{}\n]*\})/g).map((part,i)=>
+    i%2 ? <span key={i} className="pr-json-variable" data-variable={part.slice(2,-1)}>{part}</span> : part)
+}
+
+/** Paint incomplete JSON as typed. The editor and clipboard retain the original text. */
+export const JsonText = memo(function JsonText({text, templates}: {text:string, templates?:'values'|'all'}) {
+  const color=text.length<=65536
+  if (!color && (!templates || !text.includes('${'))) return <>{text}</>
+  if (!color && templates==='all') return <>{templateText(text)}</>
   const parts: ReactNode[] = []
-  const tokens = /"(?:\\[^\n]|[^"\\\n])*"?|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g
+  const tokens = /"(?:\\[^\n]|[^"\\\n])*"?|\$\{[^{}\n]*\}|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g
   let end = 0
+  const literal=(s:string)=>templates==='all' ? templateText(s) : s
   for (const match of text.matchAll(tokens)) {
     const token = match[0]
-    parts.push(text.slice(end, match.index))
+    if (!color && !token.includes('${')) continue
+    parts.push(literal(text.slice(end, match.index)))
     end = match.index + token.length
+    if (token.startsWith('${')) {parts.push(literal(token));continue}
     let kind: string
     let content: ReactNode = token
     if (token.startsWith('"')) {
       kind = token.endsWith('"') && /^\s*:/.test(text.slice(end)) ? 'key' : 'string'
-      if (templates && kind === 'string' && token.includes('${')) {
-        content = token.split(/(\$\{[^{}"\s]+\})/g).map((part, i) =>
-          i % 2 ? <span className="pr-json-variable" key={i}>{part}</span> : part)
-      }
+      if (templates && (kind === 'string' || templates==='all')) content=templateText(token)
     } else {
       kind = token === 'null' ? 'null' : /^(true|false)$/.test(token) ? 'boolean' : 'number'
     }
-    parts.push(<span key={match.index} className={'pr-json-' + kind}>{content}</span>)
+    parts.push(<span key={match.index} className={color ? 'pr-json-' + kind : undefined}>{content}</span>)
   }
-  return <>{parts}{text.slice(end)}</>
+  return <>{parts}{literal(text.slice(end))}</>
 })
-
-export function BodyEditor({value, onChange, ...field}: {value:string, onChange:(value:string)=>void, id:string}
-    & Pick<AriaAttributes,'aria-invalid'|'aria-describedby'>) {
-  const ink = useRef<HTMLPreElement>(null)
-  return <div className="pr-body-editor">
-    <pre aria-hidden="true" ref={ink}><JsonText text={value} templates/></pre>
-    <textarea {...field} className="pr-scroll" aria-label="JSON 요청 본문" value={value} wrap="off" spellCheck={false}
-      onChange={e=>onChange(e.target.value)} onScroll={e=>{
-        if (ink.current) ink.current.style.transform = `translate(${-e.currentTarget.scrollLeft}px, ${-e.currentTarget.scrollTop}px)`
-      }}/>
-  </div>
-}

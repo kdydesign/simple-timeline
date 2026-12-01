@@ -34,11 +34,11 @@ async function fixture(serve: (url: string, body: string, req: IncomingMessage, 
   const reservations: string[] = []
   const store = {
     read: () => ({ environments:[environment], requests:[request], groups:[], environmentId:'e' }),
-    reserveIndex: () => {
+    reserveVariables: () => {
       const value = request.nextIndex
       reservations.push(value)
       request.nextIndex = String(BigInt(value) + 1n)
-      return value
+      return {index:value}
     },
   }
   const fetchForEnvironment = vi.fn((_env:PrEnv) => fetch)
@@ -595,7 +595,7 @@ it('logs the transport code and message before a response for both login and mai
   const f = await fixture((_url,_body,_req,res)=>res.end())
   const runner = new PostRailRunner({
     read:()=>({requests:[f.request],environments:[f.environment],groups:[],environmentId:'e'}),
-    reserveIndex:()=>'1',
+    reserveVariables:()=>({index:'1'}),
   },()=>async()=>{throw new TypeError('fetch failed',{cause:Object.assign(new Error('connection lost at /tmp/PRIVATE_PATH refused'),{code:'ECONNRESET'})})})
   cleanup.push(()=>runner.shutdown())
   for (const useAuth of [false,true]) {
@@ -643,7 +643,7 @@ it('retains HTTP status and sanitized stream error after headers for login and A
   const f = await fixture((_url,_body,_req,res)=>res.end())
   const runner = new PostRailRunner({
     read:()=>({requests:[f.request],environments:[f.environment],groups:[],environmentId:'e'}),
-    reserveIndex:()=>'1',
+    reserveVariables:()=>({index:'1'}),
   },()=>async()=>new Response(new ReadableStream({start(controller) {
     controller.error(Object.assign(new Error("socket '/tmp/private dir/PRIVATE_SOCKET' reset by peer"),{code:'ECONNRESET'}))
   }}),{status:502}))
@@ -656,4 +656,32 @@ it('retains HTTP status and sanitized stream error after headers for login and A
     expect(lines.at(-2)?.text).toContain('HTTP 502')
     expect(lines.at(-1)?.text).toBe("ECONNRESET · socket '••••' reset by peer")
   }
+})
+
+
+it('resolves inherited and overridden authentication at send time against the selected environment', async () => {
+  const sent:(string|undefined)[]=[]
+  const f=await fixture((url,_body,req,res)=>{
+    if (url==='/login') return void res.end('{"data":{"token":"fixture-token"}}')
+    sent.push(req.headers.authorization)
+    res.end('ok')
+  })
+  f.environment.apiOrigin=''
+  for (const enabled of [true,false]) {
+    f.environment.defaultUseAuth=enabled
+    for (const authMode of ['inherit','environment','none'] as const) {
+      f.runner.start({...f.input,request:{...f.request,useAuth:false,authMode}})
+      await f.finish()
+    }
+  }
+  expect(sent).toEqual(['Bearer fixture-token','Bearer fixture-token',undefined,undefined,'Bearer fixture-token',undefined])
+  f.environment.defaultUseAuth=true
+  f.environment.loginUrl=''
+  expect(()=>f.runner.start({...f.input,request:{...f.request,authMode:'inherit'}})).toThrow('로그인 URL')
+  expect(f.reservations).toHaveLength(6)
+  f.environment.defaultUseAuth=false
+  f.runner.start({...f.input,request:{...f.request,authMode:'inherit'}})
+  expect(await f.finish()).toMatchObject({phase:'completed',failed:'0'})
+  expect(sent).toHaveLength(7)
+  expect(sent.at(-1)).toBeUndefined()
 })

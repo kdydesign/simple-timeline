@@ -1,5 +1,5 @@
 import type {PrSendError} from './postrail-console'
-import type { PrRequest } from './postrail'
+import type { PrRequest, PrRepeatVariable } from './postrail'
 
 export interface PrStart {
   attemptId?: string
@@ -45,14 +45,44 @@ export function postRailBusy(phase: PrPhase) {
 export function validPostRailCount(count: string) {
   return typeof count === 'string' && /^[1-9]\d*$/.test(count)
 }
-export function usesPostRailIndex(request: Pick<PrRequest, 'method' | 'body' | 'bodyMode'>) {
-  if (request.method !== 'POST' || (request.bodyMode ?? 'json') !== 'json' || !request.body.includes('${index}') && !request.body.includes('\\')) return false
-  let found = false
-  try {
-    JSON.parse(request.body, (_key, value) => {
-      if (typeof value === 'string' && value.includes('${index}')) found = true
-      return value
-    })
-  } catch { /* The editor also calls this while JSON is incomplete. */ }
-  return found
+export function validPostRailNumber(value:unknown): value is string {
+  return typeof value==='string' && /^(?:0|-?[1-9]\d*)$/.test(value)
+}
+
+export function postRailRepeatVariables(request:Pick<PrRequest,'repeatVariables'|'nextIndex'>):PrRepeatVariable[] {
+  return request.repeatVariables ?? [{name:'index',next:request.nextIndex}]
+}
+
+export function repeatVariablesError(rows:PrRepeatVariable[]) {
+  if (!Array.isArray(rows) || !rows.some(row=>row?.name==='index')) return 'index 반복 키가 필요합니다.'
+  const names=new Set<string>()
+  for (const row of rows) {
+    if (!row || typeof row.name!=='string' || !row.name || row.name!==row.name.trim() || /[{}\r\n]/.test(row.name)) return '반복 키 이름을 확인하세요.'
+    if (names.has(row.name)) return '반복 키 이름이 중복됩니다.'
+    if (!validPostRailNumber(row.next)) return '다음 번호에 정수를 입력하세요.'
+    names.add(row.name)
+  }
+  return ''
+}
+
+export function usesPostRailIndex(request:Pick<PrRequest,'method'|'body'|'bodyMode'|'rawBody'|'parts'|'formRows'>) {
+  if (request.method!=='POST') return false
+  const hasIndex=(text:string)=>text.includes('${index}')
+  switch (request.bodyMode ?? 'json') {
+    case 'raw': return hasIndex(request.rawBody ?? '')
+    case 'urlencoded': return !!request.formRows?.some(row=>row.enabled && hasIndex(row.value))
+    case 'multipart': return !!request.parts?.some(row=>row.enabled && row.kind==='text' && hasIndex(row.value))
+    case 'json': {
+      if (!hasIndex(request.body) && !request.body.includes('\\')) return false
+      let found=false
+      try {
+        JSON.parse(request.body, (_key,value)=>{
+          if (typeof value==='string' && hasIndex(value)) found=true
+          return value
+        })
+      } catch { /* The editor also calls this while JSON is incomplete. */ }
+      return found
+    }
+    default: return false
+  }
 }

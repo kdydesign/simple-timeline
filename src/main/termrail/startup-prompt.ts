@@ -1,6 +1,8 @@
 // A conventional PS1 can also be identified by its SSH login on TermRail.
 const conventionalPrompt = /^(?:[\w.-]+@[\w.-]+:[~/][\p{L}\p{N}._~+/-]*|\[[\w.-]+@[\w.-]+ [\p{L}\p{N}._~+/-]+\])[$#] /u
 
+const bareShellPrompt = /^# ?$/u
+
 const maxLine = 4096
 const maxOutput = 1024 * 1024
 
@@ -77,7 +79,7 @@ export class StartupPrompt {
     if (equipment && (this.phase === 'output' || this.phase === 'readline')) {
       if (this.initial || equipment === this.session?.equipmentPrompt) this.phase = 'ready'
       else this.manual = true
-    } else if (this.session?.shellOnly && /^# ?$/u.test(this.line) && (this.phase === 'output' || this.phase === 'readline')) {
+    } else if (this.session?.shellOnly && bareShellPrompt.test(this.line) && (this.phase === 'output' || this.phase === 'readline')) {
       this.phase = 'ready'
     } else if ((this.phase === 'output' || (this.phase === 'readline' && this.session?.shellOnly)) &&
         this.matchesLoginPrompt()) this.phase = 'ready'
@@ -109,7 +111,7 @@ export class StartupPrompt {
     return host ? host + prompt.at(-1) : prompt
   }
 
-  get bareShell() { return this.phase === 'ready' && /^# ?$/u.test(this.line) }
+  get bareShell() { return this.phase === 'ready' && bareShellPrompt.test(this.line) }
 
   private mayCompleteEquipmentPrompt(): boolean {
     // A named CLI prompt may be split between '#' and '>'. A newline closes the line.
@@ -161,6 +163,11 @@ export class StartupPrompt {
         else this.sequence += char
         return
       case 'text':
+        // Before confirmation, a bare '#' is only a candidate. More text or a
+        // newline can reveal a banner line before the real working prompt.
+        const provisionalHash = this.initial && this.session?.shellOnly &&
+          this.phase !== 'semantic' && bareShellPrompt.test(this.line)
+        if (provisionalHash) this.phase = 'output'
         if (char === '\x1b') this.control = 'escape'
         else if (char === '\r' || char === '\n') {
           // A packet may split the optional space following an appliance's '>' from its prompt.
@@ -169,7 +176,7 @@ export class StartupPrompt {
           if (this.phase === 'output' && echo) {
             if (char === '\n') this.submitted = true
             else this.echoAwaitingLf = true
-          } else if (this.phase !== 'output' || this.requiresHandoff()) this.manual = true
+          } else if (this.phase !== 'output' || (!provisionalHash && this.requiresHandoff())) this.manual = true
           // Only the first output line can be the command echo.
           this.expectedEcho = undefined
           this.line = ''

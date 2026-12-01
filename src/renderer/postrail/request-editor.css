@@ -18,13 +18,9 @@
 }
 .pr-request-pane .pr-content {gap:4px;padding:7px 12px}
 .pr-request-pane :is(.pr-body-settings,.pr-modes,.pr-error) {flex:none}
-.pr-content > :is(.pr-field-list,.pr-body-editor,.pr-raw-editor) {contain:size}
-.pr-request-pane :is(.pr-body-editor,.pr-raw-editor) {flex:1 1 0;min-height:32px}
-.pr-request-pane .pr-body-editor .pr-json-variable {color:#ffa9ad}
+.pr-content > :is(.pr-field-list,.pr-raw-editor) {contain:size}
+.pr-request-pane .pr-raw-editor {flex:1 1 0;min-height:32px}
 .pr-raw-editor.pr-template > textarea {height:100%;resize:none;overscroll-behavior:contain}
-/* The mirror needs the same native scrollbar gutters to reach the last column and line. */
-.pr-raw-editor .pr-template-ink {overflow:auto}
-.pr-raw-editor .pr-template-ink::-webkit-scrollbar {visibility:hidden}
 .pr-field-list {flex:1 1 0;min-height:30px;min-width:0;overflow:auto}
 .pr-path-field + .pr-path-field {margin-top:4px}
 .pr-param-row {display:grid;min-width:275px;grid-template-columns:28px minmax(76px,2fr) minmax(90px,3fr) 24px;align-items:center;gap:6px}
@@ -47,3 +43,9 @@
 .postrail-workspace[data-pointer-focus="true"] :is(.pr-address,.pr-request-pane) :is(input,textarea):focus {outline:none;box-shadow:none}
 .postrail-workspace:not([data-pointer-focus="true"]) .pr-request-pane :is(input,textarea,button):focus-visible,
 .postrail-workspace:not([data-pointer-focus="true"]) .pr-address :is(input,button):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.pr-counter-settings {grid-column:1/-1;margin-top:4px;font-size:11px;color:var(--muted)}
+.pr-counter-rows {max-height:clamp(42px,12vh,100px);overflow:auto}
+.pr-counter-row,.pr-counter-row label {display:flex;align-items:center;gap:5px}
+.pr-counter-row {gap:10px;margin-bottom:2px}
+.pr-counter-row input {width:clamp(60px,14vw,150px);min-width:0;padding:2px 5px;font:12px var(--pr-code-font)}
+.pr-counter-settings > button {font-size:11px}

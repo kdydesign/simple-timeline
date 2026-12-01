@@ -1,13 +1,35 @@
+import type {PortableLibrary, PortableRequest} from './transfer'
+import {postRailRepeatVariables, repeatVariablesError, validPostRailNumber} from '../../shared/postrail-run'
+import type {PrRepeatVariable} from '../../shared/postrail'
 import {requestOptions} from './request-options'
 import {randomUUID} from 'node:crypto'
-import {environmentLoginErrors} from '../../shared/postrail-environment'
+import {environmentLoginErrors,validPostRailAuthMode} from '../../shared/postrail-environment'
 import {closeSync, constants, fstatSync, mkdirSync, openAsBlob, openSync} from 'node:fs'
-import {basename, join} from 'node:path'
+import {basename, isAbsolute, join, posix, win32} from 'node:path'
 import {DatabaseSync, type SQLOutputValue} from 'node:sqlite'
 import {postRailCopyName, type PrEnv, type PrEnvSave, type PrFile, type PrLibrary, type PrMutation, type PrRequest} from '../../shared/postrail'
 
 export class PostRailStoreError extends Error {
   readonly name = 'PostRailStoreError'
+}
+
+export function portableFileName(path:string) {
+  const drive = /^[a-z]:[/\\]/i
+  const network = /^\\\\[^?.\\][^\\]*\\[^\\]+\\/
+  const extended = /^\\\\\?\\(?:[a-z]:\\|UNC\\[^\\]+\\[^\\]+\\)/i
+  if (drive.test(path) || network.test(path) || extended.test(path)) return win32.basename(path)
+  return posix.isAbsolute(path) ? posix.basename(path) : ''
+}
+
+function checkRegularFile(path:string) {
+  let fd:number
+  try {fd = openSync(path,constants.O_RDONLY | constants.O_NONBLOCK)}
+  catch {throw new PostRailStoreError('첨부 파일을 다시 선택하세요.')}
+  try {
+    if (!fstatSync(fd).isFile()) throw new PostRailStoreError('첨부 파일을 다시 선택하세요.')
+  } finally {
+    closeSync(fd)
+  }
 }
 
 interface PasswordProtector {
@@ -56,29 +78,31 @@ function stringMap(value: unknown): Record<string, string> {
   return Object.fromEntries(entries)
 }
 
-function requestDefinition(request: PrRequest) {
+export function requestDefinition(request: PrRequest) {
   const {method, timeoutMs} = request
   if (!['GET','POST','DELETE'].includes(method)) throw new PostRailStoreError('HTTP 메서드를 확인하세요.')
   if (timeoutMs !== null && (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647)) {
     throw new PostRailStoreError('응답 대기 시간을 확인하세요.')
   }
+  if (request.authMode!==undefined && !validPostRailAuthMode(request.authMode)) throw new PostRailStoreError('요청 인증 설정을 확인하세요.')
   const options = requestOptions(request)
   const headers = options.headerRows
     ? Object.fromEntries(options.headerRows.filter(row => row.enabled).map(row => [row.name,row.value]))
     : stringMap(request.headers)
   return {
     ...options, name:required(request.name), method, url:required(request.url), headers,
-    body:text(request.body), useAuth:bool(request.useAuth), timeoutMs, favorite:bool(request.favorite),
+    body:text(request.body), useAuth:bool(request.useAuth), ...(request.authMode && {authMode:request.authMode}), timeoutMs, favorite:bool(request.favorite),
   }
 }
 
-function envDefinition(env: PrEnv) {
+export function envDefinition(env: PrEnv) {
   const variables = stringMap(env.variables)
   if (Object.hasOwn(variables,'index')) throw new PostRailStoreError('index는 예약된 변수 이름입니다.')
   return {
     name:required(env.name), variables, apiOrigin:text(env.apiOrigin), loginUrl:text(env.loginUrl),
     loginHeaders:stringMap(env.loginHeaders), loginBody:text(env.loginBody), tokenPath:text(env.tokenPath),
     tokenHeader:text(env.tokenHeader), tokenPrefix:text(env.tokenPrefix),
+    defaultUseAuth:env.defaultUseAuth === undefined ? true : bool(env.defaultUseAuth),
     skipCertificateVerification:env.skipCertificateVerification === undefined ? false : bool(env.skipCertificateVerification),
   }
 }
@@ -100,12 +124,16 @@ function reconcilePendingPassword(variables: Record<string,string>, stored: Row,
 }
 
 function readRequest(row: Row): PrRequest {
-  return {...requestDefinition(JSON.parse(text(row.definition))), id:text(row.id),
-    groupId:row.group_id === null ? null : text(row.group_id), nextIndex:decimal(row.next_index)}
+  const definition=requestDefinition(JSON.parse(text(row.definition)))
+  const nextIndex=decimal(row.next_index)
+  // Older versions advance only this column. Keep it authoritative when reopening their data.
+  const index=definition.repeatVariables?.find(variable=>variable.name==='index')
+  if (index) index.next=nextIndex
+  return {...definition,id:text(row.id),groupId:row.group_id===null ? null : text(row.group_id),nextIndex}
 }
 
 function decimal(value: unknown): string {
-  if (typeof value !== 'string' || !/^[1-9]\d*$/u.test(value)) throw new PostRailStoreError('저장된 다음 번호를 읽을 수 없습니다.')
+  if (!validPostRailNumber(value)) throw new PostRailStoreError('저장된 다음 번호를 읽을 수 없습니다.')
   return value
 }
 
@@ -199,6 +227,56 @@ export class PostRailStore {
     return library
   }
 
+  private transferSnapshot():PortableLibrary {
+    const library = this.readSnapshot()
+    const paths = new Map<string,Map<string,string>>()
+    for (const row of this.db.prepare('SELECT request_id, id, path FROM request_files').all()) {
+      const requestId = text(row.request_id)
+      const files = paths.get(requestId) ?? new Map<string,string>()
+      files.set(text(row.id),text(row.path))
+      paths.set(requestId,files)
+    }
+    const requests:PortableRequest[] = library.requests.map(request => {
+      const files = [request.binaryFile,...(request.parts ?? []).map(part=>part.file)].filter((f):f is PrFile=>!!f)
+      const distinct = new Map(files.map(file=>[file.id,file]))
+      const attachments = Array.from(distinct.values(),file=>({...file,path:text(paths.get(request.id)?.get(file.id))}))
+      return {...request,attachments}
+    })
+    return {...library,requests}
+  }
+
+  readTransfer():PortableLibrary {
+    this.migratePasswords()
+    return this.transaction('BEGIN',()=>this.transferSnapshot())
+  }
+
+  importLibrary(select:(current:PortableLibrary)=>PortableLibrary) {
+    this.migratePasswords()
+    const changes = this.transaction('BEGIN IMMEDIATE',()=>{
+      const changes = select(this.transferSnapshot())
+      const group = this.db.prepare('INSERT INTO groups VALUES (?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name')
+      for (const item of changes.groups) group.run(item.id,item.name)
+      const env = this.db.prepare(`INSERT INTO environments (id,definition) VALUES (?,?)
+        ON CONFLICT(id) DO UPDATE SET definition=excluded.definition, ciphertext=NULL`)
+      for (const item of changes.environments) env.run(item.id,JSON.stringify(envDefinition(item)))
+      const request = this.db.prepare(`INSERT INTO requests (id,group_id,definition,next_index) VALUES (?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET group_id=excluded.group_id, definition=excluded.definition, next_index=excluded.next_index`)
+      const clearFiles = this.db.prepare('DELETE FROM request_files WHERE request_id=?')
+      const saveFile = this.db.prepare('INSERT INTO request_files (request_id,id,path) VALUES (?,?,?)')
+      for (const item of changes.requests) {
+        request.run(item.id,item.groupId,JSON.stringify(requestDefinition(item)),item.nextIndex)
+        clearFiles.run(item.id)
+        for (const file of item.attachments) saveFile.run(item.id,file.id,file.path)
+      }
+      if (changes.environmentId !== null) {
+        this.db.prepare('UPDATE selection SET environment_id=? WHERE environment_id IS NULL').run(changes.environmentId)
+      }
+      return changes
+    })
+    for (const request of changes.requests) this.pickedFiles.delete(request.id)
+    return changes
+  }
+
   private apply(cmd: PrMutation): (() => void) | undefined {
     switch (cmd.type) {
       case 'group.save': {
@@ -215,7 +293,11 @@ export class PostRailStore {
         break
       case 'request.save':
         return this.saveRequest(cmd.request, cmd.request.id === '' ? cmd.copyFilesFrom : undefined)
+      case 'request.repeat':
+        this.editRepeatVariables(cmd.id,cmd.variables,cmd.baseRepeatVariables)
+        break
       case 'request.content': {
+        if (cmd.baseRepeatVariables!==undefined) this.editRepeatVariables(cmd.request.id,cmd.request.repeatVariables!,cmd.baseRepeatVariables)
         const current = this.storedRequest(cmd.request.id)
         const edited = {...cmd.request, name:current.name, groupId:current.groupId}
         // A metadata URL edit supersedes the editor's older address and its parameter rows.
@@ -288,13 +370,17 @@ export class PostRailStore {
   }
 
   private saveRequest(request: PrRequest, copyFrom?:string) {
-    const definition = JSON.stringify(requestDefinition(request))
     const id = text(request.id)
+    // The runner owns committed counters. Only explicit counter edits can replace them.
+    let repeatVariables=id ? this.storedRequest(id).repeatVariables : request.repeatVariables
+    if (copyFrom) repeatVariables=repeatVariables?.map(row=>row.name==='index' ? {...row,next:'1'} : row)
+    const definition = JSON.stringify(requestDefinition({...request,repeatVariables}))
     const groupId = request.groupId === null ? null : text(request.groupId)
     if (groupId !== null) requireRow(this.db.prepare('SELECT id FROM groups WHERE id = ?').get(groupId))
     const destination = id || randomUUID()
     if (id === '') {
-      this.db.prepare('INSERT INTO requests (id, group_id, definition) VALUES (?, ?, ?)').run(destination, groupId, definition)
+      const nextIndex=repeatVariables?.find(row=>row.name==='index')?.next ?? '1'
+      this.db.prepare('INSERT INTO requests (id, group_id, definition, next_index) VALUES (?, ?, ?, ?)').run(destination, groupId, definition, nextIndex)
     } else {
       // The sidebar owns the star; a stale editor snapshot cannot undo that change.
       requireRow(this.db.prepare("UPDATE requests SET group_id = ?, definition = json_set(?, '$.favorite', definition -> '$.favorite') WHERE id = ? RETURNING id")
@@ -338,20 +424,19 @@ export class PostRailStore {
     this.requireFileOwner(requestId)
     const path=this.pickedFiles.get(requestId)?.get(file.id) ??
       this.db.prepare('SELECT path FROM request_files WHERE request_id = ? AND id = ?').get(requestId,file.id)?.path
-    if (typeof path!=='string' || basename(path)!==file.name) throw new PostRailStoreError('요청의 첨부 파일을 다시 선택하세요.')
+    if (typeof path!=='string' || (basename(path)!==file.name && portableFileName(path)!==file.name)) throw new PostRailStoreError('요청의 첨부 파일을 다시 선택하세요.')
     return path
   }
 
   openFile(requestId:string, file:PrFile):()=>Promise<Blob> {
     const path=this.filePath(requestId,file)
-    const fd = openSync(path,constants.O_RDONLY | constants.O_NONBLOCK)
-    try {
-      if (!fstatSync(fd).isFile()) throw new PostRailStoreError('첨부 파일을 다시 선택하세요.')
-    } finally {
-      closeSync(fd)
+    if (!isAbsolute(path) || (process.platform === 'win32' && path.startsWith('/'))) {
+      throw new PostRailStoreError('첨부 파일을 다시 선택하세요.')
     }
+    checkRegularFile(path)
     return () => {
       this.requireFileOwner(requestId)
+      checkRegularFile(path)
       return openAsBlob(path)
     }
   }
@@ -361,8 +446,9 @@ export class PostRailStore {
   }
 
   private saveEnvironment({environment:input, pendingPasswordBeforeEdit}: PrEnvSave, selectNew = true) {
-    const environment = envDefinition(input)
     const existingId = text(input.id)
+    const environment = envDefinition(!existingId && input.skipCertificateVerification===undefined
+      ? {...input,skipCertificateVerification:true} : input)
     const id = existingId || randomUUID()
     const stored = existingId ? requireRow(this.db.prepare(`SELECT ciphertext IS NOT NULL AS pending,
       json_extract(definition, '$.variables.password') AS password FROM environments WHERE id = ?`).get(id)) : undefined
@@ -378,14 +464,43 @@ export class PostRailStore {
     if (selectNew && !existingId) this.db.prepare('UPDATE selection SET environment_id = ? WHERE singleton = 1').run(id)
   }
 
-  reserveIndex(id: string): string {
+  private editRepeatVariables(id:string,rows:PrRepeatVariable[],base:PrRepeatVariable[]) {
+    const error=repeatVariablesError(rows) || repeatVariablesError(base)
+    if (error) throw new PostRailStoreError(error)
+    const current=postRailRepeatVariables(this.storedRequest(id))
+    const before=new Map(base.map(row=>[row.name,row.next]))
+    const after=new Map(rows.map(row=>[row.name,row.next]))
+    const latest=new Map(current.map(row=>[row.name,row.next]))
+    for (const key of new Set([...before.keys(),...after.keys()])) {
+      if (before.get(key)===after.get(key)) continue
+      if (before.get(key)!==latest.get(key)) throw new PostRailStoreError('다음 번호가 변경되었습니다. 최신 값을 확인한 뒤 다시 편집하세요.')
+      if (after.has(key)) latest.set(key,after.get(key)!)
+      else latest.delete(key)
+    }
+    this.writeRepeatVariables(id,[...latest].map(([name,next])=>({name,next})))
+  }
+
+  private writeRepeatVariables(id:string,rows:PrRepeatVariable[]) {
+    const nextIndex=rows.find(row=>row.name==='index')!.next
+    this.db.prepare("UPDATE requests SET next_index=?, definition=json_set(definition,'$.repeatVariables',json(?)) WHERE id=?")
+      .run(nextIndex,JSON.stringify(rows),id)
+  }
+
+  reserveVariables(id:string,names:string[]):Record<string,string> {
     return this.transaction('BEGIN IMMEDIATE', () => {
-      const row = requireRow(this.db.prepare('SELECT next_index FROM requests WHERE id = ?').get(text(id)))
-      const index = decimal(row.next_index)
-      this.db.prepare('UPDATE requests SET next_index = ? WHERE id = ?').run((BigInt(index) + 1n).toString(), id)
-      return index
+      const request=this.storedRequest(id)
+      const rows=postRailRepeatVariables(request)
+      const wanted=new Set(names)
+      const reserved=rows.filter(row=>wanted.has(row.name))
+      if (reserved.length!==wanted.size) throw new PostRailStoreError('요청의 반복 키가 변경되었습니다.')
+      const next=rows.map(row=>wanted.has(row.name) ? {...row,next:String(BigInt(row.next)+1n)} : row)
+      if (request.repeatVariables) this.writeRepeatVariables(id,next)
+      else this.db.prepare('UPDATE requests SET next_index=? WHERE id=?').run(next[0].next,id)
+      return Object.fromEntries(reserved.map(row=>[row.name,row.next]))
     })
   }
+
+  reserveIndex(id:string):string {return this.reserveVariables(id,['index']).index}
 
   close() {
     this.pickedFiles.clear()

@@ -62,6 +62,7 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       await dock.getByRole('button', {name:'PostRail', exact:true}).click()
       await page.getByRole('button', {name:'환경 관리', exact:true}).click()
       const environment = page.getByRole('dialog', {name:'환경 관리', exact:true})
+      await expect(environment.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})).toBeChecked()
       await environment.getByLabel('환경 이름').fill('로컬')
       await environment.getByRole('button', {name:'저장', exact:true}).click()
       await expect(environment).toBeHidden()
@@ -80,6 +81,13 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       await openSidebarMenu(page, requestMenu)
       await page.keyboard.press('Escape')
       await expect(requestMenu).toBeFocused()
+      await page.getByRole('button',{name:'보내기',exact:true}).click()
+      const authChoice=page.getByRole('group',{name:'이 요청의 인증'})
+      await expect(authChoice.getByRole('button',{name:'환경 설정 따르기'})).toHaveAttribute('aria-pressed','true')
+      await expect(page.getByText(/환경 로그인에 필요한 항목/)).toContainText('로그인 URL')
+      expect(received).toHaveLength(0)
+      await authChoice.getByRole('button',{name:'인증 없음'}).click()
+      await expect(page.getByLabel('현재 적용 결과')).toContainText('로컬 · 인증 없음')
       await page.getByRole('combobox', {name:'HTTP 메서드'}).click()
       await page.getByRole('option', {name:'POST', exact:true}).click()
       const splitter=page.getByRole('separator',{name:'요청과 응답 영역 크기'})
@@ -128,6 +136,10 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
 
       await page.getByLabel('반복 보내기',{exact:true}).check()
       await page.getByLabel('횟수',{exact:true}).fill('3')
+      await page.getByRole('button',{name:'반복 키 추가'}).click()
+      await page.getByRole('textbox',{name:'2행 반복 키',exact:true}).fill('sampleName')
+      await page.getByLabel('2행 다음 번호').fill('10')
+      await page.getByLabel('JSON 요청 본문').fill('{"sample":"sample_${index}","name":"QA_${sampleName}"}')
       await page.getByRole('button',{name:'변경 저장'}).click()
       await expect(page.getByRole('button',{name:/변경 저장|저장 중…/})).toHaveCount(0)
       await dock.getByRole('button', {name:'Home', exact:true}).click()
@@ -145,9 +157,10 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       await expect(consoleLog).not.toContainText('sample_')
       expect(received.map(row => ({...row, body:JSON.parse(row.body)}))).toEqual([
         {method:'POST', path:'/samples', body:{sample:'sample_1'}},
-        {method:'POST', path:'/samples', body:{sample:'sample_2'}},
+        {method:'POST', path:'/samples', body:{sample:'sample_2',name:'QA_10'}},
       ])
       await dock.getByRole('button',{name:'Home',exact:true}).click()
+      await expect(widget.getByRole('button',{name:'결과 보기'})).toBeHidden()
       await widget.getByLabel(name+' 반복 보내기').check()
       await widget.getByLabel(name+' 반복 횟수').fill('2')
       await widget.screenshot({path:testInfo.outputPath('home-inline-repeat.png')})
@@ -155,7 +168,11 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       await expect(widget.getByRole('status')).toContainText('2 / 2회 완료')
       await widget.getByRole('button',{name:'결과 보기'}).click()
       await expect(page.getByLabel('응답 본문 편집')).toHaveValue(/loopback-4/)
-      expect(received.slice(2).map(row=>JSON.parse(row.body).sample)).toEqual(['sample_3','sample_4'])
+      await expect(page.getByRole('button',{name:'회차별 결과',exact:true})).toHaveAttribute('aria-expanded','true')
+      expect(received.slice(2).map(row=>JSON.parse(row.body))).toEqual([
+        {sample:'sample_3',name:'QA_11'},{sample:'sample_4',name:'QA_12'},
+      ])
+      await expect(page.getByLabel('2행 다음 번호')).toHaveValue('13')
       const warnings = await consent.evaluate(value => value.warnings)
       expect(warnings).toHaveLength(3)
       for (const text of warnings) expect(text).toContain(endpoint)
@@ -238,7 +255,7 @@ test('sends login rows and reuses the token in PostRail and Home only on the sel
     }
     await environment.getByLabel('로그인 헤더 1행 키').fill('X-Tenant')
     await environment.getByLabel('로그인 헤더 1행 값').fill('${tenantId}')
-    const separateServer = environment.getByRole('checkbox',{name:'다른 API 서버 사용'})
+    const separateServer = environment.getByRole('switch',{name:'다른 API 서버 사용'})
     const tokenServer = environment.getByLabel('토큰을 보낼 서버',{exact:true})
     await expect(separateServer).not.toBeChecked()
     await expect(tokenServer).toHaveText(loginOrigin)
@@ -282,7 +299,7 @@ test('sends login rows and reuses the token in PostRail and Home only on the sel
     expect(requests).toHaveLength(2)
     await manage.click()
     await loginSettings.click()
-    await separateServer.check()
+    await separateServer.click()
     await tokenServer.fill('${API_URL}')
     const typedBody = {code:123, flags:[true,null], context:{user:'${id}'}}
     await environment.getByRole('button',{name:'로그인 본문 JSON 원문'}).click()

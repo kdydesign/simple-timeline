@@ -7,6 +7,7 @@ import {postRailBusy, type PrStart} from '../../shared/postrail-run'
 import {isTrustedSender} from '../ipc-core'
 import {PostRailRunner, PostRailRunError} from './runner'
 import {PostRailStore, PostRailStoreError} from './store'
+import {postRailTransferDialogs} from './transfer-dialogs'
 import type {PostRailFetch} from './transport'
 
 class CommandError extends Error {}
@@ -41,6 +42,7 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
   let closing = false
   let shutdownWork: Promise<void> | undefined
 
+  const transfer = postRailTransferDialogs(window)
   const getStore = () => store ??= new PostRailStore(profile, safeStorage)
 
   function notify(change: PostRailChange) {
@@ -75,7 +77,7 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
   function getRunner() {
     return runner ??= new PostRailRunner({
       read: () => getStore().read(),
-      reserveIndex: id => getStore().reserveIndex(id),
+      reserveVariables: (id,names) => getStore().reserveVariables(id,names),
       openFile: (id,file) => getStore().openFile(id,file),
     }, transportFor, 30_000, changed)
   }
@@ -120,6 +122,11 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
     if (state && postRailBusy(state.phase) && cmd.type === 'request.delete' && cmd.id === state.requestId) {
       throw new CommandError('전송 중인 요청은 실행이 끝난 뒤 삭제하세요.')
     }
+    const counterEdit=cmd.type==='request.repeat' ? cmd.id :
+      cmd.type==='request.content' && cmd.baseRepeatVariables ? cmd.request.id : undefined
+    if (state && postRailBusy(state.phase) && counterEdit===state.requestId) {
+      throw new CommandError('현재 전송이 끝난 뒤 반복 키와 다음 번호를 변경하세요.')
+    }
     const environmentEdit = cmd.type === 'env.save' || cmd.type === 'env.delete' || cmd.type === 'env.batch'
     const before = runner && environmentEdit ? db.read().environments : []
     const library = db.mutate(cmd)
@@ -143,8 +150,22 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
 
   ipcMain.handle(postRailChannel, async (event, method: unknown, ...args: unknown[]) => {
     try {
-      checkOpen(event, method === 'mutate' || method === 'logout' || method === 'chooseFile' || method === 'clearConsole')
+      checkOpen(event, method === 'exportLibrary' || method === 'previewImport' || method === 'applyImport' || method === 'mutate' || method === 'logout' || method === 'chooseFile' || method === 'clearConsole')
       switch (method) {
+        case 'exportLibrary': if (!args.length) return await transfer.export(getStore(),()=>checkOpen(event,true)); break
+        case 'previewImport': if (!args.length) return await transfer.preview(getStore(),()=>checkOpen(event,true)); break
+        case 'cancelImport': if (args.length===1) return transfer.cancel(args[0]); break
+        case 'applyImport': {
+          if (args.length!==2) break
+          const changes = transfer.apply(getStore(),args[0],args[1],runner?.state())
+          approval?.abort()
+          for (const env of changes.environments) {
+            transports.delete(env.id)
+            runner?.invalidateEnvironment(env.id)
+          }
+          notify('library')
+          return
+        }
         case 'read': if (!args.length) return getStore().read(); break
         case 'chooseFile': {
           const [id,retainedIds=[]] = args

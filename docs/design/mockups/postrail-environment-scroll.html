@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>PostRail 환경 관리 · 스크롤 시안</title>
+<style>
+  :root {color-scheme:dark; font:13px/1.5 "Malgun Gothic","Noto Sans CJK KR",sans-serif; color:#eef2f5;
+    --muted:#afbdc7; --line:#49545e; --blue:#aad7f3; --mono:Consolas,"Liberation Mono",monospace}
+  * {box-sizing:border-box}
+  body {margin:0; min-height:100dvh; display:grid; place-items:center; background:radial-gradient(at 90% 95%,#373346,transparent 48%),#232b30}
+  h1,h2,h3,p,pre {margin:0}
+  button,input {font:inherit; color:inherit}
+  button {cursor:pointer; background:transparent; border:1px solid transparent; border-radius:6px; padding:4px 9px}
+  button:hover {background:#ffffff0b}
+  :focus-visible {outline:2px solid var(--blue); outline-offset:2px}
+  button[aria-pressed=true],.primary {color:#edf7ff; background:linear-gradient(165deg,#405f75,#304456); border-color:#668ba6}
+  dialog {width:min(780px,calc(100vw - 24px)); height:min(640px,calc(100dvh - 28px)); max-height:none; max-width:none;
+    margin:auto; padding:0; border:1px solid #626e77; border-radius:13px; color:inherit; background:linear-gradient(135deg,#343b41,#292f35 70%); box-shadow:0 18px 56px #0006}
+  dialog[open] {display:grid; grid-template-rows:auto minmax(0,1fr) auto}
+  dialog::backdrop {background:#10182042}
+  header,footer,.bar,.field-head,.inline {display:flex; align-items:center; gap:8px}
+  header {padding:12px 17px; border-bottom:1px solid var(--line)}
+  h1 {font-size:16px}
+  header button {margin-left:auto; font-size:18px; line-height:1}
+  main {display:grid; grid-template-columns:146px minmax(0,1fr); min-height:0}
+  nav,.scroller {min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#667681 transparent}
+  nav {padding:12px 8px; background:#121a202d; border-right:1px solid var(--line)}
+  nav button {display:block; width:100%; text-align:left; margin-bottom:4px}
+  nav .add {color:var(--blue); margin-bottom:10px}
+  .right {min-height:0; min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr)}
+  .bar {padding:9px 16px; border-bottom:1px solid var(--line)}
+  .bar strong {font-size:14px; margin-right:auto}
+  .scroller {padding:12px 16px; scrollbar-gutter:stable; min-width:0}
+  .scroller>section+section {border-top:1px solid var(--line); margin-top:14px; padding-top:13px}
+  h2 {font-size:14px; line-height:1.5}
+  .method {color:#a6d6bb; font:600 11px var(--mono)}
+  .muted {color:var(--muted); font-size:12px}
+  label.field,.field-head {display:flex; font-weight:600; font-size:12px}
+  label.field {flex-direction:column; gap:4px; margin-top:9px}
+  .field-head {margin:10px 0 4px; justify-content:space-between; flex-wrap:wrap}
+  input[type=text],.field-value,pre {width:100%; background:#20282ed9; border:1px solid var(--line); border-radius:6px; padding:6px 9px; min-width:0}
+  .field-value,pre,code {font:12px/1.55 var(--mono)}
+  .token {color:#ffa9a5}
+  .key {color:#9ecff1}
+  .value {color:#b6dcb8}
+  .switch {display:inline-flex; align-items:center; gap:8px; font-weight:600; cursor:pointer}
+  .switch input {appearance:none; position:relative; margin:0; width:30px; height:17px; flex:none; border-radius:20px;
+    border:1px solid #6d7b86; background:#303940; cursor:pointer}
+  .switch input:before {content:""; position:absolute; width:11px; height:11px; left:2px; top:2px; background:#c6cdd1; border-radius:50%}
+  .switch input:checked {background:#3f7294; border-color:#86b4d1}
+  .switch input:checked:before {transform:translateX(13px); background:#f4fbff}
+  .choices {display:flex; gap:2px}
+  .choices button {padding:2px 7px; font-size:11px; font-weight:400}
+  .kv {display:grid; grid-template-columns:minmax(80px,2fr) minmax(90px,3fr); gap:4px}
+  .kv span {border-bottom:1px solid #ffffff12; padding:3px 7px; overflow-wrap:anywhere}
+  .kv .muted {font-size:11px}
+  .pair {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  details {margin-top:12px}
+  summary {color:var(--muted); cursor:pointer}
+  .token-settings .switch {margin-top:8px; font-size:12px}
+  footer {padding:10px 16px; background:#2b3238; border-top:1px solid var(--line); border-radius:0 0 13px 13px}
+  .danger {margin-right:auto; color:#eeaaa7}
+  .secondary {background:#ffffff08; border-color:var(--line)}
+  [hidden] {display:none!important}
+  @media(max-width:600px) {
+    main {grid-template-columns:105px minmax(0,1fr)}
+    .bar,.scroller {padding:9px}
+    .pair {grid-template-columns:1fr}
+  }
+  @media(max-width:450px) {
+    main {display:flex; flex-direction:column}
+    nav {display:flex; flex:none; border-right:0; border-bottom:1px solid var(--line); padding:4px 8px; overflow-x:auto}
+    nav button,nav .add {width:auto; flex:none; margin:0}
+    .right {flex:1}
+  }
+</style>
+<button type="button" id="open" class="primary">환경 관리 열기</button>
+<dialog aria-labelledby="title">
+  <header><h1 id="title">환경 관리</h1><button type="button" aria-label="환경 관리 닫기" data-close>×</button></header>
+  <main>
+    <nav aria-label="환경 목록"><button type="button" class="add" id="add">＋ 환경 추가</button><button type="button" aria-pressed="true" data-env>QA 장비</button></nav>
+    <div class="right">
+      <div class="bar"><strong id="environment">QA 장비</strong><button type="button" data-tab="variables" aria-pressed="false">변수</button><button type="button" data-tab="login" aria-pressed="true">로그인 설정</button></div>
+      <div class="scroller" id="login" tabindex="0" aria-label="로그인 설정 본문">
+        <section><label class="switch"><input type="checkbox" role="switch" checked>환경 로그인 사용</label>
+          <p class="muted">‘환경 설정 따르기’인 요청에 적용합니다.</p></section>
+        <section><div class="inline"><h2>로그인 요청</h2><span class="method">POST</span></div>
+          <div class="field-head">로그인 URL</div><div class="field-value"><span class="token" title="환경 변수 · https://qa.example.test">&#36;{BASE_URL}</span>/auth/login</div>
+          <div class="field-head">본문<div class="choices" data-for="body"><button type="button" aria-pressed="false">키 / 값</button><button type="button" aria-pressed="true">JSON 원문</button></div></div>
+          <div class="kv" id="body-table" hidden><span class="muted">키</span><span class="muted">값</span><span>username</span><span class="token">&#36;{id}</span><span>password</span><span class="token">&#36;{password}</span></div>
+          <pre id="body-raw">{
+  <span class="key">"username"</span>: <span class="token" title="환경 변수 · qa-demo">"&#36;{id}"</span>,
+  <span class="key">"password"</span>: <span class="token" title="환경 변수 · example-only">"&#36;{password}"</span>
+}</pre>
+          <div class="field-head">헤더<div class="choices" data-for="headers"><button type="button" aria-pressed="true">키 / 값</button><button type="button" aria-pressed="false">JSON 원문</button></div></div>
+          <div class="kv" id="headers-table"><span class="muted">키</span><span class="muted">값</span><span>Accept</span><span>application/json</span></div>
+          <pre id="headers-raw" hidden>{
+  <span class="key">"Accept"</span>: <span class="value">"application/json"</span>
+}</pre>
+        </section>
+        <section class="token-settings"><h2>발급 토큰 사용</h2>
+          <label class="switch"><input type="checkbox" role="switch" id="other">다른 API 서버 사용</label>
+          <div class="pair"><label class="field">토큰을 보낼 서버<input type="text" id="origin" value="https://qa.example.test" readonly></label>
+            <label class="field">토큰 JSON 경로<input type="text" value="data.token"></label></div>
+          <details><summary>고급 헤더 설정</summary><div class="pair"><label class="field">토큰 헤더<input type="text" value="Authorization"></label><label class="field">토큰 접두어<input type="text" value="Bearer "></label></div></details>
+        </section>
+      </div>
+      <div class="scroller" id="variables" tabindex="0" aria-label="환경 변수" hidden>
+        <section><h2>환경 변수</h2><div class="kv"><span class="muted">키</span><span class="muted">값</span><span>BASE_URL</span><span>https://qa.example.test</span><span>id</span><span>qa-demo</span><span>password</span><span>example-only</span></div></section>
+        <section><label class="switch"><input type="checkbox" role="switch" checked>SSL 인증서 검증 건너뛰기</label><p class="muted">켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.</p></section>
+      </div>
+    </div>
+  </main>
+  <footer><button type="button" class="danger" id="delete">환경 삭제</button><button type="button" class="secondary" data-close>닫기</button><button type="button" class="primary" data-close>저장</button></footer>
+</dialog>
+<script>
+  const dialog = document.querySelector("dialog");
+  const select = (selector) => document.querySelector(selector);
+  function showTab(id) {
+    document.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.tab === id)));
+    for (const name of ["login","variables"]) document.getElementById(name).hidden = name !== id;
+  }
+  document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => showTab(button.dataset.tab));
+  document.querySelectorAll("[data-for]").forEach(group => {
+    const buttons = [...group.querySelectorAll("button")];
+    buttons.forEach((button, index) => button.onclick = () => {
+      buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+      document.getElementById(group.dataset.for + "-table").hidden = index === 1;
+      document.getElementById(group.dataset.for + "-raw").hidden = index === 0;
+    });
+  });
+  select("#other").onchange = function() { select("#origin").readOnly = !this.checked; };
+  function chooseEnvironment(button) {
+    document.querySelectorAll("[data-env]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    select(".right").hidden = !button;
+    select("#delete").disabled = !button;
+    if (button) select("#environment").textContent = button.textContent;
+  }
+  select("nav").onclick = event => {
+    const button = event.target.closest("[data-env]");
+    if (button) chooseEnvironment(button);
+  };
+  let next = 1;
+  select("#add").onclick = () => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.env = "";
+    button.textContent = "새 환경 " + next++;
+    select("nav").append(button);
+    chooseEnvironment(button);
+    showTab("variables");
+  };
+  select("#delete").onclick = () => {
+    select("[data-env][aria-pressed=true]")?.remove();
+    chooseEnvironment(select("[data-env]"));
+  };
+  document.querySelectorAll("[data-close]").forEach(button => button.onclick = () => dialog.close());
+  select("#open").onclick = () => dialog.showModal();
+  dialog.showModal();
+</script>
+</html>

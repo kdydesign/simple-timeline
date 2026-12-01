@@ -1,5 +1,26 @@
-import type {PrEnv} from './postrail'
+import type {PrAuthMode, PrEnv, PrRequest} from './postrail'
 import {postRailHeaderNameError} from './postrail-parameters'
+
+export function validPostRailAuthMode(mode:unknown): mode is PrAuthMode {
+  return mode==='inherit' || mode==='environment' || mode==='none'
+}
+
+export function requestAuthMode(request:Pick<PrRequest,'authMode'|'useAuth'>):PrAuthMode {
+  return request.authMode ?? (request.useAuth ? 'environment' : 'none')
+}
+
+export function usesEnvironmentLogin(mode:PrAuthMode, environment:PrEnv|undefined) {
+  return mode==='inherit' ? environment?.defaultUseAuth!==false : mode==='environment'
+}
+
+export function missingLoginSettings(environment:PrEnv|undefined) {
+  const missing=environment ? [
+    !environment.loginUrl.trim() && '로그인 URL',
+    !environment.tokenPath.trim() && '토큰 JSON 경로',
+    !environment.tokenHeader.trim() && '토큰 헤더',
+  ].filter(Boolean).join(', ') : '실행 환경'
+  return missing ? '환경 로그인에 필요한 항목 · '+missing : ''
+}
 
 type LoginField = 'apiOrigin' | 'loginUrl' | 'loginBody' | 'loginHeaders' | 'tokenPath' | 'tokenHeader' | 'tokenPrefix'
 type AddressFields = Pick<PrEnv, 'apiOrigin' | 'loginUrl' | 'variables'>

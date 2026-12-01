@@ -1,12 +1,17 @@
 export type PrMethod = 'GET' | 'POST' | 'DELETE'
 
+export type PrAuthMode = 'inherit' | 'environment' | 'none'
+
 export type PrBodyMode = 'none' | 'json' | 'urlencoded' | 'multipart' | 'raw' | 'binary'
 export interface PrField {enabled:boolean, name:string, value:string}
 export interface PrQuery extends PrField {raw?:string, encodeVariables?:boolean}
 export interface PrFile {id:string, name:string}
 export interface PrPart extends PrField {kind:'text'|'file', mime:string, file?:PrFile|null}
 
+export interface PrRepeatVariable {name:string, next:string}
+
 export interface PrRequestOptions {
+  repeatVariables?: PrRepeatVariable[]
   headerRows?: PrField[]
   queryRows?: PrQuery[]
   pathValues?: Record<string,string>
@@ -26,7 +31,9 @@ export interface PrRequest extends PrRequestOptions {
   url: string
   headers: Record<string, string>
   body: string
+  /** Legacy requests have only this explicit choice. */
   useAuth: boolean
+  authMode?: PrAuthMode
   timeoutMs: number | null
   favorite: boolean
   nextIndex: string
@@ -43,6 +50,7 @@ export interface PrEnv {
   tokenPath: string
   tokenHeader: string
   tokenPrefix: string
+  defaultUseAuth?: boolean
   skipCertificateVerification?: boolean
   passwordMigrationPending?: boolean
 }
@@ -64,7 +72,8 @@ export type PrMutation =
   | {type: 'group.save', id?: string, name: string}
   | {type: 'group.delete', id: string}
   | {type: 'request.save', request: PrRequest, copyFilesFrom?:string}
-  | {type: 'request.content', request: PrRequest, baseUrl: string}
+  | {type: 'request.content', request: PrRequest, baseUrl: string, baseRepeatVariables?:PrRepeatVariable[]}
+  | {type:'request.repeat', id:string, variables:PrRepeatVariable[], baseRepeatVariables:PrRepeatVariable[]}
   | {type: 'request.metadata', id: string, name?: string, groupId?: string | null,
       address?: Pick<PrRequest,'url'|'queryRows'|'pathValues'>}
   | {type: 'request.move', id: string, groupId: string | null}

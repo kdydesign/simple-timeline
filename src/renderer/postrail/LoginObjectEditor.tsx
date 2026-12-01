@@ -30,7 +30,7 @@ export function LoginObjectEditor({field,draft,onChange,error,rowErrors}:{
       </div>
     </div>
     {raw
-      ? <TemplateField multiline rows={field==='loginBody' ? 4 : 3} aria-label={label+' (JSON)'} value={draft.text}
+      ? <TemplateField multiline json="values" className="pr-code-editor" rows={field==='loginBody' ? 4 : 3} aria-label={label+' (JSON)'} value={draft.text}
           aria-invalid={!!rawError} aria-describedby={rawError ? messageId : undefined}
           onValueChange={text=>onChange(loginObjectDraft(text,field,'raw',draft.emptyText))}/>
       : <EnvironmentRows label={label} rows={draft.rows} errors={rowErrors} onChange={rows=>onChange(editLoginRows(draft,rows))}/>}

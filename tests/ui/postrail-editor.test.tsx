@@ -65,7 +65,7 @@ it('requires valid headers and timeout and saves request-level settings without 
   fireEvent.change(screen.getByLabelText('응답 대기 시간(초)'),{target:{value:'12'}})
   fireEvent.click(screen.getByRole('button',{name:'변경 저장'}))
   await waitFor(()=>expect(c.mutate).toHaveBeenCalledWith({type:'request.content',baseUrl:first.url,
-    request:{...first,headers:{'X-Site':'${site}'},headerRows:[{enabled:true,name:'X-Site',value:'${site}'}],useAuth:true,timeoutMs:12000}}))
+    request:{...first,headers:{'X-Site':'${site}'},headerRows:[{enabled:true,name:'X-Site',value:'${site}'}],useAuth:true,authMode:'environment',timeoutMs:12000}}))
 })
 
 it('sends an authenticated request with an ordinary password variable and an automatic token recipient', async () => {
@@ -508,7 +508,7 @@ it('retains a scoped safe diagnosis while the send IPC is unavailable and keeps 
     expect(result.current.error).toBe('')
     await act(async()=>{await result.current.start(second,'dev','1')})
     expect(invalidDraft).toHaveBeenCalledTimes(1)
-    await act(async()=>{await result.current.start(first,'dev','1')})
+    await act(async()=>{expect(await result.current.start(first,'dev','1')).toBe(run.runId)})
     expect(result.current.sendError(first.id,'dev')).toBeUndefined()
   } finally {vi.unstubAllGlobals()}
 })
@@ -604,4 +604,78 @@ it.each(['쿼리','헤더'])('retains position and cursor while renaming a tempo
   const saved=c.mutate.mock.calls[0][0].request as PrRequest
   if (table==='쿼리') expect(saved.url).toBe(second.url+'?c=&b=2')
   else expect(Object.keys(saved.headers)).toEqual(['c','b'])
+})
+
+
+it('shows the inherited result and requires a second send after correcting missing login settings', async () => {
+  const c=controller()
+  const request:PrRequest={...first,authMode:'inherit'}
+  render(<RequestEditor postrail={c} request={request}/>)
+  fireEvent.click(screen.getByRole('button',{name:'보내기'}))
+  const group=screen.getByRole('group',{name:'이 요청의 인증'})
+  expect(within(group).getByRole('button',{name:'환경 설정 따르기'})).toHaveAttribute('aria-pressed','true')
+  expect(screen.getByLabelText('현재 적용 결과')).toHaveTextContent('개발 · 환경 로그인 사용')
+  expect(screen.getByText(/환경 로그인에 필요한 항목/)).toHaveTextContent('로그인 URL')
+  fireEvent.click(within(group).getByRole('button',{name:'인증 없음'}))
+  expect(screen.getByLabelText('현재 적용 결과')).toHaveTextContent('개발 · 인증 없음')
+  expect(c.start).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button',{name:'보내기'}))
+  await waitFor(()=>expect(c.start).toHaveBeenCalledWith({...request,authMode:'none'},'dev','1'))
+})
+
+it('paints JSON in the raw editor and keeps raw prose literal',()=>{
+  const request={...first,bodyMode:'raw' as const,rawBody:'{"count":2,"enabled":true,"n":${counter2}}'}
+  render(<RequestEditor request={request} postrail={controller()}/>)
+  const field=screen.getByLabelText('raw 요청 본문'),editor=field.parentElement!
+  expect(editor.querySelector('.pr-json-key')).toHaveTextContent('"count"')
+  expect(editor.querySelector('.pr-json-boolean')).toHaveTextContent('true')
+  expect(editor.querySelector('.pr-json-variable')).toHaveTextContent('${counter2}')
+  fireEvent.change(field,{target:{value:'try 2 or 3'}})
+  expect(editor.querySelector('.pr-json-number')).toBeNull()
+  expect(field).toHaveValue('try 2 or 3')
+})
+
+it('shows the environment value under the URL pointer and the request counter under the body pointer',()=>{
+  const environment={...library.environments[0],variables:{sampleName:'demo',password:'actual-password'}}
+  const request={...first,url:'https://host/${sampleName}',body:'{"name":"QA_${sampleName}","secret":"${password}"}',
+    repeatVariables:[{name:'sampleName',next:'10'}]}
+  render(<RequestEditor request={request} postrail={{...controller(),library:{...library,environments:[environment]}}}/>)
+  function hover(fieldName:string,token:string,expected:string) {
+    const field=screen.getByLabelText(fieldName)
+    const reference=within(field.parentElement!).getByText(token,{selector:'.pr-json-variable'})
+    const bounds=vi.spyOn(reference,'getBoundingClientRect').mockReturnValue(new DOMRect(10,20,40,18))
+    fireEvent.mouseMove(field,{clientX:30,clientY:25})
+    expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
+    fireEvent.mouseLeave(field)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    bounds.mockRestore()
+  }
+  hover('요청 URL','${sampleName}','환경 변수 · demo')
+  hover('JSON 요청 본문','${sampleName}','요청 반복 변수 · 다음 값 10')
+  hover('JSON 요청 본문','${password}','환경 변수 · actual-password')
+})
+
+it.each(['device','device/site'])('completes a URL token with the remaining name %s and its closing brace',remaining=>{
+  render(<RequestEditor request={first} postrail={controller()}/>)
+  const field=screen.getByLabelText('요청 URL') as HTMLInputElement
+  fireEvent.change(field,{target:{value:'https://host/${'+remaining+'}/${site}',selectionStart:18,selectionEnd:18}})
+  expect(screen.getByRole('option',{name:'deviceUrl'})).toBeVisible()
+  fireEvent.keyDown(field,{key:'Enter'})
+  expect(field).toHaveValue('https://host/${deviceUrl}/${site}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+it('edits named repeat counters and sends the draft body using the saved counter settings',async()=>{
+  const c=controller()
+  const rows=[{name:'index',next:first.nextIndex},{name:'sampleName',next:'10'}]
+  c.mutate.mockResolvedValue({...library,requests:[{...first,repeatVariables:rows}]})
+  render(<RequestEditor postrail={c} request={first}/>)
+  fireEvent.click(screen.getByLabelText('반복 보내기'))
+  fireEvent.click(screen.getByRole('button',{name:'반복 키 추가'}))
+  fireEvent.change(screen.getByLabelText('2행 반복 키'),{target:{value:'sampleName'}})
+  fireEvent.change(screen.getByLabelText('2행 다음 번호'),{target:{value:'10'}})
+  fireEvent.change(screen.getByLabelText('JSON 요청 본문'),{target:{value:'{"item":"QA_${sampleName}"}'}})
+  fireEvent.click(screen.getByRole('button',{name:'1회 보내기'}))
+  await waitFor(()=>expect(c.start).toHaveBeenCalledWith(expect.objectContaining({repeatVariables:rows,body:'{"item":"QA_${sampleName}"}'}),'dev','1'))
+  expect(c.mutate).toHaveBeenCalledWith({type:'request.repeat',id:first.id,variables:rows,baseRepeatVariables:[rows[0]]})
 })

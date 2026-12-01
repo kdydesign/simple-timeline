@@ -1,6 +1,10 @@
 export const releaseTypes={Feat:'기능 추가',Fix:'오류 수정',Perf:'성능 개선',Docs:'도움말·문서'} as const
 export interface ReleaseNote {version:string;summary:string;sections:{type:keyof typeof releaseTypes;items:string[]}[];notes?:string[]}
 export const releaseNotes:ReleaseNote[]=[
+ {version:'1.6.0',summary:'PostRail 요청 환경·반복 변수와 TermRail 터미널 조작',sections:[
+  {type:'Feat',items:['새 요청은 환경의 로그인 설정을 따릅니다. 요청별 인증과 메서드를 선택하고 URL에서 환경 변수를 자동 완성할 수 있습니다.','POST 본문에 이름을 붙인 반복 번호를 사용하고, 환경·그룹·요청·다음 번호를 JSON으로 옮길 수 있습니다. 내보낸 파일에는 저장된 환경 변수 값이 포함됩니다.','TermRail에서 드래그해 복사하고 우클릭으로 붙여넣을 수 있습니다. 작업 탭 오른쪽에서 탭을 닫거나 현재 창의 모든 탭을 함께 닫을 수 있습니다.']},
+  {type:'Fix',items:['환경 관리에서 로그인 설정을 스크롤해도 닫기·저장 버튼이 보입니다. Home에서 반복 실행 결과를 열면 마지막 처리 회차와 회차별 결과가 함께 열립니다.','장비 이름에 IP가 붙은 프롬프트에서도 직접 추가 인증을 마친 뒤 같은 작업 셸에서 시작 파일을 이어갈 수 있습니다.']}
+ ],notes:['새 환경은 SSL 인증서 검증 건너뛰기가 켜져 있습니다. 기존 환경은 저장된 선택을 사용합니다.']},
  {version:'1.5.0',summary:'PostRail 환경별 HTTPS 설정과 로그인 편집',sections:[
   {type:'Feat',items:[
    '환경 관리에서 SSL 인증서 검증 건너뛰기를 켜면 해당 환경의 로그인과 API 호출에 적용됩니다. 기본값은 꺼짐입니다.',

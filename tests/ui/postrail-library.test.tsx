@@ -53,7 +53,7 @@ it('creates a GET in the selected group and selects it only after storage succee
   postrail.mutate.mockResolvedValueOnce({...library, requests:[request,{...request,id:'new',name:'상태'}]})
   click('저장')
   expect(postrail.mutate).toHaveBeenLastCalledWith({type:'request.save',request:expect.objectContaining({
-    id:'',groupId:'g',method:'GET',url:'http://localhost/site/:id?q=${deviceUrl}',name:'상태',nextIndex:'1',favorite:false,pathValues:{id:''},
+    id:'',groupId:'g',method:'GET',authMode:'inherit',url:'http://localhost/site/:id?q=${deviceUrl}',name:'상태',nextIndex:'1',favorite:false,pathValues:{id:''},
     queryRows:[{enabled:true,raw:'q=${deviceUrl}',name:'q',value:'${deviceUrl}',encodeVariables:true}]})})
   await waitFor(()=>expect(onSelect).toHaveBeenCalledWith('new'))
 })
@@ -98,20 +98,24 @@ it('edits password as an ordinary variable, retaining validation for index and d
   if (command?.type==='env.batch') expect(JSON.parse(command.saves[0].environment.loginBody)).toEqual({password:'${password}'})
 })
 
-it('saves a certificate exception without configuring login and starts with verification enabled for each environment', async () => {
+it('enables the TLS exception and inherited login for new environments and preserves existing choices', async () => {
   const postrail=controller()
   const empty={...library,environments:[],environmentId:null}
   const view=render(<EnvironmentManagerButton postrail={{...postrail,library:empty}}/>)
   click('환경 관리')
   expect(screen.getByLabelText('환경 이름')).toHaveFocus()
   const policy=()=>screen.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})
-  expect(policy()).not.toBeChecked()
+  expect(policy()).toBeChecked()
   expect(policy()).toHaveAccessibleDescription('켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.')
-  fireEvent.click(policy())
+  click('로그인 설정')
+  const login=screen.getByRole('switch',{name:'환경 로그인 사용'})
+  expect(login).toBeChecked()
+  expect(screen.getByRole('switch',{name:'다른 API 서버 사용'})).not.toBeChecked()
+  fireEvent.click(login)
   change('환경 이름','QA')
   await act(async()=>click('저장'))
   expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:expect.objectContaining({
-    id:'',name:'QA',skipCertificateVerification:true,apiOrigin:'',loginUrl:''})}],deletedIds:[]})
+    id:'',name:'QA',skipCertificateVerification:true,defaultUseAuth:false,apiOrigin:'',loginUrl:''})}],deletedIds:[]})
   view.rerender(<EnvironmentManagerButton postrail={postrail}/>)
   click('환경 관리')
   expect(policy()).not.toBeChecked()
@@ -436,7 +440,7 @@ it('restores the automatic login origin with the resolved port and keeps an inde
   const env={...environment,variables:{LOGIN:'https://qa.test:8450',API:'https://qa.test:8450'},
     loginUrl:'${LOGIN}/auth/login',apiOrigin:'${API}'}
   const postrail=openLogin(env)
-  const useOther=screen.getByRole('checkbox',{name:'다른 API 서버 사용'})
+  const useOther=screen.getByRole('switch',{name:'다른 API 서버 사용'})
   expect(useOther).toBeChecked()
   expect(screen.getByLabelText('토큰을 보낼 서버')).toHaveValue('${API}')
   fireEvent.click(useOther)
@@ -524,4 +528,37 @@ it('shows unknown URL references next to the metadata field and retains the lite
   expect(input).toHaveValue('${OTHER}/read')
   expect(input).toHaveAccessibleDescription(/OTHER/)
   expect(screen.getByText('${OTHER}',{selector:'.pr-json-variable'})).toBeVisible()
+})
+
+it('completes the URL reference at the caret and saves the selected POST method from the add dialog',async()=>{
+  const postrail=controller()
+  render(<Sidebar postrail={postrail} selectedId="r" onSelect={vi.fn()}/>)
+  click('추가 메뉴'); menuItem('요청 추가')
+  change('요청 이름','수집')
+  const url=screen.getByLabelText('URL') as HTMLInputElement
+  fireEvent.change(url,{target:{value:'${dev/list?q=1',selectionStart:5,selectionEnd:5}})
+  fireEvent.click(screen.getByRole('option',{name:'deviceUrl'}))
+  expect(url).toHaveValue('${deviceUrl}/list?q=1')
+  expect(url.selectionStart).toBe('${deviceUrl}'.length)
+  fireEvent.change(screen.getByLabelText('HTTP 메서드'),{target:{value:'POST'}})
+  await act(async()=>click('저장'))
+  expect(postrail.mutate).toHaveBeenCalledWith({type:'request.save',request:expect.objectContaining({
+    method:'POST',url:'${deviceUrl}/list?q=1',
+  })})
+})
+
+it('paints login JSON keys, values and placeholders without rewriting incomplete input',()=>{
+  render(<EnvironmentManagerButton postrail={controller()}/>)
+  click('환경 관리'); click('로그인 설정')
+  for (const label of ['로그인 본문','로그인 헤더']) {
+    click(label+' JSON 원문')
+    const field=screen.getByLabelText(label+' (JSON)')
+    const text='{"url":"${deviceUrl}","attempt":2,'
+    fireEvent.change(field,{target:{value:text}})
+    expect(field).toHaveValue(text)
+    const mirror=field.parentElement!
+    expect(mirror.querySelector('.pr-json-key')).toHaveTextContent('"url"')
+    expect(mirror.querySelector('.pr-json-number')).toHaveTextContent('2')
+    expect(mirror.querySelector('.pr-json-variable')).toHaveTextContent('${deviceUrl}')
+  }
 })

@@ -1,11 +1,12 @@
-dialog.pr-environment-dialog {
-  inset: 0; margin: auto; width: min(756px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+dialog.postrail-popup.pr-environment-dialog {
+  inset: 0; margin: auto; width: min(780px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 24px)); max-height: none;
   padding: 0; overflow: hidden;
 }
+dialog.pr-environment-dialog[open] { display: flex; flex-direction: column; }
 .pr-environment-dialog::backdrop { background: rgb(8 15 22 / 48%); }
-.pr-environment-dialog .quick-reminder-heading { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--rim); }
-.pr-environment-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 83px); }
-.pr-environment-dialog .pr-environment-grid { display: grid; grid-template-columns: 155px minmax(0,1fr); min-height: 0; overflow: auto; }
+.pr-environment-dialog .quick-reminder-heading { margin: 0; padding: 12px 16px; flex: none; border-bottom: 1px solid var(--rim); }
+.pr-environment-dialog form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pr-environment-dialog .pr-environment-grid { display: grid; grid-template-columns: 155px minmax(0,1fr); grid-template-rows: minmax(0,1fr); min-height: 0; flex: 1; overflow: hidden; }
 .pr-environment-list { padding: 12px 8px; background: var(--control); border-right: 1px solid var(--rim); overflow-y: auto; }
 .pr-environment-list button, .pr-environment-tabs button, .pr-login-views button {
   background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 5px; font: inherit; padding: 5px 8px;
@@ -16,8 +17,12 @@ dialog.pr-environment-dialog {
 .pr-environment-list button[aria-pressed=true], .pr-environment-tabs button[aria-pressed=true], .pr-login-views button[aria-pressed=true] {
   color: var(--text); background: var(--selected-control); border-color: var(--selected-border);
 }
-.pr-environment-fields { padding: 12px 16px; min-height: min(358px,45vh); min-width: 0; overflow-y: auto; }
-.pr-environment-tabs { display: flex; gap: 4px; margin: 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--rim); }
+.pr-environment-fields { padding: 12px 16px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.pr-environment-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 4px; }
+.pr-environment-toolbar { display: flex; gap: 8px; align-items: end; padding-bottom: 8px; border-bottom: 1px solid var(--rim); margin-bottom: 6px; }
+.pr-environment-toolbar .pr-field { min-width: 0; flex: 1; margin: 0; }
+.pr-environment-toolbar input { width: 100%; }
+.pr-environment-tabs { display: flex; gap: 4px; flex-shrink: 0; }
 .pr-variable-heading { font-size: 12px; color: var(--muted); }
 .pr-env-rows > .pr-variable-icon { margin-left: auto; }
 .pr-env-rows small[role=alert] { grid-column: 1/-1; }
@@ -34,7 +39,9 @@ dialog.pr-environment-dialog {
 .pr-login-views button { padding: 3px 7px; font-size: 12px; }
 .pr-login-views button:disabled { opacity: .6; }
 .pr-origin { display: block; padding: 6px 0; overflow-wrap: anywhere; font-weight: 400; }
-.pr-environment-login h3 { margin-top: 14px; }
+.pr-environment-login section + section { border-top: 1px solid var(--rim); margin-top: 12px; padding-top: 10px; }
+.pr-environment-login h3 { margin-top: 0; }
+.pr-login-switch { display: flex; gap: 8px; align-items: center; width: fit-content; cursor: pointer; font-weight: 600; margin-block: 4px; }
 .pr-environment-login h3 small, .pr-env-session { font-size: 11px; color: var(--muted); }
 .pr-env-field { margin-bottom: 8px; }
 .pr-env-field .pr-field { margin-bottom: 2px; }

@@ -19,3 +19,5 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+.postrail-workspace[data-pointer-focus="true"] .pr-drawer textarea:focus { outline:none; box-shadow:none; border-color:transparent; }

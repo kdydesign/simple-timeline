@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { PrLibrary, PrRequest } from '../../src/shared/postrail'
 import type { PrRunState } from '../../src/shared/postrail-run'
@@ -25,9 +25,9 @@ const library: PrLibrary = {
 }
 const run: PrRunState = { phase: 'running', runId: 'run1', requestId: 'old', requestName: '이전 요청', environmentId: 'old',
   environmentName: '개발 환경', total: '8', completed: '3', failed: '1', uncertain: '1', message: '', authenticatedEnvironmentIds: ['qa'] }
-function Dashboard({ saved = library, currentRun = null, error = '', submitting = false, available = true, start = async () => true, open = noop, openResult = noop }: {
+function Dashboard({ saved = library, currentRun = null, error = '', submitting = false, available = true, start = async () => 'run1', open = noop, openResult = noop }: {
   saved?: PrLibrary; currentRun?: PrRunState | null; error?: string; submitting?: boolean; available?: boolean
-  start?: (request: PrRequest, environmentId: string, count: string) => Promise<boolean>; open?: () => void; openResult?:(target:{runId:string;requestId:string;iteration:string})=>void
+  start?: (request: PrRequest, environmentId: string, count: string) => Promise<string|null>; open?: () => void; openResult?:(target:{runId:string;requestId:string;iteration:string})=>void
 }) {
   const node = useNodeManagement(false)
   return <TooltipProvider><Home date="2026-11-19" snapshot={null} phase="ready" timelineError={null} sharing={null}
@@ -52,11 +52,13 @@ it('shows the first five saved favorites in group order and promotes the next wh
   expect(open).toHaveBeenCalledOnce()
 })
 
-it('sends the saved definition once in the displayed environment, and requires an explicit POST repeat count', () => {
-  const start = vi.fn(async () => true)
+it('sends the saved definition once in the displayed environment, and requires an explicit POST repeat count', async () => {
+  const start = vi.fn(async () => 'run1')
   render(<Dashboard start={start} />)
-  expect(widget().getByText('검수 환경')).toBeVisible()
-  fireEvent.click(widget().getByRole('button', { name: '등록 즉시 실행' }))
+  const heading = widget().getByRole('heading', {name:'PostRail 즐겨찾기'}).closest('header')!
+  expect(within(heading).getByText('사용 중인 환경')).toBeVisible()
+  expect(within(heading).getByText('검수 환경')).toBeVisible()
+  await act(async () => {fireEvent.click(widget().getByRole('button', { name: '등록 즉시 실행' }))})
   expect(start).toHaveBeenCalledWith(post, 'qa', '1')
   const repeat = widget().getByRole('checkbox', {name:'등록 반복 보내기'})
   const count = widget().getByRole('textbox', {name:'등록 반복 횟수'})
@@ -67,23 +69,22 @@ it('sends the saved definition once in the displayed environment, and requires a
   fireEvent.change(count,{target:{value:'0'}})
   expect(widget().getByRole('button',{name:'등록 반복 실행'})).toBeDisabled()
   fireEvent.change(count,{target:{value:'101'}})
-  fireEvent.click(widget().getByRole('button',{name:'등록 반복 실행'}))
+  await act(async () => {fireEvent.click(widget().getByRole('button',{name:'등록 반복 실행'}))})
   expect(start).toHaveBeenLastCalledWith(post,'qa','101')
   expect(widget().queryByRole('dialog')).toBeNull()
 
 })
 
-it('uses the shared auth and run state, distinguishes the last run environment, and exposes errors on Home', () => {
+it('uses shared authentication and busy status without redisplaying another visit’s result', () => {
   const view = render(<Dashboard currentRun={run} />)
   expect(widget().getByText('인증됨')).toBeVisible()
   expect(widget().getByRole('button', {name: '등록 즉시 실행'})).toBeDisabled()
   expect(widget().getByRole('checkbox', {name: '등록 반복 보내기'})).toBeDisabled()
-  expect(widget().getByRole('status')).toHaveTextContent(/이전 요청.*개발 환경/)
-  expect(widget().getByRole('status')).toHaveTextContent(/3\s*\/\s*8/)
+  expect(widget().queryByRole('status',{name:'최근 실행'})).toBeNull()
   view.rerender(<Dashboard currentRun={{...run, phase: 'stopped', authenticatedEnvironmentIds: []}} error="변수 deviceUrl을 입력하세요." />)
   expect(widget().getByText('로그인 필요')).toBeVisible()
   expect(widget().getByRole('alert')).toHaveTextContent('변수 deviceUrl을 입력하세요.')
-  expect(widget().getByRole('status')).toHaveTextContent(/실패 1.*결과 확인 필요 1/)
+  expect(widget().queryByRole('status',{name:'최근 실행'})).toBeNull()
   expect(widget().getByRole('button', {name: '등록 즉시 실행'})).toBeEnabled()
 })
 
@@ -102,17 +103,48 @@ it('shows repeat controls only for explicitly saved POST repeats',()=>{
   expect(widget().queryByRole('checkbox')).toBeNull()
 })
 
-it('shows the active favorite and opens its last processed iteration on completion',()=>{
+it('shows the active favorite and opens its last processed iteration on completion',async()=>{
   const openResult=vi.fn()
   const active={...run,requestId:post.id,requestName:post.name}
-  const view=render(<Dashboard currentRun={active} openResult={openResult}/>)
+  const view=render(<Dashboard openResult={openResult}/>)
+  await act(async()=>{fireEvent.click(widget().getByRole('button',{name:'등록 즉시 실행'}))})
+  view.rerender(<Dashboard currentRun={active} openResult={openResult}/>)
+  expect(widget().getByRole('status',{name:'최근 실행'})).toHaveTextContent(/3\s*\/\s*8/)
   expect(widget().getByRole('button',{name:'등록 실행 중'})).toHaveAttribute('aria-busy','true')
   expect(widget().queryByRole('button',{name:'결과 보기'})).toBeNull()
   view.rerender(<Dashboard currentRun={{...active,phase:'stopped'}} openResult={openResult}/>)
   const summary = widget().getByRole('status', {name:'최근 실행'})
+  expect(summary).toHaveTextContent(/실패 1.*결과 확인 필요 1/)
   expect(within(summary).getByText('결과')).toBeVisible()
   expect(within(summary).getByText('개발 환경')).toBeVisible()
   expect(summary).not.toContainElement(widget().getByRole('button',{name:'결과 보기'}))
   fireEvent.click(widget().getByRole('button',{name:'결과 보기'}))
+  expect(widget().queryByRole('status',{name:'최근 실행'})).toBeNull()
   expect(openResult).toHaveBeenCalledWith({requestId:post.id,runId:'run1',iteration:'3'})
+})
+
+it('keeps late run acknowledgements from restoring a result after leaving Home', async () => {
+  let acknowledge!: (id:string) => void
+  const pending = new Promise<string>(resolve => {acknowledge = resolve})
+  const dashboard = render(<Dashboard start={() => pending}/>)
+  fireEvent.click(widget().getByRole('button',{name:'등록 즉시 실행'}))
+  dashboard.rerender(<></>)
+  dashboard.rerender(<Dashboard currentRun={null}/>)
+  await act(async () => acknowledge(run.runId))
+  dashboard.rerender(<Dashboard currentRun={{...run,phase:'completed'}}/>)
+  expect(widget().queryByRole('status',{name:'최근 실행'})).toBeNull()
+})
+
+it('keeps a completed one-iteration repeat associated with its result when another send is canceled', async () => {
+  const start = vi.fn().mockResolvedValueOnce('repeat-1').mockResolvedValueOnce(null)
+  const openResult = vi.fn()
+  const view = render(<Dashboard start={start} openResult={openResult}/>)
+  fireEvent.click(widget().getByLabelText('등록 반복 보내기'))
+  fireEvent.change(widget().getByLabelText('등록 반복 횟수'),{target:{value:'1'}})
+  await act(async () => {fireEvent.click(widget().getByRole('button',{name:'등록 반복 실행'}))})
+  const finished = {...run,runId:'repeat-1',requestId:post.id,requestName:post.name,total:'1',completed:'1',phase:'completed' as const}
+  view.rerender(<Dashboard currentRun={finished} start={start} openResult={openResult}/>)
+  await act(async () => {fireEvent.click(widget().getByRole('button',{name:'조회 즉시 실행'}))})
+  fireEvent.click(widget().getByRole('button',{name:'결과 보기'}))
+  expect(openResult).toHaveBeenCalledWith({runId:'repeat-1',requestId:post.id,iteration:'1',repeat:true})
 })

@@ -5,6 +5,7 @@ import type {TermRailSshApi} from '../../src/shared/termrail-ssh'
 
 const emulator = vi.hoisted(() => ({
   output: [] as string[],
+  selection: '',
   input: undefined as ((value: string) => void) | undefined,
   resized: undefined as ((size: {cols: number; rows: number}) => void) | undefined,
 }))
@@ -20,13 +21,16 @@ vi.mock('@xterm/xterm', () => ({
       if (this.element) return
       this.element = host.ownerDocument.createElement('div')
       this.element.className = 'xterm'
+      this.element.tabIndex = -1
       host.appendChild(this.element)
     }
     loadAddon() {}
     dispose() {}
     reset() {}
     refresh() {}
-    focus() {}
+    getSelection() { return emulator.selection }
+    focus() { this.element?.focus() }
+    paste(value: string) { this.element!.dataset.pasted = value }
     write(bytes: Uint8Array, done: () => void) {
       emulator.output.push(new TextDecoder().decode(bytes))
       done()
@@ -53,6 +57,7 @@ function bridge(read: TermRailSshApi['read']) {
 afterEach(() => {
   vi.unstubAllGlobals()
   emulator.output.length = 0
+  emulator.selection = ''
 })
 
 it('submits credentials only to the pane receiving input and clears its password field', async () => {
@@ -215,4 +220,55 @@ it('leaves the login prompt available when the registered file cannot be loaded'
   fireEvent.click(await screen.findByRole('button', {name:'시작 파일로 로그인'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('시작 파일')
   expect(screen.getByLabelText('login as:')).toBeEnabled()
+})
+
+it('copies only completed drags and consumes selected Ctrl+C even after disconnect', async () => {
+  bridge(async () => frame('closed'))
+  const view = render(<TerminalPane sessionId="copy-ended" onClose={vi.fn()}/>)
+  await screen.findByText('연결이 종료되었습니다.')
+  const term = view.container.querySelector<HTMLElement>('.xterm')!
+  const copy = vi.fn(() => true)
+  Object.defineProperty(document, 'execCommand', {configurable:true, value:copy})
+  try {
+    emulator.selection = '첫째 줄\n둘째 줄'
+    fireEvent.mouseDown(term, {button:0,clientX:10})
+    fireEvent.mouseUp(document, {button:0,clientX:10})
+    expect(copy).not.toHaveBeenCalled()
+    fireEvent.mouseDown(term, {button:0,clientX:10})
+    fireEvent.mouseMove(document, {buttons:1,clientX:80})
+    fireEvent.mouseUp(document, {button:0,clientX:10})
+    expect(copy).toHaveBeenCalledExactlyOnceWith('copy')
+    expect(fireEvent.keyDown(term, {key:'c',ctrlKey:true})).toBe(false)
+    expect(copy).toHaveBeenCalledTimes(2)
+    emulator.selection = ''
+    expect(fireEvent.keyDown(term, {key:'c',ctrlKey:true})).toBe(true)
+  } finally { Reflect.deleteProperty(document, 'execCommand') }
+})
+
+it('pastes into the clicked live pane on the first right click with a selection still present', async () => {
+  bridge(async id => frame(id === 'paste-ended' ? 'closed' : 'connected'))
+  let deliver!: (text: string) => void
+  const readPaste = vi.fn(() => new Promise<string>(resolve => {deliver = resolve}))
+  vi.stubGlobal('workrailTermWindow', {readPaste})
+  const view = render(<><TerminalPane sessionId="paste-live" onClose={vi.fn()}/>
+    <TerminalPane sessionId="paste-ended" onClose={vi.fn()}/><input aria-label="다른 입력"/></>)
+  await screen.findByText('연결이 종료되었습니다.')
+  const [live, ended] = view.container.querySelectorAll<HTMLElement>('.xterm')
+  emulator.selection = '남은 선택'
+  fireEvent.mouseDown(live, {button:2})
+  fireEvent.contextMenu(live, {button:2})
+  expect(live).toHaveFocus()
+  expect(readPaste).toHaveBeenCalledTimes(1)
+  const other = screen.getByRole('textbox', {name:'다른 입력'})
+  other.focus()
+  await act(async () => deliver('원래 세션'))
+  expect(other).toHaveFocus()
+  expect(other).toHaveValue('')
+  expect(live.dataset.pasted).toBe('원래 세션')
+  expect(fireEvent.keyDown(live, {key:'v',ctrlKey:true})).toBe(true)
+  expect(readPaste).toHaveBeenCalledOnce()
+  fireEvent.mouseDown(ended, {button:2})
+  fireEvent.contextMenu(ended, {button:2})
+  expect(fireEvent.keyDown(ended, {key:'v',ctrlKey:true})).toBe(false)
+  expect(readPaste).toHaveBeenCalledOnce()
 })

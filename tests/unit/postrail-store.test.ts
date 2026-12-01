@@ -2,9 +2,11 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {afterEach, beforeEach, expect, it} from 'vitest'
+import {afterEach, beforeEach, expect, it, vi} from 'vitest'
+import {PostRailRunner} from '../../src/main/postrail/runner'
 import {PostRailStore} from '../../src/main/postrail/store'
 import type {PrEnv, PrRequest} from '../../src/shared/postrail'
+import {requestAuthMode} from '../../src/shared/postrail-environment'
 
 const request: PrRequest = {
   id:'', groupId:null, name:'샘플 조회', method:'GET', url:'${deviceUrl}/samples', headers:{Accept:'application/json'},
@@ -113,7 +115,7 @@ it('reserves exact large decimal indices across connections and restarts', () =>
 
 it('stores password as a normal variable and persists each environment’s certificate setting', () => {
   vault.available = false
-  const first = store.mutate({type:'env.save', environment}).environments[0]
+  const first = store.mutate({type:'env.save', environment:{...environment,skipCertificateVerification:false}}).environments[0]
   const second = store.mutate({type:'env.save', environment:{...environment, name:'QA', variables:{password:'qa-value'},
     loginBody:'{"secret":"${password}"}', skipCertificateVerification:true}}).environments[1]
   reopen()
@@ -348,7 +350,7 @@ it('rolls back an environment edit if its resulting library snapshot cannot be r
   const original = store.mutate({type:'env.save', environment:{...environment, skipCertificateVerification:true,
     variables:{password:'original'}}})
   db.exec(`CREATE TRIGGER break_snapshot AFTER UPDATE ON environments
-    BEGIN UPDATE requests SET next_index = '0'; END`)
+    BEGIN UPDATE requests SET next_index = 'broken'; END`)
   expect(() => store.mutate({type:'env.save', environment:{...original.environments[0],
     skipCertificateVerification:false, variables:{password:'changed'}}})).toThrow()
   expect(store.read()).toEqual(original)
@@ -451,4 +453,118 @@ it('merges content, moved groups, and popup metadata when commands are based on 
   store.mutate({type:'request.content',baseUrl:saved.url,request:{...saved,url:'https://edited.test'}})
   expect(store.mutate({type:'request.metadata',id:saved.id,name:'변경'}).requests.at(-1))
     .toEqual({...saved,url:'https://edited.test',name:'변경',groupId:group.id})
+})
+
+it('reserves referenced repeat keys atomically and keeps their committed values across stale edits and restart', () => {
+  const variables=[{name:'index',next:'21'},{name:'sampleName',next:'10'},{name:'unused',next:'-2'}]
+  const saved=store.mutate({type:'request.save',request:{...request,method:'POST',repeatVariables:variables}}).requests[0]
+  expect(saved.nextIndex).toBe('21')
+  expect(store.reserveVariables(saved.id,['index','sampleName'])).toEqual({index:'21',sampleName:'10'})
+  expect(()=>store.reserveVariables(saved.id,['sampleName','missing'])).toThrow()
+  store.mutate({type:'request.content',baseUrl:saved.url,request:{...saved,name:'edited',body:'{}'}})
+  reopen()
+  expect(store.read().requests[0].repeatVariables).toEqual([{name:'index',next:'22'},{name:'sampleName',next:'11'},{name:'unused',next:'-2'}])
+})
+
+
+it('preserves legacy authentication selections and persists the independent environment and request choices', () => {
+  withDatabase(db=>{
+    for (const useAuth of [true,false]) db.prepare('INSERT INTO requests(id, definition) VALUES(?, ?)').run(
+      'legacy-'+useAuth,JSON.stringify({...request,useAuth}))
+  })
+  const saved = store.mutate({type:'env.save',environment}).environments[0]
+  expect(saved).toMatchObject({defaultUseAuth:true,skipCertificateVerification:true})
+  store.mutate({type:'env.save',environment:{...saved,defaultUseAuth:false}})
+  store.mutate({type:'request.save',request:{...request,authMode:'inherit',useAuth:false}})
+  reopen()
+  const library=store.read()
+  expect(library.requests.map(requestAuthMode)).toEqual(['environment','none','inherit'])
+  expect(library.environments[0].defaultUseAuth).toBe(false)
+})
+
+it.each(['json','raw','urlencoded','multipart'] as const)('uses one number per POST %s body and keeps the environment value in headers and names',async bodyMode=>{
+  const env=store.mutate({type:'env.save',environment:{...environment,variables:{sampleName:'demo'}}}).environments[0]
+  const value='QA_${sampleName}:${sampleName}'
+  const saved=store.mutate({type:'request.save',request:{...request,useAuth:false,method:'POST',url:'https://example.test/${sampleName}',
+    bodyMode,body:JSON.stringify({'${sampleName}':value}),rawBody:value,headers:{'X-Key':'${sampleName}'},
+    parts:[{enabled:true,name:'${sampleName}',value,kind:'text',mime:''}],formRows:[{enabled:true,name:'${sampleName}',value}],
+    repeatVariables:[{name:'index',next:'1'},{name:'sampleName',next:'10'}]}}).requests[0]
+  const payloads:{url:string,header:string|null,body:string}[]=[]
+  const runner=new PostRailRunner(store,()=>async(url,init)=>{
+    payloads.push({url,header:new Headers(init.headers).get('X-Key'),body:await new Response(init.body).text()})
+    return new Response('ok')
+  })
+  try {
+    runner.start({request:saved,environmentId:env.id,count:'3'})
+    await vi.waitFor(()=>expect(runner.state().completed).toBe('3'))
+    const current=store.read().requests[0]
+    expect(current.repeatVariables).toEqual([{name:'index',next:'1'},{name:'sampleName',next:'13'}])
+    runner.start({request:current,environmentId:env.id,count:'1'})
+    await vi.waitFor(()=>expect(payloads).toHaveLength(4))
+    payloads.forEach(({url,header,body},i)=>{
+      expect(url).toBe('https://example.test/demo')
+      expect(header).toBe('demo')
+      const output='QA_'+(10+i)+':'+(10+i)
+      if(bodyMode==='json') expect(JSON.parse(body)).toEqual({'${sampleName}':output})
+      if(bodyMode==='raw') expect(body).toBe(output)
+      if(bodyMode==='urlencoded') expect(new URLSearchParams(body).get('demo')).toBe(output)
+      if(bodyMode==='multipart') expect(body).toContain('name="demo"\r\n\r\n'+output+'\r\n')
+    })
+  } finally {await runner.shutdown()}
+})
+
+it('keeps file preparation and authentication failures ahead of a multipart counter reservation',async()=>{
+  const env=store.mutate({type:'env.save',environment:{...environment,loginUrl:'https://example.test/login'}}).environments[0]
+  const rows=[{name:'index',next:'1'},{name:'sampleName',next:'10'}]
+  const saved=store.mutate({type:'request.save',request:{...request,useAuth:false,url:'https://example.test/upload',method:'POST',repeatVariables:rows}}).requests[0]
+  const withFile:PrRequest={...saved,bodyMode:'multipart',parts:[
+    {enabled:true,name:'name',kind:'text',value:'${sampleName}',mime:''},
+    {enabled:true,name:'file',kind:'file',value:'',mime:'',file:{id:'picked',name:'test.txt'}},
+  ]}
+  const fetch=vi.fn(async()=>new Response('denied',{status:403}))
+  const runner=new PostRailRunner({
+    read:()=>store.read(),reserveVariables:(id,names)=>store.reserveVariables(id,names),
+    openFile:()=>async()=>{throw Error('removed')},
+  },()=>fetch)
+  try {
+    runner.start({request:withFile,environmentId:env.id,count:'2'})
+    await vi.waitFor(()=>expect(runner.state().phase).toBe('failed'))
+    expect(fetch).not.toHaveBeenCalled()
+    expect(store.read().requests[0].repeatVariables).toEqual(rows)
+    runner.start({request:{...withFile,useAuth:true},environmentId:env.id,count:'2'})
+    await vi.waitFor(()=>expect(runner.state().phase).toBe('failed'))
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(store.read().requests[0].repeatVariables).toEqual(rows)
+  } finally {await runner.shutdown()}
+})
+
+it('merges an unrelated counter edit with a reservation and rejects a stale reset of a reserved number',()=>{
+  const rows=[{name:'index',next:'1'},{name:'sampleName',next:'10'}]
+  const saved=store.mutate({type:'request.save',request:{...request,repeatVariables:rows}}).requests[0]
+  expect(store.reserveVariables(saved.id,['sampleName'])).toEqual({sampleName:'10'})
+  const edits={type:'request.repeat' as const,id:saved.id,baseRepeatVariables:rows}
+  const current=store.mutate({...edits,variables:[{name:'index',next:'8'},rows[1]]}).requests[0]
+  expect(current.repeatVariables).toEqual([{name:'index',next:'8'},{name:'sampleName',next:'11'}])
+  expect(()=>store.mutate({...edits,variables:[rows[0],{name:'sampleName',next:'4'}]})).toThrow(/최신 값/)
+  expect(store.read().requests[0]).toEqual(current)
+})
+
+it('resolves a stale request snapshot against the currently saved repeat keys',async()=>{
+  const env=store.mutate({type:'env.save',environment:{...environment,variables:{sampleName:'demo'}}}).environments[0]
+  const snapshot=store.mutate({type:'request.save',request:{...request,useAuth:false,url:'https://example.test',
+    method:'POST',body:'{"name":"QA_${sampleName}"}'}}).requests[0]
+  const baseline=[{name:'index',next:snapshot.nextIndex}]
+  store.mutate({type:'request.repeat',id:snapshot.id,baseRepeatVariables:baseline,
+    variables:[...baseline,{name:'sampleName',next:'10'}]})
+  const payloads:unknown[]=[]
+  const runner=new PostRailRunner(store,()=>async(_url,init)=>{
+    payloads.push(JSON.parse(await new Response(init.body).text()))
+    return new Response('ok')
+  })
+  try {
+    runner.start({request:snapshot,environmentId:env.id,count:'1'})
+    await vi.waitFor(()=>expect(runner.state().completed).toBe('1'))
+    expect(payloads).toEqual([{name:'QA_10'}])
+    expect(store.read().requests[0].repeatVariables).toEqual([...baseline,{name:'sampleName',next:'11'}])
+  } finally {await runner.shutdown()}
 })

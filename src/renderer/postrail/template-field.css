@@ -38,9 +38,27 @@
   background:transparent;
 }
 .pr-template[data-painted="true"].pr-template > :is(input,textarea) {color:transparent}
-.pr-template .pr-json-variable, .pr-body-editor .pr-json-variable {color:#ffa9ad}
+.pr-template .pr-json-variable {color:#ffa9ad}
 .pr-template > :is(input,textarea)::selection {background:#6489af80}
 @media (forced-colors:active) {
-  .pr-template .pr-template-ink {display:none}
+  .pr-template .pr-template-ink {visibility:hidden}
   .pr-template[data-painted="true"].pr-template > :is(input,textarea) {color:CanvasText}
 }
+
+.pr-code-editor {
+  --pr-template-pad: 7px 10px;
+  font: 13px/1.6 var(--pr-code-font, Consolas, "Liberation Mono", monospace);
+}
+.pr-code-editor.pr-template > textarea, .pr-code-editor .pr-template-ink {tab-size:2}
+.pr-code-editor.pr-template > textarea {background:#20262c}
+/* The mirror needs the native scrollbar gutters to reach the last column and line. */
+.pr-template-area .pr-template-ink {overflow:auto}
+.pr-template-area .pr-template-ink::-webkit-scrollbar {visibility:hidden}
+.pr-variable-options, .pr-variable-tip {
+  z-index:100; width:max-content; max-width:min(350px,calc(100vw - 18px)); max-height:min(200px,var(--radix-popover-content-available-height));
+  overflow:auto; padding:4px; border:1px solid var(--control-border); border-radius:5px; background:var(--surface);
+  color:var(--text); box-shadow:var(--popup-shadow); font:13px/1.5 Consolas,monospace; overflow-wrap:anywhere;
+}
+.pr-variable-tip {padding:5px 9px;white-space:pre-wrap;pointer-events:none}
+.pr-variable-options [role=option] {cursor:pointer;padding:3px 8px}
+.pr-variable-options [role=option]:is([aria-selected=true],:hover) {background:var(--selected-control)}

@@ -1,9 +1,9 @@
 import {mapPathNames, postRailHeaderNameError, urlWithQuery} from '../../shared/postrail-parameters'
-import {parsePostRailUrl, passwordUrlError, postRailHeaderValueError, resolvePostRailTokenOrigin} from '../../shared/postrail-environment'
+import {missingLoginSettings, requestAuthMode, usesEnvironmentLogin, validPostRailAuthMode, parsePostRailUrl, passwordUrlError, postRailHeaderValueError, resolvePostRailTokenOrigin} from '../../shared/postrail-environment'
 import {PostRailRunError, requestOptions} from './request-options'
-import {extendedBody, type OpenFile} from './body'
+import {extendedBody, type BodyTemplate, type RenderText, type OpenFile} from './body'
 import type { PrEnv, PrLibrary, PrRequest } from '../../shared/postrail'
-import { usesPostRailIndex, validPostRailCount, type PrStart } from '../../shared/postrail-run'
+import { postRailRepeatVariables, validPostRailCount, type PrStart } from '../../shared/postrail-run'
 
 export {PostRailRunError} from './request-options'
 
@@ -12,13 +12,10 @@ function invalid(message: string): never {
 }
 
 type Variables = Record<string,string>
-function substitute(template: string, variables: Variables, index?: string): string {
+function substitute(template: string, variables: Variables): string {
   if (typeof template !== 'string') invalid('문자열 입력을 확인하세요.')
   return template.replace(/\$\{([^{}]*)\}/g, (_placeholder, name: string) => {
-    if (name === 'index') {
-      if (index === undefined) invalid('index는 POST 본문의 문자열 값에서만 사용할 수 있습니다.')
-      return index
-    }
+    if (name === 'index') invalid('index는 POST 본문의 문자열 값에서만 사용할 수 있습니다.')
     if (!Object.hasOwn(variables, name)) invalid('등록되지 않았거나 이 위치에서 사용할 수 없는 변수입니다.')
     return variables[name]
   })
@@ -57,7 +54,7 @@ const sourceJson = JSON as unknown as {
   rawJSON(source:string):object
 }
 
-function jsonTemplate(text: string, variables: Variables, indexed = false): (index?: string) => string | undefined {
+function jsonTemplate(text:string, compile:(template:string)=>RenderText): (values:Variables)=>string|undefined {
   if (typeof text !== 'string') invalid('JSON 본문을 확인하세요.')
   if (!text.trim()) return () => undefined
   if (!text.trimStart().startsWith('{')) invalid('본문은 JSON 객체여야 합니다.')
@@ -66,11 +63,13 @@ function jsonTemplate(text: string, variables: Variables, indexed = false): (ind
     object = sourceJson.parse(text, (_key, value, context) =>
       typeof value === 'number' ? sourceJson.rawJSON(context.source) : value)
   } catch { invalid('본문에 올바른 JSON 객체를 입력하세요.') }
-  const render = (index?: string) => {
-    return JSON.stringify(object, (_key, value: unknown) => typeof value === 'string' ? substitute(value, variables, index) : value)
-  }
-  const initial = render(indexed ? '1' : undefined)
-  return indexed ? render : () => initial
+  const templates=new Map<string,RenderText>()
+  return values=>JSON.stringify(object, (_key,value:unknown)=>{
+    if (typeof value!=='string') return value
+    let render=templates.get(value)
+    if (!render) {render=compile(value);templates.set(value,render)}
+    return render(values)
+  })
 }
 
 function withJsonHeader(headers: Headers, body: string | undefined) {
@@ -83,13 +82,35 @@ export function prepareRun(input: PrStart, library: PrLibrary, defaultTimeoutMs:
   if (!env) invalid('대상 환경을 선택하세요.')
   if (!request || !['GET','POST','DELETE'].includes(request.method) || typeof request.useAuth !== 'boolean' ||
       typeof request.name !== 'string' || typeof request.body !== 'string') invalid('요청 입력을 확인하세요.')
+  if (request.authMode!==undefined && !validPostRailAuthMode(request.authMode)) invalid('요청 인증 설정을 확인하세요.')
+  request.useAuth = usesEnvironmentLogin(requestAuthMode(request),env)
   if (!validPostRailCount(input.count) || (request.method !== 'POST' && input.count !== '1')) invalid('반복 횟수는 POST에만 사용할 수 있는 양의 정수입니다.')
   const timeoutMs = request.timeoutMs === null ? defaultTimeoutMs : request.timeoutMs
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) invalid('응답 대기 시간을 확인하세요.')
   Object.assign(request,requestOptions(request))
-  const indexed = usesPostRailIndex(request)
-  if ((indexed || input.count !== '1') && !library.requests.some(saved => saved.id === request.id)) invalid('인덱스 또는 반복을 사용하려면 요청을 먼저 저장하세요.')
   const variables = env.variables
+  const saved=library.requests.find(item=>item.id===request.id)
+  const available=new Map((request.method==='POST' ? postRailRepeatVariables(saved ?? request) : []).map(row=>[row.name,row.next]))
+  const used=new Set<string>()
+  function compileBody(template:string):RenderText {
+    const references=[...template.matchAll(/\$\{([^{}]*)\}/g)]
+    if (!references.some(([,name])=>available.has(name))) {
+      const value=substitute(template,variables)
+      return ()=>value
+    }
+    // Resolve environment references now and leave only numeric slots for dispatch.
+    const parts:(string|{name:string})[]=[]
+    let end=0
+    for (const match of references) {
+      parts.push(template.slice(end,match.index))
+      const name=match[1]
+      if (available.has(name)) {used.add(name);parts.push({name})}
+      else parts.push(substitute(match[0],variables))
+      end=match.index!+match[0].length
+    }
+    parts.push(template.slice(end))
+    return values=>parts.map(part=>typeof part==='string' ? part : values[part.name]).join('')
+  }
   const expandUrl=(value:string)=>{
     if (value.includes('${password}')) invalid(passwordUrlError)
     return substitute(value,variables)
@@ -111,13 +132,21 @@ export function prepareRun(input: PrStart, library: PrLibrary, defaultTimeoutMs:
     Object.fromEntries(request.headerRows.filter(r=>r.enabled).map(r=>[r.name,r.value]))
   const headers = prepareHeaders(definition, variables)
   const jsonMode=request.method!=='POST' || (request.bodyMode ?? 'json')==='json'
-  const json = jsonTemplate(jsonMode && request.method!=='GET' ? request.body : '', variables, indexed)
-  const body = jsonMode ? json : extendedBody(request,headers,t=>substitute(t,variables),openFile)
-  if (jsonMode) withJsonHeader(headers, json(indexed ? '1' : undefined))
+  let body:BodyTemplate
+  if (jsonMode) {
+    const render=jsonTemplate(request.method==='GET' ? '' : request.body,compileBody)
+    const initial=render(Object.fromEntries(available))
+    withJsonHeader(headers,initial)
+    body={render:used.size ? render : ()=>initial}
+  } else body=extendedBody(request,headers,t=>substitute(t,variables),compileBody,openFile)
+  if ((used.size || input.count!=='1') && !saved) invalid('인덱스 또는 반복을 사용하려면 요청을 먼저 저장하세요.')
+  const repeatNames=[...used]
   const httpUrls = new Set<string>()
   if (url.protocol === 'http:') httpUrls.add(url.href)
   let login: {url:string, headers:Headers, body:string | undefined} | undefined
   if (request.useAuth) {
+    const missing=missingLoginSettings(env)
+    if (missing) invalid(missing + '. 환경 관리에서 설정하거나 요청의 인증 없음으로 변경하세요.')
     const loginUrl = checkedTarget(expandUrl(env.loginUrl))
     if (url.origin !== resolvePostRailTokenOrigin(env)) invalid('요청 주소가 환경에 지정한 토큰 수신 API 주소와 일치하지 않습니다.')
     checkHeaderName(env.tokenHeader)
@@ -125,14 +154,14 @@ export function prepareRun(input: PrStart, library: PrLibrary, defaultTimeoutMs:
     if (!env.tokenPath.trim() || env.tokenPath.split('.').some(key => !key)) invalid('토큰 JSON 경로를 확인하세요.')
     // A cached token is usable only while its login settings still resolve, including a migrated password.
     const loginHeaders = prepareHeaders(env.loginHeaders, variables)
-    const loginBody = jsonTemplate(env.loginBody, variables)()
+    const loginBody = jsonTemplate(env.loginBody,template=>()=>substitute(template,variables))({})
     if (!loggedIn) {
       if (loginUrl.protocol === 'http:') httpUrls.add(loginUrl.href)
       withJsonHeader(loginHeaders, loginBody)
       login = { url:loginUrl.href, headers:loginHeaders, body:loginBody }
     }
   }
-  return { request, env, timeoutMs, indexed, url:url.href, headers, body, login, httpUrls:[...httpUrls], total:BigInt(input.count) }
+  return { request, env, timeoutMs, repeatNames, url:url.href, headers, body, login, httpUrls:[...httpUrls], total:BigInt(input.count) }
 }
 
 export type PreparedRun = ReturnType<typeof prepareRun>

@@ -115,3 +115,28 @@ it('retains an unsaved request body through filtering and a committed group move
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+it('shows the plaintext export warning and requires an explicit update for matching import IDs', async () => {
+  const api = {
+    exportLibrary:vi.fn().mockResolvedValue(undefined), applyImport:vi.fn().mockResolvedValue(undefined), cancelImport:vi.fn().mockResolvedValue(undefined),
+    previewImport:vi.fn().mockResolvedValue({token:'confirmed',errors:[],rows:[{kind:'request',id:request.id,name:request.name,existing:true,
+      localNext:[{name:'sampleName',next:'13'}],fileNext:[{name:'sampleName',next:'10'}]}]}),
+  }
+  vi.stubGlobal('postRail',api)
+  try {
+    render(<Sidebar postrail={{library,mutate:vi.fn()}} selectedId={request.id} onSelect={vi.fn()}/>)
+    fireEvent.click(button('JSON 내보내기'))
+    const exp = screen.getByRole('dialog',{name:'PostRail JSON 내보내기'})
+    expect(within(exp).getByText(/비밀번호.*API 키.*인증 헤더/)).toBeVisible()
+    fireEvent.click(within(exp).getByRole('button',{name:'내보내기'}))
+    await waitFor(()=>expect(exp).not.toBeInTheDocument())
+    fireEvent.click(button('JSON 가져오기'))
+    const preview = await screen.findByRole('dialog',{name:'PostRail JSON 가져오기'})
+    const submit = within(preview).getByRole('button',{name:'가져오기'})
+    expect(submit).toBeDisabled()
+    expect(within(preview).getByRole('row',{name:'sampleName 13 10'})).toBeVisible()
+    fireEvent.click(within(preview).getByRole('checkbox',{name:/갱신/}))
+    fireEvent.click(submit)
+    await waitFor(()=>expect(api.applyImport).toHaveBeenCalledWith('confirmed',[{kind:'request',id:request.id}]))
+  } finally {vi.unstubAllGlobals()}
+})

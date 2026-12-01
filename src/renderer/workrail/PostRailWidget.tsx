@@ -9,11 +9,11 @@ import './postrail-widget.css'
 
 export type HomePostRail = Pick<PostRailController, 'library' | 'run' | 'error' | 'start' | 'available' | 'submitting'>
 
-export interface PostRailResultTarget {runId:string;requestId:string;iteration:string}
+export interface PostRailResultTarget {runId:string;requestId:string;iteration:string; repeat?:boolean}
 type WidgetController = HomePostRail & Partial<Pick<PostRailController,'sendError'|'submittingRequestId'>>
 
 function FavoriteRow({request, environment, disabled, loading, completedRunId, start}: {
-  request:PrRequest; environment:PrEnv|undefined; disabled:boolean; loading:boolean; completedRunId?:string; start:HomePostRail['start']
+  request:PrRequest; environment:PrEnv|undefined; disabled:boolean; loading:boolean; completedRunId?:string; start:(request:PrRequest,environmentId:string,count:string,repeat:boolean)=>Promise<void>
 }) {
   const [repeat,setRepeat] = useState(false)
   const [count,setCount] = useState(request.savedRepeatCount || '1')
@@ -28,7 +28,7 @@ function FavoriteRow({request, environment, disabled, loading, completedRunId, s
     <span className="postrail-home-name">{request.name}</span>
     <button type="button" className="workrail-control" disabled={disabled || invalid} aria-busy={loading}
       aria-label={request.name+' '+(!repeat && !loading?'즉시 실행':action)}
-      onClick={()=>environment && void start(request,environment.id,repeat ? count : '1')}>
+      onClick={()=>environment && void start(request,environment.id,repeat ? count : '1',repeat)}>
       {loading ? <LoaderCircle className="postrail-home-spin" aria-hidden="true" size={12}/> : <Play aria-hidden="true" size={12}/>}
       {action}
     </button>
@@ -58,17 +58,21 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
   const visible = favorites.slice(0, 5)
   const finished = !!run?.runId && !busy
   const [attempt,setAttempt] = useState<string|null>(null)
-  const send = (request:PrRequest, environmentId:string, count:string) => {
+  const [homeRun,setHomeRun] = useState<{id:string;repeat:boolean}|null>(null)
+  const send = async (request:PrRequest, environmentId:string, count:string, repeat:boolean) => {
     setAttempt(request.id)
-    return start(request, environmentId, count)
+    const id = await start(request, environmentId, count)
+    if (id) setHomeRun({id,repeat})
   }
   const failure = environment && attempt && postrail.sendError?.(attempt,environment.id)
   const authenticated = environment && run?.authenticatedEnvironmentIds.includes(environment.id)
   return <section className="workrail-surface workrail-widget postrail-home-widget" aria-labelledby="postrail-home-heading">
-    <HomeWidgetHeading tool="postrail" id="postrail-home-heading"/>
-    {environment && <div className="postrail-home-environment">
-      <strong>{environment.name}</strong><span>{!run ? '인증 상태 확인 중' : authenticated ? '인증됨' : environment.loginUrl.trim() ? '로그인 필요' : '로그인 미설정'}</span>
-    </div>}
+    <HomeWidgetHeading tool="postrail" id="postrail-home-heading">
+      {environment && <div className="postrail-home-environment">
+        <div><small>사용 중인 환경</small> <strong>{environment.name}</strong></div>
+        <small>{!run ? '인증 상태 확인 중' : authenticated ? '인증됨' : environment.loginUrl.trim() ? '로그인 필요' : '로그인 미설정'}</small>
+      </div>}
+    </HomeWidgetHeading>
     {!available && !error && <p className="workrail-muted">저장한 요청을 아직 확인할 수 없습니다.</p>}
     {available && !environment && <p className="workrail-muted">PostRail에서 대상 환경을 선택하세요.</p>}
     {favorites.length > 0 && <ul className="postrail-home-list" aria-labelledby="postrail-home-heading">
@@ -79,7 +83,7 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
         loading={!!(submitting && postrail.submittingRequestId===request.id || busy && run?.requestId===request.id)}/>)}
     </ul>}
     {available && !favorites.length && <p className="workrail-muted">PostRail에서 저장한 요청 옆의 ☆를 누르면 여기에 표시됩니다.</p>}
-    {run && run.phase !== 'idle' && <div className="postrail-home-result">
+    {run && homeRun && run.runId === homeRun.id && <div className="postrail-home-result">
       <div role="status" aria-label="최근 실행" className="postrail-home-summary">
         <div className="postrail-home-result-title">
           <span className="postrail-home-badge">{finished ? '결과' : '진행'}</span>
@@ -90,7 +94,11 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
         {run.message && <span>{run.message}</span>}
       </div>
       {finished && onResult && <button type="button" className="postrail-home-inspect"
-        onClick={()=>onResult({runId:run.runId,requestId:run.requestId,iteration:run.completed==='0'?'':run.completed})}>
+        onClick={()=>{
+          setHomeRun(null)
+          onResult({runId:run.runId,requestId:run.requestId,iteration:run.completed==='0'?'':run.completed,
+            ...(homeRun.repeat && run.total==='1' ? {repeat:true} : {})})
+        }}>
         결과 보기<ChevronRight size={12} aria-hidden="true"/>
       </button>}
     </div>}

@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import type {PrBodyMode, PrEnv, PrField, PrRequest} from '../../shared/postrail'
-import {BodyEditor} from './JsonBody'
+import {postRailRepeatVariables} from '../../shared/postrail-run'
 import {FileButton, ParameterTable} from './ParameterTable'
 import {TemplateField} from './TemplateField'
 import {checkBody, variableIssue} from './request-fields'
@@ -24,8 +24,9 @@ export function activeMode(request:PrRequest):PrBodyMode {
 export function bodyError(request:PrRequest,env:PrEnv|undefined,mime:string) {
   const mode=activeMode(request)
   if (mode==='none') return ''
-  if (mode==='json') return checkBody(request.body,request.method,env)
-  if (mode==='raw') return variableIssue(request.rawBody ?? '',env,'본문')
+  const repeatNames=request.method==='POST' ? new Set(postRailRepeatVariables(request).map(row=>row.name)) : undefined
+  if (mode==='json') return checkBody(request.body,request.method,env,repeatNames)
+  if (mode==='raw') return variableIssue(request.rawBody ?? '',env,'본문',repeatNames)
   if (mode==='binary') return request.binaryFile ? '' : 'binary: 파일을 다시 선택하세요.'
   if (mode==='multipart') {
     const expandedMime=mime.replace(/\$\{([^{}]*)\}/g,(token,key:string)=>env && Object.hasOwn(env.variables,key) ? env.variables[key] : token)
@@ -33,14 +34,14 @@ export function bodyError(request:PrRequest,env:PrEnv|undefined,mime:string) {
     for (const [i,row] of (request.parts ?? []).entries()) {
       if (!row.enabled) continue
       if (row.kind==='file' && !row.file) return 'form-data '+(i+1)+'행: 파일을 다시 선택하세요.'
-      const issue=variableIssue(row.name,env,'본문') || variableIssue(row.mime,env,'본문') || (row.kind==='text' && variableIssue(row.value,env,'본문'))
+      const issue=variableIssue(row.name,env,'본문') || variableIssue(row.mime,env,'본문') || (row.kind==='text' && variableIssue(row.value,env,'본문',repeatNames))
       if (issue) return 'form-data '+(i+1)+'행: '+issue
     }
     return ''
   }
   for (const [i,row] of (request.formRows ?? []).entries()) {
     if (!row.enabled) continue
-    const issue=variableIssue(row.name,env,'본문') || variableIssue(row.value,env,'본문')
+    const issue=variableIssue(row.name,env,'본문') || variableIssue(row.value,env,'본문',repeatNames)
     if (issue) return (i+1)+'행: '+issue
   }
   return ''
@@ -54,6 +55,9 @@ type Props={
 
 export function RequestBody({request,change,mime,explicitMime,changeMime,headersInvalid,id,error,fileError}:Props) {
   const mode=activeMode(request)
+  const repeatVariables=request.method==='POST' ? postRailRepeatVariables(request) : undefined
+  const rawBody=request.rawBody ?? ''
+  const rawJson=/\bjson\b/i.test(mime) || /^\s*[[{]/.test(rawBody)
   const [pickerError,setPickerError]=useState('')
   const parts=request.parts ?? []
   const formRows=request.formRows ?? []
@@ -80,12 +84,14 @@ export function RequestBody({request,change,mime,explicitMime,changeMime,headers
         placeholder={modes[mode].mime+' (자동)'} onValueChange={changeMime}/></label>}
       {mode!=='none' && explicitMime && <button disabled={headersInvalid} onClick={()=>changeMime('')}>자동값 복원</button>}
     </div>
-    {mode==='json' && <BodyEditor id={id} aria-invalid={!!error} aria-describedby={error?id+'-error':undefined}
-      value={request.body} onChange={body=>change({body})}/>}
-    {mode==='raw' && <TemplateField id={id} multiline className="pr-raw-editor pr-scroll" value={request.rawBody ?? ''}
+    {mode==='json' && <TemplateField multiline json="values" className="pr-code-editor pr-raw-editor pr-scroll" repeatVariables={repeatVariables}
+      aria-label="JSON 요청 본문" id={id} aria-invalid={!!error} aria-describedby={error?id+'-error':undefined}
+      value={request.body} onValueChange={body=>change({body})}/>}
+    {mode==='raw' && <TemplateField id={id} multiline json={rawJson ? 'all' : undefined} repeatVariables={repeatVariables}
+      className="pr-code-editor pr-raw-editor pr-scroll" value={rawBody}
       aria-label="raw 요청 본문" aria-invalid={!!error} onValueChange={rawBody=>change({rawBody})}/>}
-    {mode==='urlencoded' && <ParameterTable label="폼" newRow={emptyField} rows={formRows} onChange={formRows=>change({formRows})}/>}
-    {mode==='multipart' && <ParameterTable label="파트" rows={parts} newRow={()=>({...emptyField(),kind:'text' as const,mime:''})}
+    {mode==='urlencoded' && <ParameterTable repeatVariables={repeatVariables} label="폼" newRow={emptyField} rows={formRows} onChange={formRows=>change({formRows})}/>}
+    {mode==='multipart' && <ParameterTable repeatVariables={repeatVariables} label="파트" rows={parts} newRow={()=>({...emptyField(),kind:'text' as const,mime:''})}
       onChange={parts=>change({parts})} partOptions={{parts,pick:i=>void chooseFile(i),invalidFileId:id}}
       issue={rowError ? {index:Number(rowError[1])-1,message:rowError[2]} : undefined}/>}
     {mode==='binary' && <FileButton id={id} label="binary 파일 선택" file={request.binaryFile} pick={()=>void chooseFile()}
