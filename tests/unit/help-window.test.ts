@@ -104,3 +104,22 @@ it('never surfaces a failed prewarm or user-closed cache during ordinary main-wi
  const {manager,onError}=setup();manager.prepare();let w=mocks.windows[0];w.webContents.emit('render-process-gone');manager.restoreWithMain();expect(onError).not.toHaveBeenCalled();
  manager.open();w=mocks.windows[1];w.emit('ready-to-show');w.close();w.webContents.emit('render-process-gone');manager.restoreWithMain();expect(onError).not.toHaveBeenCalled();manager.open();expect(mocks.windows).toHaveLength(3);
 });
+
+it('keeps the internally selected article through reopening and rejects updates from a superseded open',()=>{
+ const {manager}=setup()
+ manager.open('planrail')
+ const w=mocks.windows[0]
+ const first=invoke(w,'state').openId
+ const plan={section:'planrail',topicId:'host-start',query:'',scrollTop:92}
+ const node={section:'noderail',topicId:'node-operation-log',query:'',scrollTop:0}
+ expect(invoke(w,'remember',plan,first)).toEqual({ok:true})
+ expect(invoke(w,'navigate',node,first)).toEqual({ok:true})
+ expect(invoke(w,'state')).toMatchObject({reading:node,readings:{planrail:plan,noderail:node}})
+ w.close()
+ manager.open()
+ expect(invoke(w,'state').reading).toEqual(node)
+ manager.open('planrail')
+ expect(invoke(w,'navigate',node,first)).toEqual({ok:false})
+ expect(invoke(w,'remember',{...plan,scrollTop:0},first)).toEqual({ok:false})
+ expect(invoke(w,'state').reading).toEqual(plan)
+})

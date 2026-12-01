@@ -272,7 +272,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   help=createHelpWindow({performance:createHelpPerformance(profile,app.getVersion()),mainWindow:window,url:new URL('help.html',rendererUrl).href,preload:join(__dirname,'../preload/help.cjs'),role:()=>sharing?.getState().role??'personal',version:runningVersion,icon:desktopIcon,
     onError:()=>{show();dialog.showErrorBox('도움말을 열지 못했습니다','주 창은 계속 사용할 수 있습니다. 물음표 버튼을 눌러 도움말을 다시 열어 주세요.')},
   })
-  const releases=createReleaseWindow({mainWindow:window,url:new URL('release-notes.html',rendererUrl).href,preload:join(__dirname,'../preload/release-notes.cjs'),version:app.getVersion(),icon:desktopIcon,onError:()=>{show();dialog.showErrorBox('릴리즈노트를 열지 못했습니다','주 창은 계속 사용할 수 있습니다. 릴리즈노트 버튼을 눌러 다시 열어 주세요.')}})
+  const releases=createReleaseWindow({mainWindow:window,url:new URL('release-notes.html',rendererUrl).href,preload:join(__dirname,'../preload/release-notes.cjs'),version:runningVersion??'',icon:desktopIcon,onError:()=>{show();dialog.showErrorBox('릴리즈노트를 열지 못했습니다','주 창은 계속 사용할 수 있습니다. 릴리즈노트 버튼을 눌러 다시 열어 주세요.')}})
   const unregisterWindow = registerWindowIpc(window, rendererUrl,section=>{if(!exiting&&!installPending)help?.open(section)},()=>{if(!exiting&&!installPending)releases.open()},runningVersion)
   const unregister = registerTimelineIpc(
     window,

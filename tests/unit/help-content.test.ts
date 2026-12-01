@@ -39,3 +39,28 @@ it('finds the device status guide, TermRail connection and macro results offline
   expect(searchHelp(query).map(result=>result.article.id)).toContain(topic)
  }
 })
+
+it.each([
+ ['settings','전체 알림 끄기','장비 이상 알림'],
+ ['home','오늘의 일정','10개'],
+ ['home','버전 전환','다시 확인'],
+ ['home','즐겨찾는 요청','결과 보기'],
+ ['planrail','일정 추가','2026-12-04'],
+ ['noderail','공식 배포 목록','비 LTS'],
+ ['devicerail','장비 등록','SSH 주소'],
+ ['devicerail','장비 이상 알림','두 번 연속'],
+ ['devicerail','JSON','매크로 교체'],
+] as const)('%s 목차에서 %s 글을 찾아 실제 조작과 결과를 읽는다',(menu,title,detail)=>{
+ const articles=helpArticles.filter(article=>article.menu===menu&&article.title.includes(title))
+ expect(articles.some(article=>article.steps.some(step=>step.text.includes(detail)))).toBe(true)
+})
+
+it('보낼 본문, 세 번의 결과와 오류 후 번호를 같은 POST 예시에서 확인한다',()=>{
+ const article=helpArticles.find(article=>article.menu==='postrail'&&article.title==='반복 번호로 POST 보내기')
+ const guide=article?.steps.map(step=>step.text).join(' ')??''
+ for(const example of ['sampleName','10','13','로그인','응답','회차별 결과'])expect(guide).toContain(example)
+ const code=article?.steps.find(step=>step.code)?.code
+ expect(code&&JSON.parse(code)).toEqual({name:'QA_${sampleName}'})
+ expect(article?.steps.find(step=>step.table)?.table?.rows).toEqual([['1회','QA_10'],['2회','QA_11'],['3회','QA_12']])
+ for(const query of ['QA_${sampleName}','QA_11']) expect(searchHelp(query).map(result=>result.article.id)).toContain(article!.id)
+})

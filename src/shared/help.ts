@@ -3,14 +3,31 @@ export const helpOpened = 'help:opened'
 // Keep the settings entry key so its existing reading position opens in 공통.
 export const helpSectionIds = ['settings','home','planrail','noderail','termrail','postrail','devicerail'] as const
 export type HelpSection = typeof helpSectionIds[number]
+export const helpSectionLabels:Record<HelpSection,string>={home:'Home',planrail:'PlanRail',noderail:'NodeRail',termrail:'TermRail',postrail:'PostRail',devicerail:'DeviceRail',settings:'공통'}
 export const isHelpSection = (value:unknown):value is HelpSection => helpSectionIds.some(id=>id===value)
-export const helpTopicIds = ['workrail-start','node-operation-log','ssh-startup-file','workrail-home','node-management','ssh-terminal','postrail-requests','postrail-environments','postrail-results','device-status','device-ssh','device-macros','device-favorites','settings','personal-holidays','app-overview', 'projects', 'schedules', 'gantt-navigation', 'schedule-drag', 'calendar', 'personal-reminders', 'window-tray', 'installation', 'saving-errors', 'help-reading','getting-started','host-start','host-participants','shared-holidays','host-projects','host-access','host-updates','member-connect','member-sync','member-reminders','member-updates','member-disconnect','troubleshoot-connection','troubleshoot-updates','troubleshoot-notifications'] as const
+export const helpTopicIds = [
+ 'workrail-start', 'notifications-mute', 'settings', 'personal-holidays', 'window-tray',
+ 'installation', 'help-reading', 'troubleshoot-notifications',
+ 'workrail-home', 'home-today', 'home-node', 'home-requests', 'device-favorites',
+ 'app-overview', 'projects', 'schedules', 'gantt-navigation', 'schedule-drag',
+ 'calendar', 'calendar-dates', 'personal-reminders', 'saving-errors', 'getting-started',
+ 'host-start', 'host-participants', 'shared-holidays', 'host-projects', 'host-access',
+ 'host-updates', 'member-connect', 'member-sync', 'member-reminders', 'member-updates',
+ 'member-disconnect', 'troubleshoot-connection', 'troubleshoot-updates',
+ 'node-management', 'node-catalog', 'node-environments', 'node-install', 'node-operation-log',
+ 'ssh-terminal', 'ssh-host-key', 'ssh-layout', 'ssh-windows', 'ssh-startup-file',
+ 'ssh-startup-login', 'ssh-clipboard',
+ 'postrail-requests', 'postrail-library', 'postrail-environments', 'postrail-login', 'postrail-parameters',
+ 'postrail-body', 'postrail-repeat', 'postrail-results', 'postrail-console', 'postrail-transfer',
+ 'device-status', 'device-register', 'device-alerts', 'device-transfer', 'device-ssh',
+ 'device-macros',
+] as const
 export type HelpTopicId = typeof helpTopicIds[number]
 interface LegacyHelpReading {topicId:HelpTopicId;query:string;scrollTop:number}
 export interface HelpReadingState extends LegacyHelpReading {section:HelpSection}
-export type HelpCommand = 'state'|'remember'|'minimize'|'toggle-maximize'|'close'|'ready'
-export interface HelpReply {ok:boolean;reading?:HelpReadingState;version?:string;maximized?:boolean;openId?:number}
-export interface HelpApi {command(command:HelpCommand,reading?:HelpReadingState|number):Promise<HelpReply>;onOpen?(listener:()=>void):()=>void}
+export type HelpCommand = 'state'|'navigate'|'remember'|'minimize'|'toggle-maximize'|'close'|'ready'
+export interface HelpReply {ok:boolean;reading?:HelpReadingState;readings?:Partial<Record<HelpSection,HelpReadingState>>;version?:string;maximized?:boolean;openId?:number}
+export interface HelpApi {command(command:HelpCommand,reading?:HelpReadingState|number,openId?:number):Promise<HelpReply>;onOpen?(listener:()=>void):()=>void}
 export function initialHelpTopic(role:string,section?:HelpSection):HelpTopicId {
  if(section)return ({home:'workrail-home',planrail:'app-overview',noderail:'node-management',termrail:'ssh-terminal',postrail:'postrail-requests',devicerail:'device-status',settings:'settings'} as const)[section]
  return role==='host'?'host-start':role==='member'?'member-connect':'app-overview'

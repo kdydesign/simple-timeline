@@ -4,6 +4,10 @@
 
 제품 변경을 배포 단위로 묶어 기능 추가는 minor, 호환되는 오류 수정은 patch, 기존 사용 방식과 호환되지 않는 변경은 major를 올린다. 같은 변경 묶음에는 가장 큰 변경의 기준을 한 번 적용한다. package.json과 package-lock.json의 제품 버전, 앱 내 릴리즈노트를 함께 갱신한다. 문서·시안만 검토하거나 같은 커밋을 다시 빌드할 때는 현재 버전을 사용한다.
 
+## 앱 내 릴리즈 노트 작성
+
+버전별 요약을 쓰고 변경 사항과 사용 안내를 **공통 → Home → PlanRail → NodeRail → TermRail → PostRail → DeviceRail** 순서로 묶는다. 변경된 메뉴만 표시하고, 각 항목에는 기존 변경 유형을 붙인다. 여러 메뉴를 연결하는 작업은 사용자가 시작하는 메뉴에 한 번 기록한다. 설치·트레이 등 앱 전체에 적용되는 변경은 공통에 둔다. 과거 기록을 정리할 때는 당시 제품명, 기본값, 제한과 사용 안내를 보존한다. [작성 예시와 분류 기준](../superpowers/specs/2026-12-01-help-release-1.6.1-design.md)
+
 ## 배포 범위
 
 WorkRail 1.2.0의 신규 설치는 Windows 사용자별 프로그램 폴더 아래 `Workrail`을 기본으로 사용한다. 일반 경로는 `%LOCALAPPDATA%\Programs\Workrail`이다. 수동·LAN 업데이트는 등록된 기존 설치 경로를 이어 쓰며 앱 ID와 `Planrail.exe`를 보존한다. [확정한 설치·아이콘 기준](../superpowers/specs/2026-11-28-workrail-ui-install-design.md)

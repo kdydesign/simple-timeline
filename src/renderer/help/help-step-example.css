@@ -1,0 +1,28 @@
+.help-example-code {
+  max-width: 100%;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: #1a2025;
+  color: #aad8f3;
+  font: 13px/1.6 Consolas, monospace;
+  user-select: text;
+}
+
+.help-example-table {
+  margin: 8px 0 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.help-example-table th,
+.help-example-table td {
+  padding: 4px 18px 4px 0;
+  text-align: left;
+  border-bottom: 1px solid #ffffff20;
+}
+
+.help-steps li > div {
+  min-width: 0;
+}

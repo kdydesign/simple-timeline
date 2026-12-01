@@ -26,11 +26,20 @@ export function createHelpWindow(options:HelpOptions) {
   if(!w||w.isDestroyed()||event.sender!==w.webContents||event.senderFrame!==w.webContents.mainFrame||event.senderFrame?.url!==options.url)return {ok:false}
   const [command,state]=args
   if(command==='preload-timing')return {ok:args.length===2&&(options.performance?.preload(state)??false)}
-  if(command==='remember'){
-   if(args.length!==2||!opened)return {ok:false}
-   if(validHelpReading(state)&&state.section===section)readings.set(section,{...state})
-   else if(legacyEntry&&validLegacyHelpReading(state))readings.set(section,{...state,section})
-   else return {ok:false}
+  if(command==='remember'||command==='navigate'){
+   if(!opened)return {ok:false}
+   const currentOpen=args.length===3&&args[2]===openId
+   if(command==='navigate'){
+    if(!currentOpen||!wanted||!validHelpReading(state))return {ok:false}
+    section=state.section
+    legacyEntry=false
+    readings.set(section,{...state})
+   }else{
+    if(args.length!==2&&!currentOpen)return {ok:false}
+    if(validHelpReading(state)&&state.section===section)readings.set(section,{...state})
+    else if(legacyEntry&&validLegacyHelpReading(state))readings.set(section,{...state,section})
+    else return {ok:false}
+   }
    return {ok:true}
   }
   if(command==='ready'){
@@ -39,7 +48,7 @@ export function createHelpWindow(options:HelpOptions) {
   }
   if(args.length!==1)return {ok:false}
   switch(command){
-   case 'state':return {ok:true,reading:{...(readings.get(section)??{section,topicId:initialHelpTopic(options.role()),query:'',scrollTop:0})},openId,version:options.version,maximized:w.isMaximized()}
+   case 'state':return {ok:true,reading:{...(readings.get(section)??{section,topicId:initialHelpTopic(options.role()),query:'',scrollTop:0})},readings:Object.fromEntries(readings),openId,version:options.version,maximized:w.isMaximized()}
    case 'minimize':w.minimize();break
    case 'toggle-maximize':w.isMaximized()?w.unmaximize():w.maximize();break
    case 'close':w.close();return {ok:true}
@@ -84,7 +93,7 @@ export function createHelpWindow(options:HelpOptions) {
    const kind=!window||window.isDestroyed()?'cold':!opened?'prepared':wanted?'existing':'reopen'
    openId=options.performance?.open(kind)??++serial
    wanted=true;restoreTogether=false;focusWhenReady=true
-   section=nextSection??'planrail';legacyEntry=nextSection===undefined
+   section=nextSection??section;legacyEntry=nextSection===undefined&&section==='planrail'
    if(!readings.has(section))readings.set(section,{section,topicId:initialHelpTopic(options.role(),nextSection),query:'',scrollTop:0})
    opened=true
    prepare();if(ready){notifyOpen();reveal(true)}

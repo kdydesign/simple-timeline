@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import {existsSync,readFileSync} from 'node:fs'
 import {helpArticles,validateHelpContent} from './src/shared/help-content.ts'
 import {releaseNotes,validateReleaseNotes} from './src/shared/release-content.ts'
-import {helpTopicIds} from './src/shared/help.ts'
+import {helpSectionIds,helpTopicIds} from './src/shared/help.ts'
 import {shellIconName} from './scripts/release/shell-icon-name.mjs'
 export default defineConfig({
   main: {
@@ -50,7 +50,7 @@ export default defineConfig({
       react(),
       tailwindcss(),
       {name:'validate-offline-help',buildStart(){
-        const problems=[...validateHelpContent(helpArticles),...validateReleaseNotes(releaseNotes)]
+        const problems=[...validateHelpContent(helpArticles),...validateReleaseNotes(releaseNotes,helpSectionIds)]
         if(helpArticles.map(a=>a.id).sort().join()!==[...helpTopicIds].sort().join())problems.push('Help topic IDs must match the IPC allowlist')
         for(const article of helpArticles)if(article.image&&!existsSync(resolve('src/renderer/help/images',article.image.file)))problems.push(`Missing help image: ${article.image.file}`)
         const version=JSON.parse(readFileSync(resolve('package.json'),'utf8')).version

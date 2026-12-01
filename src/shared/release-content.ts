@@ -1,94 +1,359 @@
-export const releaseTypes={Feat:'기능 추가',Fix:'오류 수정',Perf:'성능 개선',Docs:'도움말·문서'} as const
-export interface ReleaseNote {version:string;summary:string;sections:{type:keyof typeof releaseTypes;items:string[]}[];notes?:string[]}
-export const releaseNotes:ReleaseNote[]=[
- {version:'1.6.0',summary:'PostRail 요청 환경·반복 변수와 TermRail 터미널 조작',sections:[
-  {type:'Feat',items:['새 요청은 환경의 로그인 설정을 따릅니다. 요청별 인증과 메서드를 선택하고 URL에서 환경 변수를 자동 완성할 수 있습니다.','POST 본문에 이름을 붙인 반복 번호를 사용하고, 환경·그룹·요청·다음 번호를 JSON으로 옮길 수 있습니다. 내보낸 파일에는 저장된 환경 변수 값이 포함됩니다.','TermRail에서 드래그해 복사하고 우클릭으로 붙여넣을 수 있습니다. 작업 탭 오른쪽에서 탭을 닫거나 현재 창의 모든 탭을 함께 닫을 수 있습니다.']},
-  {type:'Fix',items:['환경 관리에서 로그인 설정을 스크롤해도 닫기·저장 버튼이 보입니다. Home에서 반복 실행 결과를 열면 마지막 처리 회차와 회차별 결과가 함께 열립니다.','장비 이름에 IP가 붙은 프롬프트에서도 직접 추가 인증을 마친 뒤 같은 작업 셸에서 시작 파일을 이어갈 수 있습니다.']}
- ],notes:['새 환경은 SSL 인증서 검증 건너뛰기가 켜져 있습니다. 기존 환경은 저장된 선택을 사용합니다.']},
- {version:'1.5.0',summary:'PostRail 환경별 HTTPS 설정과 로그인 편집',sections:[
-  {type:'Feat',items:[
-   '환경 관리에서 SSL 인증서 검증 건너뛰기를 켜면 해당 환경의 로그인과 API 호출에 적용됩니다. 기본값은 꺼짐입니다.',
-   '로그인 본문과 헤더를 키/값 행으로 편집할 수 있습니다. 숫자·배열·객체가 필요한 본문은 JSON 원문에서 입력하세요.',
-   '토큰을 보낼 서버는 로그인 URL에서 자동으로 가져옵니다. API 주소가 다르면 다른 API 서버 사용을 선택하세요.',
-  ]},
- ],notes:['이 PC에 저장했던 로그인 비밀번호는 기존 환경의 password 변수로 이관됩니다. 비밀번호를 포함한 환경 변수 값은 이 PC의 SQLite에 평문으로 저장됩니다.']},
- {version:'1.4.1',summary:'SSH 시작 파일 전송 및 장비 프롬프트 인식',sections:[
-  {type:'Feat',items:['TermRail과 DeviceRail에서 새 시작 파일은 인증을 마친 셸에 작업 명령을 한 줄씩 보냅니다. sleep 0.5는 0.5초 대기하고 빈 줄은 Enter 한 번입니다. 기존 첨부는 편집 창에서 전송 방식을 선택할 수 있습니다.']},
-  {type:'Fix',items:['SSH 로그인 직후 장비명#>가 표시되거나 커서 표시 제어 문자가 붙어도 시작 파일의 첫 명령이 전달됩니다. 추가 비밀번호는 TermRail 터미널에서 직접 입력할 수 있습니다.']},
- ]},
- {version:'1.4.0',summary:'터미널 직접 입력과 장비 실행 결과 확인',sections:[
-  {type:'Feat',items:['DeviceRail과 PostRail의 하단 console에서 Clear를 눌러 로그를 비울 수 있습니다. 비운 뒤에 발생한 작업부터 새로 표시합니다.']},
-  {type:'Fix',items:['TermRail에서 시작 파일을 사용해도 터미널 안에서 바로 입력할 수 있습니다. 장비가 추가 인증을 요구하면 터미널에서 직접 응답하세요.','Home의 DeviceRail 즐겨찾기에서 서버 이름, SSH 상태, 서비스 상태와 작은 SSH 열기 버튼을 한 줄에 표시합니다.','DeviceRail 매크로를 실행하면 그 실행 결과가 바로 펼쳐집니다.']},
- ]},
- {version:'1.3.0',summary:'장비 시작 파일과 매크로, 서버 목록 이동',sections:[
-  {type:'Feat',items:[
-   'DeviceRail 매크로에 TermRail 형식의 시작 파일을 첨부할 수 있습니다. 장비의 추가 인증은 가려진 입력란에서 진행하고 준비된 셸에서 본문을 실행합니다.',
-   'DeviceRail 하단 console에서 매크로 실행과 오류를 확인하고, 등록 장비와 매크로를 JSON으로 내보내거나 선택해 가져올 수 있습니다.',
-   'Home에서 마감이 가까운 일정부터 표시합니다. 위젯 하단에서 각 메뉴를 열고 DeviceRail 즐겨찾기에서 SSH를 바로 열 수 있습니다.',
-  ]},
-  {type:'Fix',items:['장비 등록·수정에서 잘못된 입력을 해당 칸 아래 표시합니다. 매크로 실행 결과는 필요한 행을 눌러 펼칠 수 있습니다.']},
- ]},
- {version:'1.2.0',summary:'DeviceRail 장비 상태와 SSH 작업',sections:[
-  {type:'Feat',items:[
-   '장비 등록·수정에서 장비 이상 알림을 켤 수 있습니다. SSH나 제품 서비스가 두 번 연속 실패하면 Windows 알림으로 알려 줍니다.',
-   'DeviceRail에서 직접 등록한 장비의 SSH와 제품 서비스 상태를 각각 확인합니다. 제품 서비스는 HTTP(S) URL이나 TCP 포트로 검사합니다. 트레이에서도 30초마다 갱신합니다.',
-   'Home의 서버 상태 즐겨찾기에서 서버 다섯 대까지 SSH와 제품 서비스 상태를 확인합니다. 서버 이름을 눌러 상세를 열거나 하단의 DeviceRail 열기로 전체 목록을 엽니다.',
-   'SSH 열기로 일치하는 TermRail 저장 서버 또는 임시 탭에 연결합니다. 임시 탭은 서버를 등록한 뒤 레이아웃에 저장할 수 있습니다.',
-   '장비별 Linux 매크로는 실행 전에 대상과 명령을 확인합니다. 실행 후 종료 상태와 표준 출력·표준 오류를 확인할 수 있습니다.',
-   '서버 목록에서 이름 왼쪽의 별로 즐겨찾기를 바꾸고 오른쪽에서 수정·삭제합니다. 알림을 켠 서버에는 이름 옆에 종이 표시됩니다. DeviceRail과 PostRail은 즐겨찾기에 같은 노란 별을 씁니다.',
-   '서버 상세에서 SSH와 제품 서비스의 마지막 검사 시각을 각각 확인할 수 있습니다. 가장 최근 매크로의 성공·실패 결과가 자동으로 펼쳐집니다.',
-   'WorkRail의 새 민트 글래스 아이콘을 창, 트레이, 시작 메뉴와 작업 표시줄에 적용했습니다. 처음 설치할 때는 사용자별 프로그램 폴더의 Workrail에 설치하며 기존 설치는 같은 위치에서 업데이트합니다.',
-  ]},
-  {type:'Fix',items:['앱 시작 후 PostRail을 먼저 열었을 때 추가·그룹·요청 메뉴가 화면 하단에 표시되던 문제를 수정했습니다.','PostRail에서 긴 요청과 응답을 각각 스크롤할 수 있습니다. 영역에 포인터를 올리거나 키보드로 포커스를 옮기면 손잡이가 나타납니다.','장비 등록 중 창 바깥을 눌러도 작성하던 값이 유지됩니다.']},
-  {type:'Docs',items:['DeviceRail에서 F1을 누르면 장비 등록, 검사 결과, TermRail 연결, 매크로 실행 도움말을 엽니다.']},
- ]},
- {version:'1.1.0',summary:'PostRail 요청 편집기와 Home 즐겨찾기 실행',sections:[
-  {type:'Feat',items:['요청의 쿼리·경로·헤더와 POST 폼·파일을 편집하고, 환경별 로그인과 변수를 관리합니다.','응답 본문을 직접 편집·검색·정렬·복사하고 원문으로 전환할 수 있습니다. 전송 오류는 주소 옆 느낌표와 console에서 확인합니다.','Home 즐겨찾기에서 저장한 반복 POST의 횟수를 조절하고 마지막으로 처리한 회차의 응답을 엽니다.']},
-  {type:'Fix',items:['쿼리·헤더는 빈 행에서 바로 입력하고, 응답 편집본과 원문은 선택한 상태로 구분합니다.','console에서 HTTP 오류 본문과 연결 오류를 확인할 수 있습니다. 요청 목록과 드롭다운을 줄이고 Home 결과와 터미널 분할선을 정리했습니다.']}]},
- {version:'1.0.0',summary:'WorkRail 통합 도구와 Node 버전 관리',sections:[
-  {type:'Feat',items:['앱 이름과 아이콘을 WorkRail로 바꾸고 Home·PlanRail·NodeRail·TermRail을 상단 메뉴로 연결합니다. TermRail에서 SSH 서버에 연결하고 탭과 별도 창의 분할 배치를 저장할 수 있습니다. 24px 이상 앱 아이콘의 레일 심벌을 92%로 줄이고 16·20px에는 기존 소형 도안을 사용합니다.','홈에서 오늘의 일정, 간결한 PlanRail 상태 위젯과 내 PC의 Node 환경을 확인합니다.','Planrail에서 작성하던 내용과 날짜·화면 상태는 메뉴를 바꿔도 유지됩니다.','Windows x64에서는 nvm의 버전 저장 폴더에 공식 Node ZIP을 설치합니다. WorkRail이 서명된 해시 목록과 ZIP 파일을 확인합니다. nvm 2.x의 첫 설치 후에도 사용 버튼으로 활성 버전을 직접 선택합니다.','공식 Node 배포 표를 버전·분류·npm·상태로 정렬하고 설치 목록과 각각 스크롤합니다.','호스트와 멤버를 확인 후 전환합니다. 이전 호스트 자료는 별도 조회로 보존하며 공유와 업데이트 배포는 직접 다시 시작합니다.','확인된 공식 MSI Node 설치를 Windows 제거 화면으로 정리하고 nvm-windows 설치를 이어갑니다. 개발 실행에서는 독립 관리 창과 복구 바로가기를 제공합니다.']},
-  {type:'Fix',items:['TermRail 시작 파일로 인증하면 기본 터미널을 엽니다. 기존 등록 파일도 프롬프트가 돌아올 때마다 다음 줄을 입력합니다. 여러 줄에 걸친 Bash 구문이나 추가 질문은 터미널에서 직접 이어가세요.','서버 수정 창의 입력 크기와 버튼 배치를 서버 추가 창과 통일했습니다.']},
-  {type:'Docs',items:['기존 일정 관리 도움말은 Planrail 메뉴에 계속 적용됩니다. Node 설치·권한·충돌 안내를 화면에서 확인할 수 있습니다.']}],notes:['기존 일정·설정·공유 승인과 설치 식별자는 유지합니다. 내부 실행 파일과 데이터 경로에 Planrail 이름이 남을 수 있습니다.','Node 버전 전환은 이후 실행되는 Node에 적용됩니다. 실행 중인 프로그램은 교체하지 않습니다. 필요한 작업에만 Windows 권한 확인이 표시됩니다.']},
- {version:'0.8.8',summary:'설정 탭과 개인 휴일·워킹데이',sections:[
-  {type:'Feat',items:['제목 표시줄에 설정 버튼을 추가하고 기본 설정·공유 설정 탭으로 나눴습니다. 업데이트 배포는 호스트의 기본 설정으로 이동했습니다.','개인 전용·호스트·멤버 모두 개인 휴일을 별도로 저장합니다. 공통 휴일과 합산해 표시하며 개인 휴일은 다른 PC에 공유하지 않습니다.','일정 편집에 총 기간과 휴일을 제외한 워킹데이를 표시합니다.','npm run dev:member로 운영 데이터와 분리된 개발 멤버를 실행할 수 있습니다. 실제 업데이트 설치는 차단합니다.']},
-  {type:'Fix',items:['반복 휴일과 호스트·멤버 선택의 붉은 활성 표시를 복구했습니다.','프로젝트가 없을 때 일정 추가 안내를 경고 토스트로 표시합니다.','날짜별 휴일의 삭제 버튼을 텍스트로 통일하고 공통·개인 출처를 구분했습니다.']},
-  {type:'Docs',items:['설정 진입·개인 휴일·워킹데이·트레이 안내를 포함해 전체 기능 도움말과 화면 이미지를 갱신했습니다.']}],notes:['기존 공통 휴일과 개인 데이터는 유지합니다. 개인 휴일의 기본 반복 요일은 토·일이며 공통 휴일과 중복되는 날짜는 한 번만 제외합니다.','도움말 최초 실행 지연의 성능 수정은 이번 버전에 포함하지 않습니다.']},
- {version:'0.8.7',summary:'휴일 기간 관리와 날짜 표시 개선',sections:[
-  {type:'Feat',items:['시작일·종료일로 휴일을 한 기간으로 등록·수정·삭제합니다. 겹치는 기간은 기존 항목을 안내하고 저장하지 않습니다.']},
-  {type:'Fix',items:['휴일 입력을 한 줄로 정리하고 일정 날짜 선택기와 동일한 스타일을 적용했습니다. 공유 설정에서 월 선택 목록이 가려지거나 좁아지던 문제를 수정했습니다.','간트 상단 날짜 눈금과 달력 날짜 칸에 삼각형으로 등록된 휴일을 표시하며 마우스 오버·키보드 포커스 때 이름을 보여줍니다. 반복 요일 문구는 제거했습니다.']},
-  {type:'Docs',items:['휴일 기간 관리와 구버전 멤버 호환 안내를 갱신했습니다.']}],notes:['휴일 변경 알림과 일정 기간 계산은 기존과 같습니다. 구버전 멤버에는 기간을 날짜별로 전달합니다.']},
- {version:'0.8.6',summary:'멤버 버전 확인과 공통 휴일표',sections:[
-  {type:'Feat',items:['호스트의 참여자 목록에서 멤버가 마지막으로 보고한 실행 버전을 확인합니다.','공유 설정에서 날짜별 휴일과 반복 요일을 관리하고 승인된 모든 멤버의 간트·달력에 동기화합니다.','멤버가 확인 코드를 확인하고 승인을 기다리면 호스트에게 Windows 알림을 보냅니다.']},
-  {type:'Docs',items:['공통 휴일표와 멤버 버전·연결 승인 요청 알림 사용법을 도움말에 추가했습니다.']}],notes:['휴일 변경은 알림을 보내지 않으며 일정 기간·알림 날짜 계산을 바꾸지 않습니다. 공식 공휴일 자동 수집은 제공하지 않습니다.','구버전의 프로젝트·일정 동기화는 유지됩니다. 새 휴일표와 버전 보고는 호스트·멤버 업데이트가 필요합니다.']},
- {version:'0.8.5',summary:'변경 전 확인과 버전별 릴리즈노트',sections:[
-  {type:'Feat',items:['제목 표시줄에서 버전별 릴리즈노트를 별도 창으로 볼 수 있습니다.','일정 추가·수정·삭제·드래그와 알림 설정 저장 전에 변경 내용을 확인합니다.','프로젝트 목록에서 삭제할 때 하위 일정 수를 함께 확인합니다.']},
-  {type:'Fix',items:['도움말과 창 제어 버튼 사이에 구분선을 추가하고 앱 바깥 테두리를 제거했습니다.','Windows 작업표시줄 재실행 항목에 현재 앱 이름·아이콘을 명시합니다.']},
-  {type:'Docs',items:['도움말 최초 로딩의 구간별 진단 기록을 보강했습니다. 기존 사전 준비 시점은 유지합니다.']}],notes:['도움말 최초 실행 지연은 원인 조사 중입니다. 이번 진단 추가를 성능 해결로 안내하지 않습니다.','Windows에 남은 이전 고정 항목의 아이콘은 별도 확인이 필요할 수 있습니다.']},
- {version:'0.8.4',summary:'편집 흐름과 전체 기능 도움말',sections:[
-  {type:'Feat',items:['주 창 제목 옆에 호스트·멤버 역할 배지를 표시합니다.','저장하지 않은 입력은 닫기·전환·완전 종료 시 확인 없이 폐기합니다. UPDATE 설치도 미저장 입력만으로 대기하지 않습니다.']},
-  {type:'Fix',items:['간트 스크롤 조작 후 Space+드래그가 막히던 문제를 수정했습니다.','저장하거나 변경을 버리라는 행동 안내를 4초 경고 토스트로 표시합니다.']},
-  {type:'Perf',items:['주 화면 준비 후 도움말을 미리 준비하고, 닫은 창을 재사용해 반복 열기 비용을 줄였습니다.']},
-  {type:'Docs',items:['프로젝트·일정·간트·달력·알림·트레이 등 전체 기능 도움말을 추가했습니다.']}],notes:['주 창 X는 입력을 유지한 채 트레이로 숨깁니다. 진행 중인 저장과 저장 결과 불명 상태는 별도로 보호합니다.','도움말 최초 열기 성능은 PC 환경의 영향을 받으며 회사 PC에서 지연이 확인되어 추가 조사 중입니다.']},
- {version:'0.8.3',summary:'알림 제어와 연결된 멤버 확인',sections:[
-  {type:'Feat',items:['새 업데이트 발견 시 Windows 알림을 제공합니다.','트레이에 이 PC의 전체 알림을 끄는 메뉴를 추가했습니다.','호스트에서 연결된 멤버 수·연결 상태·마지막 접속 확인 시각을 표시합니다.']},
-  {type:'Fix',items:['트레이 최초 표시 시 Windows 자동 실행 체크 상태가 잘못 보이던 문제를 수정했습니다.']}],notes:['멤버도0.8.3 이상으로 업데이트해야 새 기능을 사용할 수 있습니다.','전체 알림을 꺼도 동기화와 UPDATE 버튼은 계속 동작합니다.']},
- {version:'0.8.2',summary:'호스트·멤버 오프라인 도움말',sections:[
-  {type:'Feat',items:['제목 표시줄의 물음표 버튼으로 별도 도움말 창을 엽니다.','역할별 시작 화면·목차 검색·화면 이미지 확대와 이동을 제공합니다.']},
-  {type:'Docs',items:['공유 시작·참여자 승인·동기화·알림·업데이트·연결 문제 해결 안내를 추가했습니다.']}]},
- {version:'0.8.1',summary:'Windows 자동 실행과 설치 동작 개선',sections:[
-  {type:'Feat',items:['설치 화면과 트레이 메뉴에서 현재 사용자 로그인 시 자동 실행을 선택할 수 있습니다.','자동 실행은 트레이에서 시작하며 저장된 공유·알림 설정을 유지합니다.']},
-  {type:'Fix',items:['삭제 버튼과 UPDATE 버튼의 색상·테두리 스타일을 정리했습니다.','수동 설치 시 실행 중인 앱을 종료하고 설치를 이어가는 절차를 추가했습니다.']}],notes:['수동 설치는 미저장 입력을 폐기합니다.0.8.0 설치본의 종료 방식과 이후 버전의 정상 종료 방식은 다릅니다.']},
- {version:'0.8.0',summary:'호스트를 통한 사내 앱 업데이트',sections:[
-  {type:'Feat',items:['호스트가 업데이트 ZIP을 등록·검증한 뒤 승인된 멤버에게 배포할 수 있습니다.','멤버의 UPDATE 버튼으로 다운로드·검증·설치·재실행을 진행합니다.','다운로드 진행 안내·취소·재시도와 배포 중지/교체 처리를 제공합니다.']}],notes:['호스트 앱은 수동 설치로 먼저 업데이트합니다. 멤버는 호스트와 같은 새 정식 버전을 받습니다.']},
+import type {HelpSection} from './help'
+
+export const releaseTypes = {Feat:'기능 추가', Fix:'오류 수정', Perf:'성능 개선', Docs:'도움말·문서', Usage:'사용 안내'} as const
+interface ReleaseItem {
+  type: keyof typeof releaseTypes
+  text: string
+}
+export interface ReleaseNote {
+  version: string
+  summary: string
+  menus: Partial<Record<HelpSection,ReleaseItem[]>>
+}
+
+export const releaseNotes: ReleaseNote[] = [
+  {
+    version: '1.6.1',
+    summary: '메뉴별 기능 도움말과 버전별 릴리즈노트',
+    menus: {
+      settings: [
+        {type: 'Docs', text: '도움말 상단에서 메뉴를 선택하면 왼쪽 목차에 해당 기능이 표시됩니다. 전체 검색으로 다른 메뉴의 글을 열 수 있고, 메뉴로 돌아가면 읽던 위치가 복원됩니다. 기능별 글에서 조작 순서와 결과를 확인할 수 있습니다.'},
+        {type: 'Docs', text: '릴리즈노트는 0.8.0부터 각 버전의 변경과 사용 안내를 해당 메뉴 아래에 모아 표시합니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.6.0',
+    summary: 'PostRail 요청 환경·반복 변수와 TermRail 터미널 조작',
+    menus: {
+      home: [
+        {type: 'Fix', text: 'Home에서 반복 실행 결과를 열면 PostRail에서 마지막 처리 회차와 회차별 결과가 함께 열립니다.'},
+      ],
+      termrail: [
+        {type: 'Feat', text: 'TermRail에서 드래그해 복사하고 우클릭으로 붙여넣을 수 있습니다.'},
+        {type: 'Feat', text: '작업 탭 오른쪽에서 탭을 닫거나 현재 창의 모든 탭을 함께 닫을 수 있습니다.'},
+        {type: 'Fix', text: '장비 이름에 IP가 붙은 프롬프트에서도 직접 추가 인증을 마친 뒤 같은 작업 셸에서 시작 파일을 이어갈 수 있습니다.'},
+      ],
+      postrail: [
+        {type: 'Feat', text: '새 요청은 환경의 로그인 설정을 따릅니다. 요청별 인증과 메서드를 선택하고 URL에서 환경 변수를 자동 완성할 수 있습니다.'},
+        {type: 'Feat', text: 'POST 본문에 이름을 붙인 반복 번호를 사용할 수 있습니다.'},
+        {type: 'Feat', text: '환경·그룹·요청·다음 번호를 JSON으로 옮길 수 있습니다. 내보낸 파일에는 저장된 환경 변수 값이 포함됩니다.'},
+        {type: 'Fix', text: '환경 관리에서 로그인 설정을 스크롤해도 닫기·저장 버튼이 보입니다.'},
+        {type: 'Usage', text: '새 환경은 SSL 인증서 검증 건너뛰기가 켜져 있습니다. 기존 환경은 저장된 선택을 사용합니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.5.0',
+    summary: 'PostRail 환경별 HTTPS 설정과 로그인 편집',
+    menus: {
+      postrail: [
+        {type: 'Feat', text: '환경 관리에서 SSL 인증서 검증 건너뛰기를 켜면 해당 환경의 로그인과 API 호출에 적용됩니다. 기본값은 꺼짐입니다.'},
+        {type: 'Feat', text: '로그인 본문과 헤더를 키/값 행으로 편집할 수 있습니다. 숫자·배열·객체가 필요한 본문은 JSON 원문에서 입력하세요.'},
+        {type: 'Feat', text: '토큰을 보낼 서버는 로그인 URL에서 자동으로 가져옵니다. API 주소가 다르면 다른 API 서버 사용을 선택하세요.'},
+        {type: 'Usage', text: '이 PC에 저장했던 로그인 비밀번호는 기존 환경의 password 변수로 이관됩니다. 비밀번호를 포함한 환경 변수 값은 이 PC의 SQLite에 평문으로 저장됩니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.4.1',
+    summary: 'SSH 시작 파일 전송 및 장비 프롬프트 인식',
+    menus: {
+      termrail: [
+        {type: 'Feat', text: 'TermRail에서 새 시작 파일은 인증을 마친 셸에 작업 명령을 한 줄씩 보냅니다. sleep 0.5는 0.5초 대기하고 빈 줄은 Enter 한 번입니다. 기존 첨부는 편집 창에서 전송 방식을 선택할 수 있습니다.'},
+        {type: 'Fix', text: 'SSH 로그인 직후 장비명#>가 표시되거나 커서 표시 제어 문자가 붙어도 시작 파일의 첫 명령이 전달됩니다. 추가 비밀번호는 TermRail 터미널에서 직접 입력할 수 있습니다.'},
+      ],
+      devicerail: [
+        {type: 'Feat', text: 'DeviceRail 매크로에 새로 첨부한 시작 파일도 TermRail과 같은 방식으로 인증 후 작업 명령을 한 줄씩 보냅니다. 기존 첨부의 전송 방식은 편집 창에서 선택합니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.4.0',
+    summary: '터미널 직접 입력과 장비 실행 결과 확인',
+    menus: {
+      home: [
+        {type: 'Fix', text: 'Home의 DeviceRail 즐겨찾기에서 서버 이름, SSH 상태, 서비스 상태와 TermRail에 연결하는 작은 SSH 열기 버튼을 한 줄에 표시합니다.'},
+      ],
+      termrail: [
+        {type: 'Fix', text: 'TermRail에서 시작 파일을 사용해도 터미널 안에서 바로 입력할 수 있습니다. 장비가 추가 인증을 요구하면 터미널에서 직접 응답하세요.'},
+      ],
+      postrail: [
+        {type: 'Feat', text: 'PostRail의 하단 console에서 Clear를 눌러 로그를 비울 수 있습니다. 비운 뒤에 발생한 작업부터 새로 표시합니다.'},
+      ],
+      devicerail: [
+        {type: 'Feat', text: 'DeviceRail의 하단 console에서 Clear를 눌러 로그를 비울 수 있습니다. 비운 뒤에 발생한 작업부터 새로 표시합니다.'},
+        {type: 'Fix', text: 'DeviceRail 매크로를 실행하면 그 실행 결과가 바로 펼쳐집니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.3.0',
+    summary: '장비 시작 파일과 매크로, 서버 목록 이동',
+    menus: {
+      home: [
+        {type: 'Feat', text: 'Home에서 마감이 가까운 일정부터 표시합니다.'},
+        {type: 'Feat', text: '위젯 하단에서 각 메뉴를 열 수 있습니다.'},
+        {type: 'Feat', text: 'DeviceRail 즐겨찾기에서 SSH를 누르면 TermRail이 열립니다.'},
+      ],
+      devicerail: [
+        {type: 'Feat', text: 'DeviceRail 매크로에 TermRail 형식의 시작 파일을 첨부할 수 있습니다. 장비의 추가 인증은 가려진 입력란에서 진행하고 준비된 셸에서 본문을 실행합니다.'},
+        {type: 'Feat', text: 'DeviceRail 하단 console에서 매크로 실행과 오류를 확인합니다.'},
+        {type: 'Feat', text: '등록 장비와 매크로를 JSON으로 내보내거나 선택해 가져올 수 있습니다.'},
+        {type: 'Fix', text: '장비 등록·수정에서 잘못된 입력을 해당 칸 아래 표시합니다.'},
+        {type: 'Fix', text: '매크로 실행 결과는 필요한 행을 눌러 펼칠 수 있습니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.2.0',
+    summary: 'DeviceRail 장비 상태와 SSH 작업',
+    menus: {
+      settings: [
+        {type: 'Feat', text: 'WorkRail의 새 민트 글래스 아이콘을 창, 트레이, 시작 메뉴와 작업 표시줄에 적용했습니다. 처음 설치할 때는 사용자별 프로그램 폴더의 Workrail에 설치하며 기존 설치는 같은 위치에서 업데이트합니다.'},
+      ],
+      home: [
+        {type: 'Feat', text: 'Home의 서버 상태 즐겨찾기에서 서버 다섯 대까지 SSH와 제품 서비스 상태를 확인합니다. 서버 이름을 눌러 상세를 열거나 하단의 DeviceRail 열기로 전체 목록을 엽니다.'},
+      ],
+      postrail: [
+        {type: 'Fix', text: '앱 시작 후 PostRail을 먼저 열었을 때 추가·그룹·요청 메뉴가 화면 하단에 표시되던 문제를 수정했습니다.'},
+        {type: 'Fix', text: 'PostRail에서 긴 요청과 응답을 각각 스크롤할 수 있습니다. 영역에 포인터를 올리거나 키보드로 포커스를 옮기면 손잡이가 나타납니다.'},
+      ],
+      devicerail: [
+        {type: 'Feat', text: '장비 등록·수정에서 장비 이상 알림을 켤 수 있습니다. SSH나 제품 서비스가 두 번 연속 실패하면 Windows 알림으로 알려 줍니다.'},
+        {type: 'Feat', text: 'DeviceRail에서 직접 등록한 장비의 SSH와 제품 서비스 상태를 각각 확인합니다. 제품 서비스는 HTTP(S) URL이나 TCP 포트로 검사합니다. 트레이에서도 30초마다 갱신합니다.'},
+        {type: 'Feat', text: 'DeviceRail의 SSH 열기로 일치하는 TermRail 저장 서버 또는 임시 탭에 연결합니다. 임시 탭은 서버를 등록한 뒤 레이아웃에 저장할 수 있습니다.'},
+        {type: 'Feat', text: '장비별 Linux 매크로는 실행 전에 대상과 명령을 확인합니다. 실행 후 종료 상태와 표준 출력·표준 오류를 확인할 수 있습니다.'},
+        {type: 'Feat', text: '서버 목록에서 이름 왼쪽의 별로 즐겨찾기를 바꾸고 오른쪽에서 수정·삭제합니다. 알림을 켠 서버에는 이름 옆에 종이 표시됩니다. DeviceRail과 PostRail은 즐겨찾기에 같은 노란 별을 씁니다.'},
+        {type: 'Feat', text: '서버 상세에서 SSH와 제품 서비스의 마지막 검사 시각을 각각 확인할 수 있습니다. 가장 최근 매크로의 성공·실패 결과가 자동으로 펼쳐집니다.'},
+        {type: 'Fix', text: '장비 등록 중 창 바깥을 눌러도 작성하던 값이 유지됩니다.'},
+        {type: 'Docs', text: 'DeviceRail에서 F1을 누르면 장비 등록, 검사 결과, TermRail 연결, 매크로 실행 도움말을 엽니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.1.0',
+    summary: 'PostRail 요청 편집기와 Home 즐겨찾기 실행',
+    menus: {
+      home: [
+        {type: 'Feat', text: 'Home 즐겨찾기에서 저장한 반복 POST의 횟수를 조절하고 마지막으로 처리한 회차의 응답을 PostRail에서 엽니다.'},
+        {type: 'Fix', text: 'Home의 결과 표시를 정리했습니다.'},
+      ],
+      termrail: [
+        {type: 'Fix', text: '터미널 분할선을 정리했습니다.'},
+      ],
+      postrail: [
+        {type: 'Feat', text: '요청의 쿼리·경로·헤더와 POST 폼·파일을 편집하고, 환경별 로그인과 변수를 관리합니다.'},
+        {type: 'Feat', text: '응답 본문을 직접 편집·검색·정렬·복사하고 원문으로 전환할 수 있습니다. 전송 오류는 주소 옆 느낌표와 console에서 확인합니다.'},
+        {type: 'Fix', text: '쿼리·헤더는 빈 행에서 바로 입력하고, 응답 편집본과 원문은 선택한 상태로 구분합니다.'},
+        {type: 'Fix', text: 'console에서 HTTP 오류 본문과 연결 오류를 확인할 수 있습니다. 요청 목록과 드롭다운을 줄였습니다.'},
+      ],
+    },
+  },
+  {
+    version: '1.0.0',
+    summary: 'WorkRail 통합 도구와 Node 버전 관리',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '앱 이름과 아이콘을 WorkRail로 바꾸고 Home·PlanRail·NodeRail·TermRail을 상단 메뉴로 연결합니다.'},
+        {type: 'Feat', text: '24px 이상 앱 아이콘의 레일 심벌을 92%로 줄이고 16·20px에는 기존 소형 도안을 사용합니다.'},
+        {type: 'Usage', text: '기존 일정·설정·공유 승인과 설치 식별자는 유지합니다. 내부 실행 파일과 데이터 경로에 Planrail 이름이 남을 수 있습니다.'},
+      ],
+      home: [
+        {type: 'Feat', text: '홈에서 오늘의 일정, 간결한 PlanRail 상태 위젯과 내 PC의 Node 환경을 확인합니다.'},
+      ],
+      planrail: [
+        {type: 'Feat', text: 'Planrail에서 작성하던 내용과 날짜·화면 상태는 메뉴를 바꿔도 유지됩니다.'},
+        {type: 'Feat', text: '호스트와 멤버를 확인 후 전환합니다. 이전 호스트 자료는 별도 조회로 보존하며 공유와 업데이트 배포는 직접 다시 시작합니다.'},
+        {type: 'Docs', text: '기존 일정 관리 도움말은 Planrail 메뉴에 계속 적용됩니다.'},
+      ],
+      noderail: [
+        {type: 'Feat', text: 'Windows x64에서는 nvm의 버전 저장 폴더에 공식 Node ZIP을 설치합니다. WorkRail이 서명된 해시 목록과 ZIP 파일을 확인합니다. nvm 2.x의 첫 설치 후에도 사용 버튼으로 활성 버전을 직접 선택합니다.'},
+        {type: 'Feat', text: '공식 Node 배포 표를 버전·분류·npm·상태로 정렬하고 설치 목록과 각각 스크롤합니다.'},
+        {type: 'Feat', text: '확인된 공식 MSI Node 설치를 Windows 제거 화면으로 정리하고 nvm-windows 설치를 이어갑니다. 개발 실행에서는 독립 관리 창과 복구 바로가기를 제공합니다.'},
+        {type: 'Docs', text: 'Node 설치·권한·충돌 안내를 화면에서 확인할 수 있습니다.'},
+        {type: 'Usage', text: 'Node 버전 전환은 이후 실행되는 Node에 적용됩니다. 실행 중인 프로그램은 교체하지 않습니다. 필요한 작업에만 Windows 권한 확인이 표시됩니다.'},
+      ],
+      termrail: [
+        {type: 'Feat', text: 'TermRail에서 SSH 서버에 연결하고 탭과 별도 창의 분할 배치를 저장할 수 있습니다.'},
+        {type: 'Fix', text: 'TermRail 시작 파일로 인증하면 기본 터미널을 엽니다. 기존 등록 파일도 프롬프트가 돌아올 때마다 다음 줄을 입력합니다. 여러 줄에 걸친 Bash 구문이나 추가 질문은 터미널에서 직접 이어가세요.'},
+        {type: 'Fix', text: '서버 수정 창의 입력 크기와 버튼 배치를 서버 추가 창과 통일했습니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.8',
+    summary: '설정 탭과 개인 휴일·워킹데이',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '제목 표시줄에 설정 버튼을 추가하고 기본 설정·공유 설정 탭으로 나눴습니다. 업데이트 배포는 호스트의 기본 설정으로 이동했습니다.'},
+        {type: 'Feat', text: 'npm run dev:member로 운영 데이터와 분리된 개발 멤버를 실행할 수 있습니다. 실제 업데이트 설치는 차단합니다.'},
+        {type: 'Docs', text: '설정 진입과 트레이 안내를 포함해 전체 기능 도움말과 화면 이미지를 갱신했습니다.'},
+        {type: 'Usage', text: '기존 공통 휴일과 개인 데이터는 유지합니다.'},
+        {type: 'Usage', text: '도움말 최초 실행 지연의 성능 수정은 이번 버전에 포함하지 않습니다.'},
+      ],
+      planrail: [
+        {type: 'Feat', text: '개인 전용·호스트·멤버 모두 개인 휴일을 별도로 저장합니다. 공통 휴일과 합산해 표시하며 개인 휴일은 다른 PC에 공유하지 않습니다.'},
+        {type: 'Feat', text: '일정 편집에 총 기간과 휴일을 제외한 워킹데이를 표시합니다.'},
+        {type: 'Fix', text: '반복 휴일과 호스트·멤버 선택의 붉은 활성 표시를 복구했습니다.'},
+        {type: 'Fix', text: '프로젝트가 없을 때 일정 추가 안내를 경고 토스트로 표시합니다.'},
+        {type: 'Fix', text: '날짜별 휴일의 삭제 버튼을 텍스트로 통일하고 공통·개인 출처를 구분했습니다.'},
+        {type: 'Docs', text: '개인 휴일과 워킹데이 안내를 갱신했습니다.'},
+        {type: 'Usage', text: '개인 휴일의 기본 반복 요일은 토·일이며 공통 휴일과 중복되는 날짜는 한 번만 제외합니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.7',
+    summary: '휴일 기간 관리와 날짜 표시 개선',
+    menus: {
+      planrail: [
+        {type: 'Feat', text: '시작일·종료일로 휴일을 한 기간으로 등록·수정·삭제합니다. 겹치는 기간은 기존 항목을 안내하고 저장하지 않습니다.'},
+        {type: 'Fix', text: '휴일 입력을 한 줄로 정리하고 일정 날짜 선택기와 동일한 스타일을 적용했습니다. 공유 설정에서 월 선택 목록이 가려지거나 좁아지던 문제를 수정했습니다.'},
+        {type: 'Fix', text: '간트 상단 날짜 눈금과 달력 날짜 칸에 삼각형으로 등록된 휴일을 표시하며 마우스 오버·키보드 포커스 때 이름을 보여줍니다. 반복 요일 문구는 제거했습니다.'},
+        {type: 'Docs', text: '휴일 기간 관리와 구버전 멤버 호환 안내를 갱신했습니다.'},
+        {type: 'Usage', text: '휴일 변경 알림과 일정 기간 계산은 기존과 같습니다. 구버전 멤버에는 기간을 날짜별로 전달합니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.6',
+    summary: '멤버 버전 확인과 공통 휴일표',
+    menus: {
+      planrail: [
+        {type: 'Feat', text: '호스트의 참여자 목록에서 멤버가 마지막으로 보고한 실행 버전을 확인합니다.'},
+        {type: 'Feat', text: '공유 설정에서 날짜별 휴일과 반복 요일을 관리하고 승인된 모든 멤버의 간트·달력에 동기화합니다.'},
+        {type: 'Feat', text: '멤버가 확인 코드를 확인하고 승인을 기다리면 호스트에게 Windows 알림을 보냅니다.'},
+        {type: 'Docs', text: '공통 휴일표와 멤버 버전·연결 승인 요청 알림 사용법을 도움말에 추가했습니다.'},
+        {type: 'Usage', text: '휴일 변경은 알림을 보내지 않으며 일정 기간·알림 날짜 계산을 바꾸지 않습니다. 공식 공휴일 자동 수집은 제공하지 않습니다.'},
+        {type: 'Usage', text: '구버전의 프로젝트·일정 동기화는 유지됩니다. 새 휴일표와 버전 보고는 호스트·멤버 업데이트가 필요합니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.5',
+    summary: '변경 전 확인과 버전별 릴리즈노트',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '제목 표시줄에서 버전별 릴리즈노트를 별도 창으로 볼 수 있습니다.'},
+        {type: 'Fix', text: '도움말과 창 제어 버튼 사이에 구분선을 추가하고 앱 바깥 테두리를 제거했습니다.'},
+        {type: 'Fix', text: 'Windows 작업표시줄 재실행 항목에 현재 앱 이름·아이콘을 명시합니다.'},
+        {type: 'Docs', text: '도움말 최초 로딩의 구간별 진단 기록을 보강했습니다. 기존 사전 준비 시점은 유지합니다.'},
+        {type: 'Usage', text: '도움말 최초 실행 지연은 원인 조사 중입니다. 이번 진단 추가를 성능 해결로 안내하지 않습니다.'},
+        {type: 'Usage', text: 'Windows에 남은 이전 고정 항목의 아이콘은 별도 확인이 필요할 수 있습니다.'},
+      ],
+      planrail: [
+        {type: 'Feat', text: '일정 추가·수정·삭제·드래그와 알림 설정 저장 전에 변경 내용을 확인합니다.'},
+        {type: 'Feat', text: '프로젝트 목록에서 삭제할 때 하위 일정 수를 함께 확인합니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.4',
+    summary: '편집 흐름과 전체 기능 도움말',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '주 창 제목 옆에 호스트·멤버 역할 배지를 표시합니다.'},
+        {type: 'Feat', text: '저장하지 않은 입력은 닫기·전환·완전 종료 시 확인 없이 폐기합니다. UPDATE 설치도 미저장 입력만으로 대기하지 않습니다.'},
+        {type: 'Perf', text: '주 화면 준비 후 도움말을 미리 준비하고, 닫은 창을 재사용해 반복 열기 비용을 줄였습니다.'},
+        {type: 'Docs', text: '트레이 등 앱 전반의 기능을 설명하는 도움말을 추가했습니다.'},
+        {type: 'Usage', text: '주 창 X는 입력을 유지한 채 트레이로 숨깁니다. 진행 중인 저장과 저장 결과 불명 상태는 별도로 보호합니다.'},
+        {type: 'Usage', text: '도움말 최초 열기 성능은 PC 환경의 영향을 받으며 회사 PC에서 지연이 확인되어 추가 조사 중입니다.'},
+      ],
+      planrail: [
+        {type: 'Fix', text: '간트 스크롤 조작 후 Space+드래그가 막히던 문제를 수정했습니다.'},
+        {type: 'Fix', text: '저장하거나 변경을 버리라는 행동 안내를 4초 경고 토스트로 표시합니다.'},
+        {type: 'Docs', text: '프로젝트·일정·간트·달력·알림 도움말을 추가했습니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.3',
+    summary: '알림 제어와 연결된 멤버 확인',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '새 업데이트 발견 시 Windows 알림을 제공합니다.'},
+        {type: 'Feat', text: '트레이에 이 PC의 전체 알림을 끄는 메뉴를 추가했습니다.'},
+        {type: 'Fix', text: '트레이 최초 표시 시 Windows 자동 실행 체크 상태가 잘못 보이던 문제를 수정했습니다.'},
+        {type: 'Usage', text: '멤버도 0.8.3 이상으로 업데이트해야 새 기능을 사용할 수 있습니다.'},
+        {type: 'Usage', text: '전체 알림을 꺼도 동기화와 UPDATE 버튼은 계속 동작합니다.'},
+      ],
+      planrail: [
+        {type: 'Feat', text: '호스트에서 연결된 멤버 수·연결 상태·마지막 접속 확인 시각을 표시합니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.2',
+    summary: '호스트·멤버 오프라인 도움말',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '제목 표시줄의 물음표 버튼으로 별도 도움말 창을 엽니다.'},
+        {type: 'Feat', text: '역할별 시작 화면·목차 검색·화면 이미지 확대와 이동을 제공합니다.'},
+        {type: 'Docs', text: '업데이트 안내를 추가했습니다.'},
+      ],
+      planrail: [
+        {type: 'Docs', text: '공유 시작·참여자 승인·동기화·알림·연결 문제 해결 안내를 추가했습니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.1',
+    summary: 'Windows 자동 실행과 설치 동작 개선',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '설치 화면과 트레이 메뉴에서 현재 사용자 로그인 시 자동 실행을 선택할 수 있습니다.'},
+        {type: 'Feat', text: '자동 실행은 트레이에서 시작하며 저장된 공유·알림 설정을 유지합니다.'},
+        {type: 'Fix', text: 'UPDATE 버튼의 색상·테두리 스타일을 정리했습니다.'},
+        {type: 'Fix', text: '수동 설치 시 실행 중인 앱을 종료하고 설치를 이어가는 절차를 추가했습니다.'},
+        {type: 'Usage', text: '수동 설치는 미저장 입력을 폐기합니다. 0.8.0 설치본의 종료 방식과 이후 버전의 정상 종료 방식은 다릅니다.'},
+      ],
+      planrail: [
+        {type: 'Fix', text: '삭제 버튼의 색상·테두리 스타일을 정리했습니다.'},
+      ],
+    },
+  },
+  {
+    version: '0.8.0',
+    summary: '호스트를 통한 사내 앱 업데이트',
+    menus: {
+      settings: [
+        {type: 'Feat', text: '호스트가 업데이트 ZIP을 등록·검증한 뒤 승인된 멤버에게 배포할 수 있습니다.'},
+        {type: 'Feat', text: '멤버의 UPDATE 버튼으로 다운로드·검증·설치·재실행을 진행합니다.'},
+        {type: 'Feat', text: '다운로드 진행 안내·취소·재시도와 배포 중지/교체 처리를 제공합니다.'},
+        {type: 'Usage', text: '호스트 앱은 수동 설치로 먼저 업데이트합니다. 멤버는 호스트와 같은 새 정식 버전을 받습니다.'},
+      ],
+    },
+  },
 ]
-export function validateReleaseNotes(notes:ReleaseNote[]):string[]{
- const errors:string[]=[],seen=new Set<string>();let previous:number[]|undefined
- for(const n of notes){
-  if(!/^\d+\.\d+\.\d+$/.test(n.version)||seen.has(n.version))errors.push('Invalid or duplicate version')
-  seen.add(n.version);const v=n.version.split('.').map(Number)
-  if(previous){const i=v.findIndex((x,j)=>x!==previous![j]);if(i<0||v[i]>previous[i])errors.push('Versions must be descending')};previous=v
-  if(!n.summary.trim()||!n.sections.length)errors.push('Empty release')
-  const types=new Set<string>();for(const s of n.sections){if(!(s.type in releaseTypes)||types.has(s.type)||!s.items.length||s.items.some(i=>!i.trim()))errors.push('Invalid section');types.add(s.type)}
- }
- return errors
+
+export function validateReleaseNotes(notes:ReleaseNote[], menuOrder:readonly HelpSection[]):string[] {
+  const errors:string[] = []
+  const versions = new Set<string>()
+  let previous:number[] | undefined
+  for (const note of notes) {
+    if (!/^\d+\.\d+\.\d+$/.test(note.version) || versions.has(note.version)) {
+      errors.push(`Invalid or duplicate version ${note.version}`)
+    }
+    versions.add(note.version)
+    const version = note.version.split('.').map(Number)
+    if (previous) {
+      const difference = version.findIndex((part,index)=>part!==previous![index])
+      if (difference < 0 || version[difference] > previous[difference]) errors.push('Versions must be descending')
+    }
+    previous = version
+    const groups = Object.entries(note.menus)
+    if (!note.summary.trim() || !groups.length) errors.push(`Empty release ${note.version}`)
+    const texts = new Set<string>()
+    for (const [menu,items] of groups) {
+      if (!menuOrder.some(id=>id===menu) || !items.length) errors.push(`Invalid menu in ${note.version}: ${menu}`)
+      for (const item of items) {
+        if (!Object.hasOwn(releaseTypes,item.type) || !item.text.trim() || texts.has(item.text)) {
+          errors.push(`Invalid or duplicate item in ${note.version}: ${menu}`)
+        }
+        texts.add(item.text)
+      }
+    }
+  }
+  return errors
 }
