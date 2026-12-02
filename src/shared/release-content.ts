@@ -14,11 +14,14 @@ export interface ReleaseNote {
 export const releaseNotes: ReleaseNote[] = [
   {
     version: '1.6.1',
-    summary: '메뉴별 기능 도움말과 버전별 릴리즈노트',
+    summary: '메뉴별 도움말·릴리즈노트와 TermRail 장비 프롬프트 인식 개선',
     menus: {
       settings: [
         {type: 'Docs', text: '도움말 상단에서 메뉴를 선택하면 왼쪽 목차에 해당 기능이 표시됩니다. 전체 검색으로 다른 메뉴의 글을 열 수 있고, 메뉴로 돌아가면 읽던 위치가 복원됩니다. 기능별 글에서 조작 순서와 결과를 확인할 수 있습니다.'},
         {type: 'Docs', text: '릴리즈노트는 0.8.0부터 각 버전의 변경과 사용 안내를 해당 메뉴 아래에 모아 표시합니다.'},
+      ],
+      termrail: [
+        {type: 'Fix', text: '시작 파일의 기존 프롬프트 대기 방식에서 장비명(IPv4)#>가 표시될 때도 첫 명령을 전송합니다.'},
       ],
     },
   },

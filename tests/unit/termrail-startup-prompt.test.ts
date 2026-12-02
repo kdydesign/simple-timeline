@@ -102,7 +102,7 @@ it('hands over on excessive output and unterminated escape strings', () => {
 
 const login = {username:'alice'}
 
-it.each(['alice@build:~/work$ ', '[alice@build work]$ ', 'qa01>', 'qa01.example.test>', '장비명>', '3동-라우터>', '장비명#>', '\x1b[?25h\x1b[2K장비명#>'])(
+it.each(['alice@build:~/work$ ', '[alice@build work]$ ', 'qa01>', 'qa01.example.test>', '장비명>', '3동-라우터>', '장비명#>', '장비명(192.0.2.10)#>', '\x1b[?25h\x1b[2K장비명#>'])(
   'recognizes an unmarked prompt with the SSH login or equipment identity across packets', sample => {
     const prompt = new StartupPrompt(undefined, {...login})
     const bytes = Buffer.from(sample)
@@ -111,7 +111,7 @@ it.each(['alice@build:~/work$ ', '[alice@build work]$ ', 'qa01>', 'qa01.example.
   })
 
 it.each([
-  'heredoc> ', 'dquote>', 'Password>', 'debug-password>', '관리자암호>', start + '비밀번호>' + end, 'Select>', '계속>', '127>', 'alice@build:~# ', 'other@build:~$ ', 'qa01(config)# ', 'qa01# ',
+  'heredoc> ', 'dquote>', 'Password>', 'debug-password>', '관리자암호>', start + '비밀번호>' + end, 'Select>', '계속>', '127>', 'alice@build:~# ', 'other@build:~$ ', 'qa01(config)# ', 'qa01# ', 'qa01(config)#>', 'qa01(300.1.2.3)#>', 'Password(192.0.2.10)#>',
   'Example prompt: alice@build:~$ ', 'Manual: qa01> ', '$ ', '# ', '> ',
   'Password: \r\nalice@build:~$ ', 'Confirm? [y/n] ', 'qa01> command',
   'alice@build:~$ not empty', paste + 'root@build:/# ', start + 'admin# ' + end,

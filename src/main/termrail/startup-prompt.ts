@@ -1,3 +1,5 @@
+import {isIPv4} from 'node:net'
+
 // A conventional PS1 can also be identified by its SSH login on TermRail.
 const conventionalPrompt = /^(?:[\w.-]+@[\w.-]+:[~/][\p{L}\p{N}._~+/-]*|\[[\w.-]+@[\w.-]+ [\p{L}\p{N}._~+/-]+\])[$#] /u
 
@@ -12,12 +14,14 @@ export interface StartupPromptSession {
   shellOnly?: boolean
 }
 
-const devicePrompt = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]{0,252})#?> ?$/u
+const devicePrompt = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]{0,252})(?:\(([\d.]{7,15})\))?#?> ?$/u
 const credentialPrompt = /password|passwd|passphrase|verification|비밀번호|암호|인증|(?:^|[._-])(?:otp|pin|token)(?:$|[._-])/iu
 const reservedPrompt = /^(?:heredoc|d?quote|bquote|cmdsubst|pipe|prompt|if|then|else|elif|while|for|do|case|select|choose|confirm|continue|more|enter|input|debug|enable|login|user(?:name)?|계속|선택|확인|입력|질문)$/iu
 
 function matchEquipmentPrompt(line: string): string | undefined {
-  const name = devicePrompt.exec(line)?.[1]
+  const match = devicePrompt.exec(line)
+  if (!match || (match[2] && !isIPv4(match[2]))) return
+  const name = match[1]
   if (name && /\p{L}/u.test(name) && !credentialPrompt.test(name) && !reservedPrompt.test(name)) return line.trimEnd()
 }
 

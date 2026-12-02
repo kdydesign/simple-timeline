@@ -454,7 +454,7 @@ it('leaves an unrecognized equipment prompt and privileged session under direct 
   })
 })
 
-it.each(['장비명>', '장비명#>'])('accepts direct terminal input while %s waits without a password prompt', async prompt => {
+it.each(['장비명>', '장비명#>', '장비명(192.0.2.10)#>'])('accepts direct terminal input while %s waits without a password prompt', async prompt => {
   await withStartupShell(async fixture => {
     const {service, id, target, input, transcript} = fixture
     let channel!: ServerChannel
