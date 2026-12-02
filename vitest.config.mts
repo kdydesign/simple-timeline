@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 // Keep them alone on the host while each file runs.
 const serialFiles = [
   'calendar-performance', 'node-management', 'node-wsl', 'sharing-network', 'termrail-ssh', 'update-transport',
+  // These suites commit to and reopen real SQLite files. Avoid competing disk writes on Windows CI.
+  ...(process.platform === 'win32' ? ['device-store', 'postrail-store', 'postrail-ipc'] : []),
 ].map(name => `tests/unit/${name}.test.ts`)
 
 export default defineConfig({
