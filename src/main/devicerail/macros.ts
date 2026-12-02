@@ -193,7 +193,7 @@ class MacroConnection {
       this.changed()
       return
     }
-    if (commands.trim()) this.prepared?.dispose()
+    this.prepared?.dispose()
     this.client.shell({term:'xterm-256color',rows:24,cols:80}, (error,channel) => {
       if (this.closed || this.active !== run) return channel?.destroy()
       if (error) return this.finish('failed',this.errorText(error))
@@ -206,14 +206,16 @@ class MacroConnection {
           return safe
         },
         errorText:error => this.errorText(error),
-        output:(text,isError) => {
-          const current = this.active
-          if (!current || this.shell !== shell) return
+        output:(current,text,isError) => {
           // A PTY merges the streams. Keep the same ordering in the result and console.
           const room = 32 * 1024 - current.stdout.length
           current.stdout += text.slice(0,room)
           if (text.length > room) current.truncated = true
           this.console.write(current,text,isError)
+          if (!this.outputUpdate) {
+            this.outputUpdate = setTimeout(() => {this.outputUpdate = undefined; this.changed()},150)
+            this.outputUpdate.unref()
+          }
         },
         finish:(phase,message,isError) => {
           if (this.shell !== shell) return
@@ -246,6 +248,7 @@ class MacroConnection {
         delete pending.startup
         return this.interactive(run,pending.fileId,startup,commands)
       }
+      this.prepared?.dispose()
       // Reserve the channel before sending any commands. Each exec gets a fresh non-interactive shell.
       this.client.exec('sh -se', (error, channel) => {
         if (this.pending !== pending || this.closed) return channel?.destroy()
@@ -335,6 +338,7 @@ class MacroConnection {
     this.account = undefined
     this.shell?.dispose()
     this.prepared?.dispose()
+    clearTimeout(this.outputUpdate)
     this.client.destroy()
     for (const filters of this.sshEcho.values()) for (const filter of filters) filter.dispose()
     this.sshEcho.clear()

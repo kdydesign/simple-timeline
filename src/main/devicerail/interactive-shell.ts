@@ -12,14 +12,13 @@ const rejected = /(?:access|permission) denied|auth(?:entication)? failed|login 
 const question = /[?？:：]\s*$|\b(?:press|choose|select)\b|--more--|[\[(](?:y\/n|yes\/no)[\])]/iu
 const validLine = (line:unknown):line is string => typeof line === 'string' && !!line.trim()
   && line.length <= 32 * 1024 && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/u.test(line)
-const lines = (source:string) => source.split(/\r?\n/u).filter(line => line.trim()).reverse()
 
 interface ShellEvents {
   changed: () => void
   authorized: () => boolean
   publishable: (chunk:Buffer, stderr:boolean) => Buffer
   errorText: (error:Error) => string
-  output: (text:string, error:boolean) => void
+  output: (run:DeviceMacroRun, text:string, error:boolean) => void
   finish: (phase:'uncertain'|'failed'|'cancelled', message:string, error?:boolean) => void
   invalidated: () => void
 }
@@ -27,8 +26,7 @@ interface ShellEvents {
 export class InteractiveMacroShell {
   private run?:DeviceMacroRun
   private closed = false
-  private bodyLines:string[] = []
-  private fileOnly = false
+  private sentRun?:DeviceMacroRun
   private filePlayback?:PostLoginFile
   private startupUsername?:string
   private readyAfterFile?:string
@@ -52,10 +50,11 @@ export class InteractiveMacroShell {
     channel.on('data', (chunk:Buffer) => this.receive(chunk,false))
     channel.stderr.on('data', (chunk:Buffer) => this.receive(chunk,true))
     channel.once('exit', (code:number|null) => {
-      if (this.run && typeof code === 'number') this.run.exitCode = code
-      if (this.filePlayback) this.lost()
+      const run = this.run ?? this.sentRun
+      if (run && typeof code === 'number') run.exitCode = code
+      if (this.filePlayback || this.sentRun) this.lost()
     })
-    channel.once('end', () => { if (this.filePlayback) this.lost() })
+    channel.once('end', () => { if (this.filePlayback || this.sentRun) this.lost() })
     channel.once('close', () => this.lost())
     channel.on('error', (error:Error) => this.lost(error))
     channel.stderr.on('error', (error:Error) => this.lost(error))
@@ -68,23 +67,26 @@ export class InteractiveMacroShell {
 
   start(run:DeviceMacroRun, body:string, startup?:TermRailStartup) {
     this.run = run
-    this.bodyLines = lines(body)
-    this.fileOnly = !this.bodyLines.length
+    this.sentRun = undefined
     this.reusable = false
     run.phase = 'running'
-    if (!startup) return this.advance(this.preparedPrompt!)
+    if (!startup) return this.playBody(run,body)
     this.startupUsername = startup.username
     this.prompt = new StartupPrompt(undefined, {username: startup.username, shellOnly:true})
     this.filePlayback = new PostLoginFile(startup.body, {
-      writable: () => !this.closed && this.channel.writable && !this.channel.readableEnded && this.events.authorized(),
+      writable: () => this.writable(),
       send: (line, written) => this.send(line, {written}),
       stopped: () => this.complete('uncertain','남은 시작 파일 입력을 전송하지 못했습니다.'),
       done: () => {
         this.filePlayback = undefined
-        this.startupUsername = undefined
         const prompt = this.readyAfterFile
         this.readyAfterFile = undefined
-        if (prompt) this.advance(prompt)
+        if (body.trim()) {
+          this.preparedPrompt = prompt
+          return this.playBody(run,body)
+        }
+        this.startupUsername = undefined
+        if (prompt) this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
         else if (isStartupPasswordPrompt(this.lastLine())) this.wait('debug-password',false)
         else this.armManual()
       },
@@ -92,6 +94,27 @@ export class InteractiveMacroShell {
     // A fast file can submit another line before the device echoes the previous one.
     this.fileEcho = [...new Set(this.filePlayback.commands)].sort((a,b) => b.length - a.length)
       .map(line => new TerminalSecretEcho(line))
+    this.filePlayback.start()
+  }
+
+  private writable() {
+    return !this.closed && this.channel.writable && !this.channel.readableEnded && this.events.authorized()
+  }
+
+  private playBody(run:DeviceMacroRun, body:string) {
+    this.filePlayback = new PostLoginFile(body, {
+      writable: () => this.writable(),
+      send: (line,written) => this.send(line,{written}),
+      stopped: () => this.complete('uncertain','남은 셸 명령을 전송하지 못했습니다.'),
+      done: () => {
+        this.filePlayback = undefined
+        this.sentRun = run
+        this.run = undefined
+        // A completed write acknowledges delivery to SSH, not execution by the device.
+        // Keep this PTY available for late output until the next run or disconnect.
+        this.events.finish('uncertain','셸 명령 전송 완료 · 장비 결과 확인 필요')
+      },
+    })
     this.filePlayback.start()
   }
 
@@ -114,12 +137,11 @@ export class InteractiveMacroShell {
     if (run.phase !== 'input') return false
     if (action === 'ready' && run.canConfirmReady) {
       this.afterPassword = false
-      this.advance(this.lastLine())
+      this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
       return true
     }
     if (action === 'line' && validLine(value)) {
       this.preparedPrompt ??= this.lastLine()
-      if (this.bodyLines.at(-1) === value) this.bodyLines.pop()
       this.send(value, {hideEcho:true})
       return true
     }
@@ -130,8 +152,7 @@ export class InteractiveMacroShell {
 
   private receive(chunk:Buffer, error:boolean) {
     if (this.closed || !chunk.length) return
-    const run = this.run
-    // An unsolicited byte means that the last confirmed prompt is no longer current.
+    const run = this.run ?? this.sentRun
     if (!run) return this.dispose()
     const secretSafe = this.secret?.push(chunk,error) ?? chunk
     const safe = this.protectFileEcho(secretSafe, error)
@@ -139,7 +160,7 @@ export class InteractiveMacroShell {
     const denied = this.afterPassword && rejected.test(plain(this.protocolTail))
     const output = this.decoder.write(this.events.publishable(safe,error))
     if (output) {
-      this.events.output(output,error || denied)
+      this.events.output(run,output,error || denied)
       this.safeTail = (this.safeTail + output).slice(-4096)
     }
     const last = this.lastLine()
@@ -150,6 +171,11 @@ export class InteractiveMacroShell {
     const promptReady = signal === 'prompt' && !error && !this.channel.readableLength && !this.channel.stderr.readableLength
     if (this.filePlayback) {
       this.readyAfterFile = promptReady && !this.prompt.bareShell ? last : undefined
+      return
+    }
+    if (this.sentRun) {
+      this.reusable = promptReady && !this.prompt.bareShell && (!this.preparedPrompt || this.preparedPrompt === last)
+      if (this.reusable) this.preparedPrompt = last
       return
     }
     if (isStartupPasswordPrompt(last)) {
@@ -167,7 +193,7 @@ export class InteractiveMacroShell {
       return
     }
     if (promptReady && !this.prompt.bareShell && !this.afterPassword && (!this.preparedPrompt || last === this.preparedPrompt)) {
-      return this.advance(last)
+      return this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
     }
     this.wait('input',!question.test(last))
   }
@@ -190,17 +216,6 @@ export class InteractiveMacroShell {
     run.message = phase === 'debug-password' ? '장비가 디버그 비밀번호를 요청했습니다.'
       : '장비 출력을 확인하고 다음 입력을 선택하세요.'
     this.events.changed()
-  }
-
-  private advance(prompt:string) {
-    const next = this.bodyLines.pop()
-    this.preparedPrompt ??= prompt
-    if (next !== undefined) {
-      if (!validLine(next)) return this.complete('failed','대화형 명령은 제어 문자가 없는 한 줄이어야 합니다.')
-      return this.send(next)
-    }
-    this.reusable = !this.fileOnly && this.preparedPrompt === prompt && !question.test(prompt)
-    this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
   }
 
   private clearInput() {
@@ -247,7 +262,7 @@ export class InteractiveMacroShell {
     this.filePlayback = undefined
     this.run = undefined
     this.clearFileEcho()
-    this.bodyLines = []
+    this.sentRun = undefined
     this.events.finish(phase,message,isError)
     if (!this.reusable) this.dispose()
   }
@@ -288,7 +303,7 @@ export class InteractiveMacroShell {
     this.filePlayback = undefined
     this.run = undefined
     this.clearFileEcho()
-    this.bodyLines = []
+    this.sentRun = undefined
     this.secret?.dispose()
     this.channel.close()
     this.events.invalidated()

@@ -16,7 +16,8 @@ it('replaces an imported missing attachment, keeps the choice on picker cancella
   expect(form.getByText('fixture-setup.txt')).toBeVisible()
   expect(form.getByLabelText('셸 명령')).not.toBeRequired()
   expect(form.queryByRole('combobox', {name:'시작 파일 전송 방식'})).toBeNull()
-  expect(form.getByText(/2초 기다립니다/)).toBeVisible()
+  expect(form.getByText('sleep 1')).toBeVisible()
+  expect(form.getByText('sleep1')).toBeVisible()
   fireEvent.click(form.getByRole('button',{name:'저장'}))
   const editorId = api.pickStartup.mock.calls[0][2]
   await waitFor(() => expect(api.save).toHaveBeenCalledWith(

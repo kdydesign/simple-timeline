@@ -165,7 +165,7 @@ export function MacroEditor({ device, macro, save, close }: {
         {(attachment.kind !== 'none') && <button type="button" className="workrail-control" disabled={picking} onClick={() => void remove()}>첨부 제거</button>}
       </div>
       <small>UTF-8 파일의 첫 줄은 <code># workrail-user: 아이디</code>, 둘째 줄은 <code># workrail-password: 비밀번호</code>입니다.
-        셋째 줄부터 각 줄을 Enter로 전송합니다. <code>sleep 2</code>는 다음 줄을 보내기 전에 2초 기다립니다.</small>
+        셋째 줄부터 전송한 뒤 셸 명령도 한 줄씩 입력하고 Enter를 보냅니다. <code>sleep 1</code>은 1초 대기하고 <code>sleep1</code>은 그대로 입력합니다.</small>
       {pickError && <p role="alert" className="device-error">{pickError}</p>}
     </section>
     <label>셸 명령<textarea className="device-code-field" rows={7} spellCheck={false} autoCapitalize="none" required={attachment.kind === 'none'} maxLength={65536}
