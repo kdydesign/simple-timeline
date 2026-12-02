@@ -13,7 +13,7 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: '2.0.0',
+    version: '1.7.0',
     summary: 'TermRail 시작 파일과 DeviceRail 매크로의 줄별 전송 통일',
     menus: {
       termrail: [

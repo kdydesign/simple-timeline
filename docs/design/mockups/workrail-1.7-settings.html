@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>WorkRail 1.7.0 · 설정 시안</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        14px/1.55 "Malgun Gothic",
+        "Noto Sans CJK KR",
+        system-ui,
+        sans-serif;
+      color: #e9eff2;
+      background: #172129;
+      --muted: #a6b4bc;
+      --rule: #43515b;
+      --blue: #9bd2f4;
+      --green: #8bd8ae;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 10% 8%, #354653, transparent 54%),
+        linear-gradient(125deg, #222f36, #17212b 75%);
+    }
+    button,
+    select {
+      font: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button {
+      color: inherit;
+      border: 1px solid #5f707c;
+      background: linear-gradient(#424f58, #36424a);
+      border-radius: 6px;
+      padding: 7px 15px;
+    }
+    button:hover {
+      background: #475863;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    button:disabled {
+      opacity: 0.46;
+      cursor: default;
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vertical-align: middle;
+      flex: none;
+    }
+    .stage {
+      max-width: 870px;
+      margin: auto;
+      padding: 32px 20px 44px;
+    }
+    .review {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .review label {
+      font-size: 12px;
+      color: #c3cdd3;
+    }
+    .review select,
+    select {
+      background: #26333d;
+      color: #edf4f6;
+      border: 1px solid #586874;
+      padding: 6px 12px;
+      border-radius: 5px;
+    }
+    .route {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #c7d3da;
+      font-size: 13px;
+    }
+    .route svg {
+      width: 15px;
+    }
+    .window {
+      border: 1px solid #657582;
+      border-radius: 12px;
+      background: linear-gradient(120deg, #2b353e, #242c33 70%);
+      box-shadow: 0 22px 52px #07101860;
+      overflow: hidden;
+    }
+    .heading {
+      padding: 23px 29px 15px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+    .brandicon,
+    .bigicon {
+      width: 42px;
+      height: 42px;
+      border: 1px solid #58768c;
+      background: linear-gradient(135deg, #3b5366, #2c3d4a);
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      color: #a9d7f2;
+    }
+    .brandicon svg,
+    .bigicon svg {
+      width: 23px;
+      height: 23px;
+    }
+    .heading h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.035em;
+    }
+    .context {
+      margin-left: auto;
+      color: #b9c6cc;
+      font-size: 12px;
+    }
+    .tabbar {
+      display: flex;
+      gap: 20px;
+      border-bottom: 1px solid var(--rule);
+      padding: 0 30px;
+    }
+    .tabbar button {
+      background: none;
+      border: 0;
+      border-radius: 0;
+      padding: 8px 0 12px;
+      color: #b9c6cc;
+      font-size: 13px;
+      border-bottom: 2px solid transparent;
+    }
+    .tabbar button[aria-current="true"] {
+      color: var(--blue);
+      border-color: var(--blue);
+      font-weight: 700;
+    }
+    .body {
+      padding: 21px 30px 24px;
+      min-height: 370px;
+    }
+    .section-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0;
+      font-weight: 700;
+    }
+    p {
+      margin: 5px 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .status {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--green);
+    }
+    .status:before {
+      content: "";
+      background: var(--green);
+      border-radius: 50%;
+      width: 7px;
+      height: 7px;
+    }
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .choice {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      padding: 13px 15px;
+      border: 1px solid #4e5c67;
+      background: #303a43;
+      border-radius: 8px;
+    }
+    .choice[aria-pressed="true"] {
+      border-color: #80b6d8;
+      background: linear-gradient(110deg, #364d5e, #2e414f);
+    }
+    .choice strong,
+    .row strong {
+      display: block;
+      font-size: 14px;
+    }
+    .choice small,
+    .row small {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #b1c0c9;
+      margin-top: 2px;
+    }
+    .dot {
+      width: 16px;
+      height: 16px;
+      margin-left: auto;
+      flex: none;
+      border-radius: 50%;
+      border: 1.5px solid #81919c;
+    }
+    .choice[aria-pressed="true"] .dot {
+      background: #a6d6f4;
+      border: 4px solid #3d5364;
+      outline: 1px solid #a6d6f4;
+    }
+    .well {
+      background: #202a31;
+      border: 1px solid #485761;
+      border-radius: 8px;
+      padding: 15px 18px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .row .right {
+      margin-left: auto;
+    }
+    .addr,
+    code {
+      font:
+        13px/1.6 "Cascadia Mono",
+        Consolas,
+        monospace;
+      color: #d4e2eb;
+    }
+    .sub {
+      margin-top: 20px;
+      border-top: 1px solid var(--rule);
+      padding-top: 14px;
+    }
+    .line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+    }
+    .line + .line {
+      border-top: 1px solid #ffffff13;
+    }
+    .line span {
+      color: #b5c3cc;
+      font-size: 13px;
+    }
+    .tag {
+      border: 1px solid #586977;
+      color: #bfced8;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
+    }
+    .foot {
+      border-top: 1px solid var(--rule);
+      background: #222c33;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 30px;
+      gap: 10px;
+    }
+    .foot small {
+      color: #afbdc6;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .primary {
+      background: linear-gradient(#466d88, #385770);
+      border-color: #78aace;
+      color: #f5faff;
+    }
+    .primary:hover {
+      background: #4b7490;
+    }
+    .list {
+      margin-top: 12px;
+    }
+    .hint {
+      margin: 10px 0 0;
+    }
+    .bigicon {
+      background: #34434d;
+      border-color: #50616d;
+    }
+    .sp {
+      margin-top: 16px;
+    }
+    .tabbar button:not([aria-current="true"]):hover {
+      color: #ecf6fc;
+    }
+    .tabbar button:disabled {
+      opacity: 0.65;
+    }
+    .mini {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .inline {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .check {
+      color: var(--green);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 600px) {
+      .stage {
+        padding: 12px 8px;
+      }
+      .heading,
+      .body,
+      .foot {
+        padding-left: 15px;
+        padding-right: 15px;
+      }
+      .tabbar {
+        padding: 0 15px;
+      }
+      .choices {
+        grid-template-columns: 1fr;
+      }
+      .context {
+        display: none;
+      }
+      .line,
+      .foot,
+      .row {
+        flex-wrap: wrap;
+      }
+      .body {
+        min-height: 0;
+      }
+    }
+    .viewtab {
+      padding: 8px 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .viewtab:first-child {
+      color: var(--blue);
+      border-bottom: 2px solid;
+    }
+    .agendagrid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      margin-top: 12px;
+      border: 1px solid var(--rule);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .agendagrid > * {
+      padding: 9px 12px;
+      border-bottom: 1px solid #65758233;
+    }
+    .agendagrid > span {
+      background: #35414b;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .agendagrid > b,
+    .agendagrid > i {
+      background: #ffffff08;
+    }
+    .agendagrid > div {
+      padding-left: 28px;
+    }
+  </style>
+  <body>
+    <div class="stage">
+      <div class="review">
+        <div class="route" id="route"></div>
+        <label
+          >시안 전환
+          <select id="scene">
+            <option value="default">공통 설정 · 기본값</option>
+            <option value="common">공통 설정 · 배포 PC 지정</option>
+            <option value="publisher">개발자 PC · 패키지 배포</option>
+            <option value="receiver">팀원 PC · 업데이트 수신</option>
+            <option value="offline">팀원 PC · 일정 호스트 오프라인</option>
+            <option value="personal">PlanRail · 처음 설정</option>
+            <option value="entry">PlanRail · 설정 진입점</option>
+            <option value="planrail">PlanRail · 공유 설정</option>
+          </select></label
+        >
+      </div>
+      <main class="window">
+        <header class="heading">
+          <div class="brandicon" id="titleIcon"></div>
+          <h1 id="title"></h1>
+          <span class="context">WorkRail 1.7.0</span>
+        </header>
+        <nav class="tabbar" id="tabs"></nav>
+        <section class="body" id="content"></section>
+        <footer class="foot">
+          <small id="note" aria-live="polite"></small>
+          <div class="actions" id="actions"></div>
+        </footer>
+      </main>
+    </div>
+    <script>
+      const paths = {
+        settings:
+          '<circle cx="12" cy="12" r="3"/><path d="m9 3 1-1h4l1 3 2 1 3-.4 2 3-2 2v3l2 2-2 3-3-.4-2 1-1 3h-4l-1-3-2-1-3 .4-2-3 2-2v-3l-2-2 2-3L7 6l2-1z"/>',
+        pc: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+        share:
+          '<rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v5M5 16v-3h14v3"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/>',
+        user: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+        box: '<path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10"/>',
+        chev: '<path d="m9 5 7 7-7 7"/>',
+      };
+      const $ = (id) => document.getElementById(id),
+        icon = (n) =>
+          '<svg aria-hidden="true" viewBox="0 0 24 24">' + paths[n] + "</svg>";
+      let target = "host",
+        saved = "host",
+        role = "host",
+        assigned = false,
+        connected = true,
+        activeRole = "host",
+        tab = 0,
+        publishing = false,
+        savedPC = "개발 PC",
+        memberPC = "개발 PC",
+        feedback = "";
+      const scene = $("scene"),
+        isPlan = () => ["planrail", "personal"].includes(scene.value);
+      const addresses = {
+        "팀장 PC": "192.0.2.10",
+        "개발 PC": "192.0.2.21",
+        "QA PC": "192.0.2.32",
+      };
+      function shareState() {
+        return connected
+          ? activeRole === "host"
+            ? "공유 제공 중"
+            : "연결됨"
+          : "연결 안 됨";
+      }
+      function roleLabel() {
+        return { personal: "개인 사용", host: "호스트", member: "멤버" }[
+          activeRole
+        ];
+      }
+      function msg(value) {
+        feedback = value;
+        $("note").textContent = value;
+      }
+      function button(label, fn, primary = false) {
+        let b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = fn;
+        if (primary) b.className = "primary";
+        return b;
+      }
+      function choices(data, current, kind) {
+        return (
+          '<div class="choices">' +
+          data
+            .map(
+              ([id, svg, name, desc]) =>
+                '<button class="choice" data-kind="' +
+                kind +
+                '" data-id="' +
+                id +
+                '" aria-pressed="' +
+                (id === current) +
+                '">' +
+                icon(svg) +
+                "<span><strong>" +
+                name +
+                "</strong><small>" +
+                desc +
+                '</small></span><i class="dot"></i></button>',
+            )
+            .join("") +
+          "</div>"
+        );
+      }
+      const line = (k, v) =>
+          '<div class="line"><span>' + k + "</span>" + v + "</div>",
+        status = (s) => '<span class="status">' + s + "</span>",
+        row = (svg, name, sub, right) =>
+          '<div class="row"><div class="bigicon">' +
+          icon(svg) +
+          "</div><div><strong>" +
+          name +
+          "</strong><small>" +
+          sub +
+          '</small></div><div class="right">' +
+          right +
+          "</div></div>";
+      function go(s) {
+        scene.value = s;
+        tab = 0;
+        feedback = "";
+        if (s === "personal") {
+          role = activeRole = "personal";
+          connected = false;
+        }
+        if (s === "common") target = "member";
+        if (s === "default") target = "host";
+        if (s === "publisher" || s === "receiver") target = "member";
+        render();
+      }
+      function renderPlanPage() {
+        $("route").innerHTML = "WorkRail " + icon("chev") + " PlanRail";
+        $("title").textContent = "PlanRail";
+        $("titleIcon").innerHTML = icon("share");
+        const nav = $("tabs");
+        nav.innerHTML =
+          '<span class="viewtab">전체 일정</span><span class="viewtab">간트</span><span class="viewtab">달력</span>';
+        $("content").innerHTML =
+          '<h2>전체 일정</h2><div class="agendagrid"><span>프로젝트 / 일정</span><span>시작일</span><span>종료일</span><b>제품 A 1.1.1</b><i></i><i></i><div>개발</div><code>11.16</code><code>12.04</code><div>자체 검증</div><code>12.07</code><code>12.11</code><div>QA</div><code>12.14</code><code>12.18</code></div>';
+        $("note").innerHTML =
+          '<span class="inline"><b class="tag">' +
+          roleLabel() +
+          "</b>" +
+          (connected ? status(shareState()) : shareState()) +
+          "</span>";
+        $("actions").replaceChildren(
+          button(
+            "공유 설정",
+            () => {
+              location.hash = "planrail";
+              go("planrail");
+            },
+            true,
+          ),
+        );
+      }
+      function render() {
+        if (scene.value === "entry") {
+          renderPlanPage();
+          return;
+        }
+        const s = scene.value,
+          plan = isPlan(),
+          admin = ["default", "common"].includes(s);
+        const sourceName =
+          assigned || admin
+            ? saved === "host"
+              ? "팀장 PC"
+              : savedPC
+            : "개발 PC";
+        const sourceOnline = s !== "offline" || sourceName !== "팀장 PC";
+        $("route").innerHTML = plan
+          ? "PlanRail " + icon("chev") + " 하단 공유 설정"
+          : "WorkRail " + icon("chev") + " 상단 설정";
+        $("title").textContent = plan ? "PlanRail 공유 설정" : "공통 설정";
+        $("titleIcon").innerHTML = icon(plan ? "share" : "settings");
+        const nav = plan
+          ? activeRole === "host"
+            ? ["일정 공유", "참여자 · 승인"]
+            : ["일정 공유"]
+          : admin
+            ? [
+                "업데이트 배포",
+                saved === "host" ? "패키지 관리" : "업데이트 수신",
+              ]
+            : ["업데이트 배포"];
+        $("tabs").replaceChildren(
+          ...nav.map((t, i) => {
+            const b = button(t, () => {
+              tab = i;
+              feedback = "";
+              render();
+            });
+            b.setAttribute("aria-current", String(tab === i));
+            return b;
+          }),
+        );
+        let h = "";
+        const actions = [];
+        let note = "";
+        if (plan) {
+          if (tab === 0) {
+            h =
+              "<h2>이 PC의 일정 공유 역할</h2><p>프로젝트와 일정을 공유할 방식을 선택하세요.</p>" +
+              choices(
+                [
+                  [
+                    "host",
+                    "share",
+                    "호스트",
+                    "팀 일정을 공유하고 참여자를 관리합니다.",
+                  ],
+                  ["member", "user", "멤버", "공유 중인 호스트에 연결합니다."],
+                ],
+                role,
+                "role",
+              ) +
+              '<div class="well">' +
+              line("공유 호스트 주소", "<code>192.0.2.10</code>") +
+              line("공유 포트", "<code>47831</code>") +
+              '</div><div class="sub row">' +
+              icon("share") +
+              '<strong>일정 공유 연결</strong><div class="right">' +
+              (connected ? status(shareState()) : shareState()) +
+              "</div></div>";
+            note = "PlanRail 일정 공유에 적용";
+            actions.push(
+              button(
+                "역할 저장",
+                () => {
+                  if (role === "personal")
+                    return msg("호스트 또는 멤버를 선택하세요.");
+                  if (activeRole !== role) connected = false;
+                  activeRole = role;
+                  render();
+                  msg("선택한 역할을 시안에 적용했습니다.");
+                },
+                true,
+              ),
+            );
+            if (activeRole !== "personal")
+              actions.unshift(
+                button(
+                  activeRole === "host"
+                    ? connected
+                      ? "공유 중지"
+                      : "공유 시작"
+                    : connected
+                      ? "연결 해제"
+                      : "호스트 연결",
+                  () => {
+                    connected = !connected;
+                    render();
+                  },
+                ),
+              );
+          } else {
+            h =
+              '<h2>참여자</h2><p>승인된 PC와 연결 상태를 확인합니다.</p><div class="well">' +
+              row("pc", "개발 PC", "192.0.2.21", status("연결됨")) +
+              '</div><div class="sub"><h2>연결 승인</h2><p>승인 대기 중인 PC가 없습니다.</p></div>';
+            note = "일정 공유 참여자 관리";
+          }
+        } else if (admin && tab === 0) {
+          h =
+            '<div class="section-title"><h2>팀의 배포 PC</h2><span class="tag">팀 공통</span></div><p>팀원이 WorkRail 업데이트를 내려받을 PC를 지정하세요.</p>' +
+            choices(
+              [
+                [
+                  "host",
+                  "share",
+                  "공유 호스트 사용",
+                  "공유 호스트 주소를 따라갑니다.",
+                ],
+                [
+                  "member",
+                  "pc",
+                  "다른 PC 지정",
+                  "승인된 팀원의 PC에서 배포합니다.",
+                ],
+              ],
+              target,
+              "target",
+            ) +
+            '<div class="well">' +
+            (target === "member"
+              ? '<label class="line"><span>배포할 PC</span><select id="device"><option>개발 PC</option><option>QA PC</option></select></label>'
+              : "") +
+            line(
+              "배포 주소",
+              '<code id="address">' +
+                (target === "host"
+                  ? "192.0.2.10"
+                  : memberPC === "개발 PC"
+                    ? "192.0.2.21"
+                    : "192.0.2.32") +
+                "</code>",
+            ) +
+            line("포트", "<code>47831</code>") +
+            '</div><div class="sub">' +
+            row(
+              "box",
+              "현재 배포 PC",
+              saved === "host" ? "공유 호스트 PC" : "지정된 팀원 PC",
+              "<b>" + (saved === "host" ? "팀장 PC" : savedPC) + "</b>",
+            ) +
+            "</div>";
+          note = "저장하면 팀 전체에 적용됩니다.";
+          actions.push(
+            button("변경 취소", () => {
+              target = saved;
+              memberPC = savedPC;
+              render();
+              msg("현재 지정값으로 돌아왔습니다.");
+            }),
+            button(
+              "배포 PC 저장",
+              () => {
+                assigned = true;
+                saved = target;
+                savedPC = memberPC;
+                render();
+                msg("팀의 배포 PC를 저장했습니다.");
+              },
+              true,
+            ),
+          );
+        } else if (
+          (s === "publisher" && sourceName === "개발 PC") ||
+          (admin && tab === 1 && saved === "host")
+        ) {
+          h =
+            '<div class="section-title"><h2>업데이트 패키지</h2><span class="tag">이 PC가 배포 담당</span></div><p>검증한 WorkRail 업데이트 ZIP을 팀에 배포합니다.</p><div class="well">' +
+            row(
+              "pc",
+              admin ? "팀장 PC" : "개발 PC",
+              admin ? "192.0.2.10" : "192.0.2.21",
+              status("배포 PC 연결됨"),
+            ) +
+            '</div><div class="sub"><h2>배포할 패키지</h2><div class="list">' +
+            line("파일", "<code>WorkRail-LAN-UPDATE-1.7.0.zip</code>") +
+            line("패키지 버전", "<b>1.7.0</b>") +
+            line("상태", status(publishing ? "배포 중" : "검증 완료")) +
+            "</div></div>";
+          note = "이 PC에서 팀원에게 직접 제공합니다.";
+          actions.push(
+            button("ZIP 가져오기", () =>
+              msg("시안용 1.7.0 패키지를 선택했습니다."),
+            ),
+            button(
+              publishing ? "배포 중지" : "배포 시작",
+              () => {
+                publishing = !publishing;
+                render();
+              },
+              true,
+            ),
+          );
+        } else {
+          h =
+            '<h2>팀의 배포 PC</h2><p>팀에서 지정한 PC를 통해 업데이트를 받습니다.</p><div class="well">' +
+            row(
+              "pc",
+              sourceName,
+              addresses[sourceName],
+              sourceOnline ? status("연결됨") : "연결 안 됨",
+            ) +
+            '</div><div class="sub">' +
+            (s === "offline"
+              ? line("일정 공유 호스트", "<b>오프라인</b>")
+              : "") +
+            line("설치된 버전", "<b>1.7.0</b>") +
+            line(
+              "업데이트 상태",
+              sourceOnline
+                ? "<b>최신 버전</b>"
+                : "<b>배포 PC에 연결할 수 없음</b>",
+            ) +
+            "</div>";
+          note = "팀 공통 설정 적용됨";
+          actions.push(
+            button(
+              "업데이트 확인",
+              () =>
+                msg(
+                  sourceOnline
+                    ? "지정된 배포 PC에서 확인했습니다. 현재 최신 버전입니다."
+                    : "지정된 배포 PC의 연결을 확인하세요.",
+                ),
+              true,
+            ),
+          );
+        }
+        $("content").innerHTML = h;
+        $("actions").replaceChildren(...actions);
+        $("note").textContent = feedback || note;
+        document.querySelectorAll(".choice").forEach(
+          (b) =>
+            (b.onclick = () => {
+              if (b.dataset.kind === "role") role = b.dataset.id;
+              else target = b.dataset.id;
+              feedback = "";
+              render();
+            }),
+        );
+        let d = $("device");
+        if (d) {
+          d.value = memberPC;
+          d.onchange = () => {
+            memberPC = d.value;
+            render();
+          };
+        }
+      }
+      scene.onchange = () => {
+        location.hash = scene.value;
+        go(scene.value);
+      };
+      onhashchange = () => go(location.hash.slice(1) || "default");
+      go(
+        [...scene.options].some((o) => o.value === location.hash.slice(1))
+          ? location.hash.slice(1)
+          : "default",
+      );
+    </script>
+  </body>
+</html>

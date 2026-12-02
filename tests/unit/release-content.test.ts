@@ -4,7 +4,7 @@ import {releaseNotes,validateReleaseNotes,type ReleaseNote} from '../../src/shar
 import {validReleaseReading} from '../../src/shared/release-notes'
 
 it('offers the installed release and every previous release back to 0.8.0',()=>{
- expect(releaseNotes.map(note=>note.version)).toEqual(['2.0.0','1.6.2','1.6.1','1.6.0','1.5.0','1.4.1','1.4.0','1.3.0','1.2.0','1.1.0','1.0.0','0.8.8','0.8.7','0.8.6','0.8.5','0.8.4','0.8.3','0.8.2','0.8.1','0.8.0'])
+ expect(releaseNotes.map(note=>note.version)).toEqual(['1.7.0','1.6.2','1.6.1','1.6.0','1.5.0','1.4.1','1.4.0','1.3.0','1.2.0','1.1.0','1.0.0','0.8.8','0.8.7','0.8.6','0.8.5','0.8.4','0.8.3','0.8.2','0.8.1','0.8.0'])
  expect(validateReleaseNotes(releaseNotes,helpSectionIds)).toEqual([])
 })
 
