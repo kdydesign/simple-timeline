@@ -24,7 +24,7 @@ export type TermRailSshPhase = 'connecting' | 'host-key' | 'login' | 'authentica
 
 export interface TermRailSshRead extends TermRailEndpoint {
   phase: TermRailSshPhase
-  startupInput?: 'waiting' | 'manual' | 'shell' | 'confirm-shell'
+  startupInput?: 'waiting' | 'manual' | 'sending'
   fingerprint?: string
   previousFingerprint?: string
   message?: string

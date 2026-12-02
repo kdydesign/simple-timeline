@@ -129,8 +129,8 @@ function SessionPane({sessionId, startupId, startupMode, active, onClose, onEnde
     <div ref={mount} className="termrail-xterm" style={{visibility: connected || ended ? 'visible' : 'hidden'}} />
     {truncated && <small className="termrail-transcript-note">최근 출력부터 표시합니다.</small>}
     {connected && status.startupInput && <small className="termrail-console-status" role="status">
-      {status.startupInput === 'confirm-shell' ? '작업 셸(#)을 확인한 뒤 Enter를 누르면 파일 명령을 시작합니다.'
-        : status.startupInput === 'shell' ? '셸 대기 중 · 추가 인증은 터미널에서 입력하세요.' : status.startupInput === 'waiting' ? '시작 명령 대기 중' : '시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.'}
+      {status.startupInput === 'sending' ? '시작 파일 전송 중'
+        : status.startupInput === 'waiting' ? '시작 명령 대기 중' : '시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.'}
     </small>}
     {ended ? <div className="termrail-console-status" role="status">
       {error || status.message || (status.phase === 'closed' ? '연결이 종료되었습니다.' : '서버에 연결하지 못했습니다.')}

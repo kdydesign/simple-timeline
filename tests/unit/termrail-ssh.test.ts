@@ -477,31 +477,31 @@ it.each(['장비명>', '장비명#>', '장비명(192.0.2.10)#>'])('accepts direc
   })
 })
 
-it('runs work-file lines only in the prepared shell, including a local fractional wait and blank Enter', async () => {
+it('sends work-file lines in order without prompts, waits locally, and sends blank Enter', async () => {
   await withStartupShell(async fixture => {
-    const {service, id, target, input} = fixture
-    let channel!: ServerChannel
-    fixture.openShell = accept => { channel = accept() }
-    service.open(id, target, {username, password, mode:'lines', body:'pwd\nsleep 0.25\n\nls\n'})
+    const {service, id, target, input, transcript, users} = fixture
+    let firstReceived: number | undefined
+    let lastReceived: number | undefined
+    fixture.openShell = accept => {
+      const channel = accept()
+      channel.on('data', () => {
+        if (input() === '키워드1\r') {
+          firstReceived = performance.now()
+          channel.write('Password: ')
+          channel.stderr.write('arbitrary error output')
+        }
+        if (input() === '키워드1\r\r키워드2\r') lastReceived = performance.now()
+      })
+    }
+    service.open(id, target, {username, password, mode:'lines', body:'키워드1\nsleep .25\n\n키워드2\n'})
     await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
+    expect(users).toEqual([])
     service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('connected'))
-    channel.write('fixture#>')
-    await vi.waitFor(() => expect(fixture.transcript()).toContain('fixture#>'))
-    expect(input()).toBe('')
-    await service.write(id, 'manual\r')
-    const prompt = username + '@box:~$ '
-    channel.write('\r\n' + prompt)
-    await vi.waitFor(() => expect(input()).toBe('manual\rpwd\r'))
-    const start = performance.now()
-    channel.write('pwd\r\n/tmp\r\n' + prompt)
-    await vi.waitFor(() => expect(input()).toBe('manual\rpwd\r\r'))
-    expect(performance.now() - start).toBeGreaterThanOrEqual(240)
-    channel.write('\r\n' + prompt)
-    await vi.waitFor(() => expect(input()).toBe('manual\rpwd\r\rls\r'))
-    channel.write('ls\r\nfile.txt\r\n' + prompt)
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBeUndefined())
-    expect(input()).toBe('manual\rpwd\r\rls\r')
+    await vi.waitFor(() => expect(input()).toBe('키워드1\r\r키워드2\r'))
+    expect(firstReceived).toBeDefined()
+    expect(lastReceived! - firstReceived!).toBeGreaterThanOrEqual(225)
+    await vi.waitFor(() => expect(transcript()).toContain('arbitrary error output'))
+    expect(service.read(id, 0)).toMatchObject({phase:'connected', startupInput:undefined})
   })
 })
 
@@ -514,10 +514,7 @@ it.each(['EOF','exit status'])('cancels a pending local wait when the shell repo
     await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
     service.trust(id,service.read(id,0).fingerprint!)
     await vi.waitFor(() => expect(service.read(id,0).phase).toBe('connected'))
-    const prompt = username + '@host:~$ '
-    channel.write(prompt)
     await vi.waitFor(() => expect(input()).toBe('pwd\r'))
-    channel.write('pwd\r\n' + prompt)
     if (end === 'EOF') channel.eof()
     else channel.exit(0)
     await vi.waitFor(() => expect(service.read(id,0).startupInput).toBe('manual'))
@@ -525,39 +522,18 @@ it.each(['EOF','exit status'])('cancels a pending local wait when the shell repo
   })
 })
 
-it.skipIf(process.platform !== 'linux').each(['장비#>', '장비(192.0.2.10)#>'])(
-  'runs the work file in the same Bash PTY after manual authentication at %s', async devicePrompt => {
-    await withStartupShell(async fixture => {
-      const {service,id,target,directory,input,transcript,requests} = fixture
-      writeFileSync(join(directory,'output-witness.txt'),'')
-      let channel!: ServerChannel
-      fixture.openShell = permit => {
-        channel = permit()
-        channel.write(devicePrompt)
-      }
-      service.open(id,target,{username,password,mode:'lines',body:"pwd\nsleep .125\n\nls\n"})
-      await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
-      service.trust(id,service.read(id,0).fingerprint!)
-      await vi.waitFor(() => expect(transcript()).toContain(devicePrompt))
-      expect(input()).toBe('')
-      await service.write(id,'manual\r')
-      await vi.waitFor(() => expect(input()).toBe('manual\r'))
-      channel.write('\r\nPassword: ')
-      await vi.waitFor(() => expect(transcript()).toContain('Password: '))
-      await service.write(id,'fixture-response\r')
-      await vi.waitFor(() => expect(input()).toBe('manual\rfixture-response\r'))
-      channel.write('\r\n#\r\n')
-      attachBash(channel,directory,'# ')
-      await vi.waitFor(() => expect(service.read(id,0).startupInput).toBe('confirm-shell'))
-      expect(input()).toBe('manual\rfixture-response\r')
-      await service.write(id,'\r')
-      await vi.waitFor(() => expect(service.read(id,0).startupInput).toBeUndefined(),{timeout:3000})
-      expect(input().split('\r').filter(line => line === 'pwd' || line === 'ls')).toEqual(['pwd','ls'])
-      expect(input()).toContain('\rpwd\r\rls\r')
-      expect(transcript()).toContain(directory)
-      expect(transcript()).toContain('output-witness.txt')
-      expect(requests).toEqual(['pty','shell'])
-      await service.write(id,"printf 'current-prompt=<%s>\\n' \"$PS1\"\r")
-      await vi.waitFor(() => expect(transcript()).toContain('current-prompt=<# >'))
-    })
+it('cancels pending file input when the operator types during a local wait', async () => {
+  await withStartupShell(async fixture => {
+    const {service, id, target, input} = fixture
+    fixture.openShell = accept => { accept() }
+    service.open(id, target, {username, password, mode:'lines', body:'pwd\nsleep .25\nls'})
+    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
+    service.trust(id, service.read(id, 0).fingerprint!)
+    await vi.waitFor(() => expect(input()).toBe('pwd\r'))
+    await service.write(id, 'manual\r')
+    await vi.waitFor(() => expect(input()).toBe('pwd\rmanual\r'))
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(input()).toBe('pwd\rmanual\r')
+    expect(service.read(id, 0)).toMatchObject({phase:'connected',startupInput:'manual'})
   })
+})

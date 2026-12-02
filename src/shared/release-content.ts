@@ -13,6 +13,16 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.6.2',
+    summary: 'TermRail 시작 파일을 지정된 순서와 대기 시간대로 전송',
+    menus: {
+      termrail: [
+        {type: 'Fix', text: '인증 후 줄별 전송은 SSH 터미널이 열리면 출력과 관계없이 시작 파일의 각 줄을 입력하고 Enter를 보냅니다. sleep 2는 다음 줄을 보내기 전에 2초 기다립니다.'},
+        {type: 'Usage', text: '기존 프롬프트 대기로 저장한 서버는 서버 수정에서 인증 후 줄별 전송을 선택해 전환할 수 있습니다.'},
+      ],
+    },
+  },
+  {
     version: '1.6.1',
     summary: '메뉴별 도움말·릴리즈노트와 TermRail 장비 프롬프트 인식 개선',
     menus: {

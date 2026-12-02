@@ -125,7 +125,8 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
             onClick={() => void startup.pick()}>가져오기</button>
           {startup.name && <button type="button" aria-label="시작 파일 제거" disabled={startup.busy} onClick={startup.remove}>×</button>}
         </div>
-        {startup.name && <StartupModeField lines={startup.lines} change={startup.setLines} disabled={startup.busy}/>}
+        {startup.name && <StartupModeField lines={startup.lines} change={startup.setLines} disabled={startup.busy}
+          hint="SSH 로그인 후 파일의 각 줄을 Enter로 보냅니다. sleep 2는 이 PC에서 2초 대기합니다."/>}
         {startup.name && <small>원본 파일을 수정하면 다시 가져와 저장하세요. 디버그 비밀번호는 장비가 요청할 때 터미널에 입력하세요.</small>}
         {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
         {startup.pickError && <p role="alert">{startup.pickError}</p>}

@@ -17,7 +17,8 @@ for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup 
   await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + (mode === 'lines' ? '\nls\nsleep 0.125' : '\nls') + '\npwd\necho queued\n')
   const clients = new Set<Connection>()
   const shells: { channel: ServerChannel, received: Buffer[] }[] = []
-  const prompt = mode === 'lines' ? 'fixture@device:~$ ' : '장비명>'
+  const prompt = '장비명>'
+  const submitted = mode === 'lines' ? 'ls\rpwd\recho queued\r' : 'ls\rpwd\r'
   const passwordRequests: (() => void)[] = []
   const shellRequests: (() => void)[] = []
   let execRequests = 0
@@ -56,25 +57,29 @@ for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup 
     shellRequests[sessionIndex]()
     const rows = page.locator('.termrail-console[data-state=connected] .xterm-rows')
     await expect(rows).toContainText('Connected to disposable server')
-    await expect(page.getByText(mode === 'lines' ? '셸 대기 중' : '시작 명령 대기 중', {exact: false})).toBeVisible()
     const {channel, received} = shells[sessionIndex]
     const input = () => Buffer.concat(received).toString()
-    expect(input()).toBe('')
-    channel.write(prompt)
-    await expect.poll(input).toBe('ls\r')
-    channel.write('ls\r\nlisting-witness.txt\r\n')
-    await expect(rows).toContainText('listing-witness.txt')
-    expect(input()).toBe('ls\r')
-    channel.write(prompt)
-    await expect.poll(input).toBe('ls\rpwd\r')
+    if (mode === 'lines') {
+      channel.write('작업 콘솔\r\n')
+      await expect.poll(input).toBe(submitted)
+    } else {
+      await expect(page.getByText('시작 명령 대기 중')).toBeVisible()
+      expect(input()).toBe('')
+      channel.write(prompt)
+      await expect.poll(input).toBe('ls\r')
+      channel.write('ls\r\nlisting-witness.txt\r\n')
+      await expect(rows).toContainText('listing-witness.txt')
+      expect(input()).toBe('ls\r')
+      channel.write(prompt)
+      await expect.poll(input).toBe(submitted)
+    }
     channel.write('pwd\r\n/fixture/work\r\nPassword: ')
     await expect(rows).toContainText('/fixture/work')
-    await expect(page.getByText(/터미널에서 직접 입력/)).toBeVisible()
-    await expect(page.getByRole('button', {name:'셸 준비 확인'})).toHaveCount(0)
+    if (mode === 'prompt') await expect(page.getByText(/터미널에서 직접 입력/)).toBeVisible()
     await page.locator('.xterm-helper-textarea').focus()
     await page.keyboard.type(typedResponse)
     await page.keyboard.press('Enter')
-    await expect.poll(input).toBe('ls\rpwd\r' + typedResponse + '\r')
+    await expect.poll(input).toBe(submitted + typedResponse + '\r')
     channel.write('\r\n' + prompt)
     await expect(rows).toContainText(prompt.trim())
     await expect(rows).not.toContainText(typedResponse)
@@ -130,7 +135,7 @@ for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup 
     await page.locator('.xterm-helper-textarea').focus()
     await page.keyboard.type('echo manual')
     await page.keyboard.press('Enter')
-    await expect.poll(() => Buffer.concat(shells[0].received).toString()).toBe('ls\rpwd\r' + typedResponse + '\recho manual\r')
+    await expect.poll(() => Buffer.concat(shells[0].received).toString()).toBe(submitted + typedResponse + '\recho manual\r')
     expect(passwordRequests).toHaveLength(1)
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(password)
     await expect(page.locator('.xterm-rows')).not.toContainText(password)

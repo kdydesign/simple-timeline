@@ -3,11 +3,12 @@ import { Client, type ClientCallback, type ClientChannel, type NextAuthHandler }
 import { isTermRailEndpoint, termRailSessionLimit, type TermRailEndpoint, type TermRailSshPhase, type TermRailSshRead } from '../../shared/termrail-ssh'
 import { SshHostKeys } from './ssh-host-keys'
 import { StartupPrompt, type StartupPromptSession } from './startup-prompt'
-import { PostLoginFile } from './post-login-file'
 import { SshOutput } from './ssh-output'
 import type { TermRailStartup } from './startup-files'
 
 const invalid = () => new Error('잘못된 터미널 요청입니다.')
+const localSleep = /^sleep +((?:\d+(?:\.\d*)?|\.\d+))$/u
+const maxTimerMs = 2_147_483_647
 
 class SshSession {
   private readonly client = new Client()
@@ -21,7 +22,7 @@ class SshSession {
   private verifyKey?: (trusted: boolean) => void
   private startupIdentity?: StartupPromptSession
   private startupLines?: string[]
-  private postLoginFile?: PostLoginFile
+  private timedStartup = false
   private startupPrompt?: StartupPrompt
   private startupInput?: TermRailSshRead['startupInput']
   private authenticate?: NextAuthHandler
@@ -135,16 +136,11 @@ class SshSession {
       throw invalid()
     const next = this.authenticate
     this.authenticate = undefined
-    // Pop in file order, without retaining the password or reparsing the file on reattach.
-    if (mode === 'lines' && startupBody) {
-      this.postLoginFile = new PostLoginFile(startupBody, username, {
-        writable: () => !!this.channel?.writable && !this.channel.readableEnded && !this.channel.readableLength && !this.channel.stderr.readableLength,
-        send: line => this.sendStartupLine(line),
-        done: () => this.stopStartup(),
-        stopped: () => this.stopStartup('manual'),
-      })
-    } else this.startupLines = startupBody?.split('\n').filter(line => line.trim()).reverse()
-    if (this.startupLines?.length) this.startupIdentity = {username}
+    this.timedStartup = mode === 'lines'
+    const lines = startupBody?.split('\n') ?? []
+    if (lines.at(-1) === '') lines.pop()
+    this.startupLines = (this.timedStartup ? lines : lines.filter(line => line.trim())).reverse()
+    if (!this.timedStartup && this.startupLines.length) this.startupIdentity = {username}
     this.phase = 'authenticating'
     this.armDeadline('SSH 인증 응답 시간이 초과되었습니다.')
     // ssh2 copies the Buffer into its auth packet synchronously, retaining a reference in curAuth.
@@ -171,17 +167,21 @@ class SshSession {
       this.clearDeadline()
       this.phase = 'connected'
       this.channel = channel
-      if (this.postLoginFile) this.startupInput = 'shell'
-      else if (this.startupLines?.length) this.waitForPrompt()
       if (cols !== this.cols || rows !== this.rows) channel.setWindow(this.rows, this.cols, 0, 0)
       channel.on('readable', () => this.drainOutput())
       channel.stderr.on('readable', () => this.drainOutput())
       channel.on('error', () => this.finish('터미널 연결이 끊겼습니다.'))
       channel.stderr.on('error', () => this.finish('터미널 연결이 끊겼습니다.'))
-      const stopFile = () => { if (this.postLoginFile) this.stopStartup('manual') }
+      const stopFile = () => { if (this.startupInput === 'sending') this.stopStartup('manual') }
       channel.once('end', stopFile)
       channel.once('exit', stopFile)
       channel.once('close', () => this.finish())
+      if (this.startupLines?.length) {
+        if (this.timedStartup) {
+          this.startupInput = 'sending'
+          this.sendNextStartupLine()
+        } else this.waitForPrompt()
+      }
     }
     this.client.shell(pty, opened)
   }
@@ -197,8 +197,6 @@ class SshSession {
 
   private stopStartup(status?: 'manual') {
     this.clearDeadline()
-    this.postLoginFile?.dispose()
-    this.postLoginFile = undefined
     this.startupIdentity = undefined
     this.startupLines = undefined
     this.startupPrompt = undefined
@@ -206,12 +204,6 @@ class SshSession {
   }
 
   private promptOutput(chunk: Buffer, stdout: boolean) {
-    if (this.postLoginFile) {
-      this.postLoginFile.receive(chunk, !stdout)
-      if (this.postLoginFile) this.startupInput = this.postLoginFile.needsConfirmation ? 'confirm-shell'
-        : this.postLoginFile.preparing ? 'shell' : 'waiting'
-      return
-    }
     if (!this.startupPrompt || !this.channel) return
     if (!stdout || this.channel.stderr.readableLength) return this.stopStartup('manual')
     const signal = this.startupPrompt.push(chunk)
@@ -225,10 +217,36 @@ class SshSession {
     this.sendStartupLine(line)
   }
 
-  private sendStartupLine(line: string) {
+  private sendNextStartupLine() {
+    if (this.startupInput !== 'sending') return
+    const line = this.startupLines?.pop()
+    if (line === undefined) return this.stopStartup()
+    if (!this.channel?.writable || this.channel.readableEnded) return this.stopStartup('manual')
+    const sleep = localSleep.exec(line.trim())
+    if (sleep) {
+      const milliseconds = Math.ceil(Number(sleep[1]) * 1000)
+      if (!Number.isSafeInteger(milliseconds)) return this.stopStartup('manual')
+      this.waitForStartupDelay(milliseconds)
+      return
+    }
+    if (/[\x00-\x1f\x7f-\x9f\u2028\u2029]/u.test(line)) return this.stopStartup('manual')
+    this.sendStartupLine(line, () => this.sendNextStartupLine())
+  }
+
+  private waitForStartupDelay(milliseconds: number) {
+    const interval = Math.min(milliseconds, maxTimerMs)
+    this.deadline = setTimeout(() => {
+      if (milliseconds > interval) this.waitForStartupDelay(milliseconds - interval)
+      else this.sendNextStartupLine()
+    }, interval)
+    this.deadline.unref()
+  }
+
+  private sendStartupLine(line: string, sent?: () => void) {
     try {
       this.channel!.write(line + '\r', (error?: Error | null) => {
         if (error && !this.finished) this.stopStartup('manual')
+        else if (!error) sent?.()
       })
     } catch {
       this.stopStartup('manual')
@@ -272,14 +290,7 @@ class SshSession {
     if (this.phase !== 'connected' || !this.channel || this.pendingWrite) throw invalid()
     if (typeof data !== 'string' && !(data instanceof Uint8Array)) throw invalid()
     if (Buffer.byteLength(data) > 64 * 1024) throw invalid()
-    if (this.postLoginFile) {
-      if (data === '\r' && this.postLoginFile.confirmShell()) {
-        if (this.postLoginFile) this.startupInput = 'waiting'
-        return Promise.resolve()
-      }
-      const last = data.at(-1)
-      this.postLoginFile.manualInput(last === '\r' || last === '\n' || last === 13 || last === 10)
-    } else if (this.startupPrompt) this.stopStartup('manual')
+    if (this.startupInput === 'sending' || this.startupPrompt) this.stopStartup('manual')
     else if (this.startupInput === 'manual') this.startupInput = undefined
     const channel = this.channel
     return new Promise((resolve, reject) => {
