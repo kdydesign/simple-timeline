@@ -9,16 +9,16 @@ import { createTestSshHostKey } from '../fixtures/ssh-host-key'
 
 test.use({ initialTool: 'home' })
 
-for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup file and authenticates only after host trust`, async ({ desktop }) => {
+test('imports a startup file and sends its lines only after host trust and login', async ({ desktop }) => {
   const { app, page, profile } = desktop
   const password = randomUUID()
   const typedResponse = randomUUID()
   const file = join(profile, 'startup-fixture.sh')
-  await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + (mode === 'lines' ? '\nls\nsleep 0.125' : '\nls') + '\npwd\necho queued\n')
+  await writeFile(file, '# workrail-user: fixture\n# workrail-password: ' + password + '\nls\nsleep 0.125\npwd\necho queued\n')
   const clients = new Set<Connection>()
   const shells: { channel: ServerChannel, received: Buffer[] }[] = []
   const prompt = '장비명>'
-  const submitted = mode === 'lines' ? 'ls\rpwd\recho queued\r' : 'ls\rpwd\r'
+  const submitted = 'ls\rpwd\recho queued\r'
   const passwordRequests: (() => void)[] = []
   const shellRequests: (() => void)[] = []
   let execRequests = 0
@@ -59,23 +59,10 @@ for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup 
     await expect(rows).toContainText('Connected to disposable server')
     const {channel, received} = shells[sessionIndex]
     const input = () => Buffer.concat(received).toString()
-    if (mode === 'lines') {
-      channel.write('작업 콘솔\r\n')
-      await expect.poll(input).toBe(submitted)
-    } else {
-      await expect(page.getByText('시작 명령 대기 중')).toBeVisible()
-      expect(input()).toBe('')
-      channel.write(prompt)
-      await expect.poll(input).toBe('ls\r')
-      channel.write('ls\r\nlisting-witness.txt\r\n')
-      await expect(rows).toContainText('listing-witness.txt')
-      expect(input()).toBe('ls\r')
-      channel.write(prompt)
-      await expect.poll(input).toBe(submitted)
-    }
+    channel.write('작업 콘솔\r\n')
+    await expect.poll(input).toBe(submitted)
     channel.write('pwd\r\n/fixture/work\r\nPassword: ')
     await expect(rows).toContainText('/fixture/work')
-    if (mode === 'prompt') await expect(page.getByText(/터미널에서 직접 입력/)).toBeVisible()
     await page.locator('.xterm-helper-textarea').focus()
     await page.keyboard.type(typedResponse)
     await page.keyboard.press('Enter')
@@ -98,6 +85,8 @@ for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup 
     await page.getByRole('button', { name: '서버 선택' }).click()
     await page.getByRole('menuitem', { name: '새 터미널…' }).click()
     const dialog = page.getByRole('dialog', { name: '새 터미널' })
+    await expect(dialog.getByRole('combobox', {name:'시작 파일 전송 방식'})).toHaveCount(0)
+    await expect(dialog.getByText('시작 파일 작성 예시')).toBeVisible()
     await dialog.getByRole('button', { name: '시작 파일 가져오기' }).click()
     if (process.platform === 'win32') expect(secure).toBe(true)
     if (!secure) {
@@ -107,12 +96,6 @@ for (const mode of ['prompt','lines'] as const) test(`imports a ${mode} startup 
       return
     }
     await expect(dialog.getByText('startup-fixture.sh', { exact: true })).toBeVisible()
-    const selector = dialog.getByRole('combobox', {name:'시작 파일 전송 방식'})
-    await expect(selector).toHaveText('인증 후 줄별 전송')
-    if (mode === 'prompt') {
-      await selector.click()
-      await dialog.getByRole('option', {name:'기존 프롬프트 대기'}).click()
-    }
     await dialog.getByRole('button', { name: '저장하고 연결' }).click()
     await expect(dialog.getByLabel('서버 이름')).toBeFocused()
     expect(transports).toBe(0)

@@ -5,7 +5,6 @@ import type {Profile} from './layout'
 export function useStartupFile(source: Profile | undefined, endpoint: TermRailEndpoint, report: (message: string) => void) {
   // The native picker returns only a display name. A usable reference exists after binding.
   const [selection, select] = useState<TermRailStartupRef | string | undefined>(source?.startup)
-  const [lines, setLines] = useState(source?.startupMode === 'lines')
   const [busy, setBusy] = useState(false)
   const [pickError, setPickError] = useState('')
   const owner = useRef<string | undefined>(undefined)
@@ -26,10 +25,7 @@ export function useStartupFile(source: Profile | undefined, endpoint: TermRailEn
     setPickError('')
     try {
       const imported = await window.termRailSsh.pickStartup(editorId)
-      if (imported && owner.current === editorId) {
-        select(imported)
-        setLines(true)
-      }
+      if (imported && owner.current === editorId) select(imported)
     } catch {
       if (owner.current === editorId) setPickError('시작 파일을 가져올 수 없습니다. 파일 형식과 보안 저장소를 확인하세요.')
     } finally {
@@ -56,7 +52,7 @@ export function useStartupFile(source: Profile | undefined, endpoint: TermRailEn
   }
 
   return {
-    name, busy, pick, lines, setLines, pickError, endpointChanged,
+    name, busy, pick, pickError, endpointChanged,
     remove() {finishDraft(); select(undefined); setPickError('')},
     save(persist: (ref: TermRailStartupRef | undefined) => void, done: () => void) {
       if (typeof selection === 'string' && owner.current) return bindAndSave(owner.current, persist, done)

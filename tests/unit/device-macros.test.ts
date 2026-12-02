@@ -249,7 +249,7 @@ it('preserves an explicit exit status when the transport closes before the chann
 
 it('confirms ambiguous device prompts and reuses only a confirmed shell for body runs', async () => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'device-mode\nold-password-line'}
+  const startup = {username:'operator',password:'fixture-password',body:'device-mode'}
   const attached = {...f.macro,startup:{id:'file1',name:'device.txt'},commands:'status'}
   const inputs:string[] = []
   const channels:ServerChannel[] = []
@@ -274,10 +274,7 @@ it('confirms ambiguous device prompts and reuses only a confirmed shell for body
     const trust = await f.phase('host-key')
     expect(f.users).toEqual([])
     f.macros.trust(f.device.id,id,trust.fingerprint!)
-    let wait = await f.phase('input')
-    expect(inputs).toEqual([])
-    f.macros.macroInput(f.device.id,id,wait.inputToken!, 'ready')
-    wait = await f.phase('debug-password')
+    let wait = await f.phase('debug-password')
     expect(inputs).toEqual(['device-mode'])
     expect(() => f.macros.macroInput(f.device.id,id,wait.inputToken!, 'line','wrong')).toThrow()
     expect(() => f.macros.macroInput(f.device.id,id,wait.inputToken!, 'password','bad\nline')).toThrow()
@@ -290,10 +287,10 @@ it('confirms ambiguous device prompts and reuses only a confirmed shell for body
     f.macros.macroInput(f.device.id,id,wait.inputToken!, 'ready')
     const first = await f.phase('uncertain')
     expect(first.stdout).toContain('healthy')
-    for (const secret of ['device-mode', 'private-', 'fixture-password','old-password-line'])
+    for (const secret of ['device-mode', 'private-', 'fixture-password'])
       expect(JSON.stringify(first)).not.toContain(secret)
     const consoleText = JSON.stringify(f.macros.console.since(0))
-    for (const hidden of ['device-mode','private-','fixture-','old-password-line','operator','workrail-password','workrail-user'])
+    for (const hidden of ['device-mode','private-','fixture-','operator','workrail-password','workrail-user'])
       expect(consoleText).not.toContain(hidden)
     const second = f.macros.start(f.device,attached,startup)
     wait = await f.phase('input')
@@ -304,35 +301,9 @@ it('confirms ambiguous device prompts and reuses only a confirmed shell for body
     channels[0].write('\r\nContinue? ')
     await once(channels[0],'close')
     f.macros.start(f.device,attached,startup)
-    await f.phase('input')
+    await f.phase('debug-password')
     expect(channels).toHaveLength(2)
-    expect(inputs).toHaveLength(4)
-  } finally {await f.close()}
-})
-
-it('uses a named equipment prompt after IP login once and waits for manual input after a mode change', async () => {
-  const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'show version\nshow uptime',interactive:true}
-  const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:''}
-  const inputs:string[] = []
-  f.onShell(channel => {
-    const prompt = Buffer.from('검증-장비01>')
-    channel.write(prompt.subarray(0,1))
-    channel.write(prompt.subarray(1))
-    channel.on('data',(data:Buffer) => {
-      inputs.push(data.toString())
-      channel.write('show version\r\n새모드>')
-    })
-  })
-  try {
-    const id = f.macros.start(f.device,attached,startup)
-    f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    await vi.waitFor(() => expect(inputs).toEqual(['show version\r']))
-    const wait = await f.phase('input')
-    expect(wait.promptOutput).toContain('새모드>')
-    f.macros.macroInput(f.device.id,id,wait.inputToken!,'cancel')
-    await f.phase('cancelled')
-    expect(inputs).toEqual(['show version\r'])
+    expect(inputs.at(-1)).toBe('device-mode')
   } finally {await f.close()}
 })
 
@@ -355,10 +326,8 @@ it('closes file-only shells after each execution and rejects stale prompt submis
     f.macros.trust(f.device.id,first,(await f.phase('host-key')).fingerprint!)
     for (let i=0; i<2; i++) {
       const id = i ? f.macros.start(f.device,attached,startup) : first
-      const initial = await f.phase('input')
-      f.macros.macroInput(f.device.id,id,initial.inputToken!, 'ready')
       const end = await f.phase('input')
-      expect(() => f.macros.macroInput(f.device.id,id,initial.inputToken!, 'ready')).toThrow()
+      expect(() => f.macros.macroInput(f.device.id,id,'stale', 'ready')).toThrow()
       const closed = once(channels[i],'close')
       f.macros.macroInput(f.device.id,id,end.inputToken!, 'ready')
       await f.phase('uncertain')
@@ -371,7 +340,7 @@ it('closes file-only shells after each execution and rejects stale prompt submis
 
 it.each(['denied','cancel','disconnect'] as const)('stops input after a %s response during debug authentication', async outcome => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'enter-mode\nverified-tail',interactive:true}
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode'}
   const attached = {...f.macro,startup:{id:'file',name:'setup.txt'}}
   let channel!:ServerChannel
   const inputs:string[] = []
@@ -401,9 +370,9 @@ it.each(['denied','cancel','disconnect'] as const)('stops input after a %s respo
   } finally {await f.close()}
 })
 
-it('requires confirmation after debug login before executing the reviewed startup tail and body', async () => {
+it('requires confirmation after debug login before executing the macro body', async () => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'enter-mode\nreviewed',interactive:true}
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode'}
   const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'status'}
   const inputs:string[] = []
   f.onShell(channel => {
@@ -424,15 +393,15 @@ it('requires confirmation after debug login before executing the reviewed startu
     expect(inputs).toEqual(['enter-mode','extra-secret'])
     f.macros.macroInput(f.device.id,id,confirmed.inputToken!,'ready')
     await f.phase('uncertain')
-    expect(inputs).toEqual(['enter-mode','extra-secret','reviewed','status'])
+    expect(inputs).toEqual(['enter-mode','extra-secret','status'])
     expect(f.run().stdout).not.toContain('ra-secret')
     expect(JSON.stringify(f.macros.console.since(0))).not.toContain('ra-secret')
   } finally {await f.close()}
 })
 
-it('waits for manual input after a newline-terminated custom challenge and discards the legacy tail', async () => {
+it('waits for manual input after a newline-terminated custom challenge before the body', async () => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'enter-mode\nunreviewed'}
+  const startup = {username:'operator',password:'fixture-password',body:'enter-mode'}
   const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'status'}
   const inputs:string[] = []
   f.onShell(channel => {
@@ -446,14 +415,11 @@ it('waits for manual input after a newline-terminated custom challenge and disca
   try {
     const id = f.macros.start(f.device,attached,startup)
     f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    f.macros.macroInput(f.device.id,id,(await f.phase('input')).inputToken!,'ready')
     const custom = await f.phase('input')
     expect(custom.canConfirmReady).toBe(false)
     f.macros.macroInput(f.device.id,id,custom.inputToken!,'password','secret-value')
     const ready = await f.phase('input')
-    expect(ready.message).toContain('건너')
     f.macros.macroInput(f.device.id,id,ready.inputToken!,'ready')
-    expect(inputs).not.toContain('unreviewed')
     await vi.waitFor(() => expect(inputs).toEqual(['enter-mode','secret-value','status']))
   } finally {await f.close()}
 })
@@ -506,39 +472,38 @@ it('preserves remote shell status without treating PTY exit as a macro result', 
   } finally {await f.close()}
 })
 
-it('runs a post-login file and the macro body in one shell, without forwarding a local sleep', async () => {
+it('sends startup lines without output, waits locally, and continues to the macro body in the same shell', async () => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep 0.25\n\nls\n',mode:'lines' as const}
+  const startup = {username:'operator',password:'fixture-password',body:'first-command\nsleep 0.25\n\nfirst-command argument\n'}
   const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:'id'}
   const input:string[] = []
   const times:number[] = []
   f.onShell(channel => {
-    channel.write('fixture#>')
     channel.on('data',(data:Buffer) => {
       const line = data.toString().replace(/\r$/, '')
       input.push(line)
       times.push(performance.now())
-      channel.write(line + '\r\noperator@box:~$ ')
+      if (line === 'first-command') channel.stderr.write('no prompt here\r\n')
+      if (line === 'first-command argument') channel.write('first-command argument\r\nfirst-command\r\noutput\r\noperator@box:~$ ')
+      if (line === 'id') channel.write('id\r\naccount detail\r\noperator@box:~$ ')
     })
   })
   try {
     const id = f.macros.start(f.device,attached,startup)
     f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    const initial = await f.phase('input')
-    expect(input).toEqual([])
-    f.macros.macroInput(f.device.id,id,initial.inputToken!,'line','manual')
-    await vi.waitFor(() => expect(input.at(-1)).toBe('id'))
+    await vi.waitFor(() => expect(input).toEqual(['first-command','','first-command argument','id']))
     const bodyReturn = await f.phase('input')
     f.macros.macroInput(f.device.id,id,bodyReturn.inputToken!,'ready')
-    await f.phase('uncertain')
-    expect(input).toEqual(['manual','pwd','','ls','id'])
-    expect(times[2] - times[1]).toBeGreaterThanOrEqual(240)
+    const result = await f.phase('uncertain')
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(225)
+    expect(result.stdout).toContain('output')
+    expect(result.stdout).not.toMatch(/first-command|argument/)
   } finally {await f.close()}
 })
 
-it.skipIf(process.platform !== 'linux')('waits for operator confirmation at bare #, then finishes the file on a real PTY', async () => {
+it.skipIf(process.platform !== 'linux')('sends the file into a real PTY and lets the operator confirm the final bare prompt', async () => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep .125\n\nls',mode:'lines' as const}
+  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep .125\n\nls'}
   const macro = {...f.macro,startup:{id:'file',name:'work.txt'},commands:''}
   const input: string[] = []
   f.onShell(channel => {
@@ -548,19 +513,21 @@ it.skipIf(process.platform !== 'linux')('waits for operator confirmation at bare
   try {
     const id = f.macros.start(f.device,macro,startup)
     f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    const ready = await f.phase('input')
-    expect(ready.canConfirmReady).toBe(true)
-    expect(input).toEqual([])
-    f.macros.macroInput(f.device.id,id,ready.inputToken!,'ready')
+    await vi.waitFor(() => {
+      expect(f.run()).toMatchObject({phase:'input', canConfirmReady:true})
+      expect(f.run().stdout).toContain('nested')
+    })
+    expect(input.join('')).toBe('pwd\r\rls\r')
+    f.macros.macroInput(f.device.id,id,f.run().inputToken!,'ready')
     const result = await f.phase('uncertain')
     expect(result.stdout).toContain('nested')
-    expect(input.join('')).toContain('\rpwd\r\rls\r')
+    expect(input.join('')).toBe('pwd\r\rls\r')
   } finally {await f.close()}
 })
 
 it.each(['eof','exit'])('drops the post-login queue on a remote %s and preserves the macro body', async ending => {
   const f = await fixture()
-  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep .2\nls',mode:'lines' as const}
+  const startup = {username:'operator',password:'fixture-password',body:'pwd\nsleep .2\nls'}
   const macro = {...f.macro,startup:{id:'file',name:'work.txt'},commands:'id'}
   const input:string[] = []
   f.onShell(channel => {

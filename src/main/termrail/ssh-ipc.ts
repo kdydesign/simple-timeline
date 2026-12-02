@@ -95,13 +95,11 @@ export function registerTermRailSshIpc(
       if (args.length !== 1 || !isTermRailEndpoint(input) || pending.has(id)) throw invalid()
       const {host, port} = input
       const startupId = 'startupId' in input ? input.startupId : undefined
-      const mode = 'startupMode' in input ? input.startupMode : undefined
-      if (mode !== undefined && (mode !== 'lines' || startupId === undefined)) throw invalid()
       if (startupId === undefined) return service.open(id, {host, port})
       if (!isSshSessionId(startupId) || pending.size >= termRailSessionLimit) throw invalid()
       const opening: Promise<void> = files.resolve(startupId, {host, port}).then(startup => {
         if (pending.get(id) !== opening || !current()) throw forbidden()
-        service.open(id, {host, port}, {...startup, mode})
+        service.open(id, {host, port}, startup)
       }).finally(() => {
         if (pending.get(id) === opening) pending.delete(id)
       })
@@ -109,12 +107,12 @@ export function registerTermRailSshIpc(
       return opening
     }
     if (method === 'startProfile') {
-      const [startupId, mode] = args
-      if (args.length > 2 || (mode !== undefined && mode !== 'lines') || !isSshSessionId(startupId)) throw invalid()
+      const [startupId] = args
+      if (args.length !== 1 || !isSshSessionId(startupId)) throw invalid()
       const session = service.prepareProfileStart(id)
       const startup = await files.resolve(startupId, session.endpoint)
       if (!current()) throw forbidden()
-      return session.start({...startup, mode})
+      return session.start(startup)
     }
     if (method === 'close' && !args.length) {
       pending.delete(id)

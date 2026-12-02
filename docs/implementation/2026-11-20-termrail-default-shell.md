@@ -29,3 +29,11 @@ TermRail의 **인증 후 줄별 전송**은 SSH 인증과 PTY 열기가 완료�
 일회성 SSH 서버를 통해 프롬프트 없이 첫 줄 전송, 질문과 오류 출력 중 이어서 전송, 소수 초 대기, 빈 줄과 파일 끝 줄바꿈, EOF·종료 상태·수동 입력 시 남은 줄 취소를 확인했다. [SSH 통합 검사](../../tests/unit/termrail-ssh.test.ts) · [사용 안내](../release/user-guide.md#시작-파일로-열기)
 
 `53176ee` 기준 변경 작업 트리에서 Linux 앱 검사 7단계와 E2E 142개를 통과했다. Linux의 `basic_text` 환경에서는 시작 파일의 보호 저장이 불가능할 때의 안내를 검사했다. 파일을 저장하고 다시 로그인하는 Windows 경로와 실제 장비의 입력 타이밍은 별도 검증 범위다.
+
+## 2026-12-02 TermRail과 DeviceRail의 시작 파일 동작 통일
+
+TermRail 서버 추가·수정과 DeviceRail 매크로 편집에서 전송 방식 선택을 제거했다. 각 편집기에 작성 규칙을 표시하며 TermRail에는 계정 머리말과 `sleep 2`가 포함된 예시를 제공한다. 기존 파일과 설정으로도 같은 줄별 전송을 사용한다. 이제 기존 프롬프트 대기의 원격 `sleep` 대신 WorkRail이 대기하므로 배포 정책에 따라 2.0.0으로 갱신했다.
+
+[공통 전송 코드](../../src/main/termrail/post-login-file.ts)는 SSH 인증 뒤 PTY로 각 줄과 Enter를 보낸다. DeviceRail은 시작 파일을 모두 제출하고 작업 셸이 준비되면 동일한 PTY로 매크로 본문을 보낸다. 파일의 빠른 연속 전송에서도 다음 명령이 보내진 뒤 뒤늦게 돌아오는 시작 파일의 입력 에코를 결과와 콘솔에서 가린다. [TermRail 검사](../../tests/unit/termrail-ssh.test.ts) · [DeviceRail 검사](../../tests/unit/device-macros.test.ts)
+
+`cc8e6bb` 기준 변경 작업 트리에서 Linux 3개 시간대 단위 검사와 네이티브 103건이 통과했다. 전체 UI 검사에서 시간 초과한 공유 참여자 테스트는 단독 재실행에서 통과했다. 전체 E2E 141개 중 140개가 통과했다. 낮은 창에서 저장 버튼이 가려진 경우를 수정하고 TermRail 창과 시작 파일 E2E 3개를 다시 실행해 통과했다. Linux의 `basic_text`에서는 실제 암호화 파일 가져오기 대신 보호 저장 불가 안내를 확인했다.

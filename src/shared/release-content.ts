@@ -13,6 +13,18 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.0.0',
+    summary: 'TermRail과 DeviceRail의 시작 파일 전송 방식 통일',
+    menus: {
+      termrail: [
+        {type: 'Fix', text: '서버의 시작 파일을 SSH 인증 후 줄별로 보냅니다. 서버 편집에서 파일 작성 예시와 sleep 사용법을 확인할 수 있습니다.'},
+      ],
+      devicerail: [
+        {type: 'Fix', text: '매크로 시작 파일을 터미널 출력과 관계없이 줄별로 보냅니다. sleep 2는 WorkRail에서 2초 대기합니다. 파일 전송 뒤 셸이 준비되면 매크로 본문이 이어집니다.'},
+      ],
+    },
+  },
+  {
     version: '1.6.2',
     summary: 'TermRail 시작 파일을 지정된 순서와 대기 시간대로 전송',
     menus: {

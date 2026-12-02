@@ -106,12 +106,12 @@ it('distinguishes authentication and opening the shell before reporting a shell 
   expect(await screen.findByText('터미널을 열 수 없습니다.')).toBeVisible()
 })
 
-it('shows prompt-wait and manual-input status alongside the interactive console', async () => {
+it('shows sending and manual-input status alongside the interactive console', async () => {
   const output = new TextEncoder().encode('Proceed? ')
-  let state = frame('connected', {startupInput:'waiting'})
+  let state = frame('connected', {startupInput:'sending'})
   const api = bridge(async (_id, cursor) => ({...state, data: cursor ? new Uint8Array() : output, nextCursor:output.length}))
   const view = render(<TerminalPane sessionId="startup" onClose={vi.fn()}/>)
-  expect(await screen.findByText('시작 명령 대기 중')).toBeVisible()
+  expect(await screen.findByText('시작 파일 전송 중')).toBeVisible()
   const terminal = view.container.querySelector('.xterm')
   expect(terminal).toBeVisible()
   expect(emulator.output).toEqual(['Proceed? '])
@@ -126,13 +126,13 @@ it('shows prompt-wait and manual-input status alongside the interactive console'
   await waitFor(() => expect(api.write).toHaveBeenCalledWith('startup', new TextEncoder().encode('\r')))
 })
 
-it('removes the waiting indication when startup input finishes on the same connection', async () => {
-  let state = frame('connected', {startupInput:'waiting'})
+it('removes the sending indication when startup input finishes on the same connection', async () => {
+  let state = frame('connected', {startupInput:'sending'})
   bridge(async () => state)
   render(<TerminalPane sessionId="startup-finished" onClose={vi.fn()}/>)
-  expect(await screen.findByText('시작 명령 대기 중')).toBeVisible()
+  expect(await screen.findByText('시작 파일 전송 중')).toBeVisible()
   state = frame('connected')
-  await waitFor(() => expect(screen.queryByText('시작 명령 대기 중')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('시작 파일 전송 중')).toBeNull())
 })
 
 it('identifies a changed server key and trusts only the displayed fingerprint on explicit acceptance', async () => {
@@ -209,7 +209,7 @@ it('offers stored login only after host verification and applies it to one exist
   const button = await right.findByRole('button',login)
   expect(api.startProfile).not.toHaveBeenCalled()
   fireEvent.click(button)
-  expect(api.startProfile).toHaveBeenCalledExactlyOnceWith('right', 'right-file', undefined)
+  expect(api.startProfile).toHaveBeenCalledExactlyOnceWith('right', 'right-file')
   expect(api.open).not.toHaveBeenCalled()
 })
 

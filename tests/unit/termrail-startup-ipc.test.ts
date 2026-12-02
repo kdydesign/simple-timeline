@@ -158,13 +158,3 @@ it.each(['navigation', 'barrier'])('revokes a protected profile start during dec
   await expect(requested).rejects.toThrow()
   expect(ticket.start).not.toHaveBeenCalled()
 })
-
-it('forwards the chosen file mode on new and restored sessions and rejects unknown modes', async () => {
-  const {invoke,service,ticket} = setup(async () => startup)
-  const id = randomUUID()
-  await expect(invoke('open',id,{...endpoint,startupId:ref.id,startupMode:'unknown'})).rejects.toThrow()
-  await invoke('open',id,{...endpoint,startupId:ref.id,startupMode:'lines'})
-  expect(service.open).toHaveBeenCalledWith(id,endpoint,{...startup,mode:'lines'})
-  await invoke('startProfile',randomUUID(),ref.id,'lines')
-  expect(ticket.start).toHaveBeenCalledWith({...startup,mode:'lines'})
-})

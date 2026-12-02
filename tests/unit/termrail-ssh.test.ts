@@ -207,7 +207,6 @@ it('sends a stored login once after host approval and opens no shell after rejec
   }
 })
 
-const shellPrompt = '\x1b]133;A\x07remote@fixture:~$ \x1b]133;B\x07'
 const username = 'fixture-user'
 const password = 'fixture-secret'
 
@@ -314,75 +313,6 @@ it.skipIf(process.platform !== 'linux').each([
   })
 })
 
-it.each(['question', 'continuation prompt', 'user keystroke'])('stops queued input after a %s and preserves the session', async reason => {
-  await withStartupShell(async fixture => {
-    const { service, id, target, input, transcript } = fixture
-    let shell!: ServerChannel
-    fixture.openShell = permit => { shell = permit() }
-    service.open(id, target, { username, password, body: 'pwd\nls\n' })
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
-    service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0)).toMatchObject({phase: 'connected', startupInput: 'waiting'}))
-    expect(input()).toBe('')
-    shell.write(shellPrompt)
-    await vi.waitFor(() => expect(input()).toBe('pwd\r'))
-    shell.write('pwd\r\n/fixture/$\r\n')
-    await vi.waitFor(() => expect(transcript()).toContain('/fixture/$'))
-    expect(input()).toBe('pwd\r')
-    if (reason !== 'user keystroke') {
-      shell.write(reason === 'question' ? 'Continue? [y/n] ' : '> ')
-      await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('manual'))
-    }
-    await service.write(id, 'y\r')
-    await vi.waitFor(() => expect(input()).toBe('pwd\ry\r'))
-    shell.write('\r\n' + shellPrompt)
-    await vi.waitFor(() => expect(transcript()).toContain('\r\n' + shellPrompt))
-    expect(service.read(id, 0).phase).toBe('connected')
-    await service.write(id, 'echo manual\r')
-    await vi.waitFor(() => expect(input()).toBe('pwd\ry\recho manual\r'))
-  })
-})
-
-it.each(['a prompt redraw', 'the prompt wait expires'])('keeps the shell interactive after %s', async reason => {
-  await withStartupShell(async fixture => {
-    const { service, id, target, input, transcript } = fixture
-    let shell!: ServerChannel
-    fixture.openShell = permit => { shell = permit() }
-    service.open(id, target, { username, password, body: 'pwd\nls' })
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
-    service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
-
-    if (reason === 'the prompt wait expires') {
-      // Only virtualize the second prompt's deadline. SSH uses a real loopback socket.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldClearNativeTimers: true })
-      try {
-        const firstInput = once(shell, 'data')
-        shell.write(shellPrompt)
-        await firstInput
-        expect(input()).toBe('pwd\r')
-        vi.advanceTimersByTime(9_999)
-        expect(service.read(id, 0).startupInput).toBe('waiting')
-        vi.advanceTimersByTime(1)
-      } finally {
-        vi.useRealTimers()
-      }
-    } else {
-      shell.write(shellPrompt)
-      await vi.waitFor(() => expect(input()).toBe('pwd\r'))
-      // A separate packet redraws the prompt before the server echoes or executes pwd.
-      shell.write(shellPrompt)
-    }
-    await vi.waitFor(() => expect(service.read(id, 0)).toMatchObject({phase: 'connected', startupInput: 'manual'}))
-    expect(input()).toBe('pwd\r')
-    const result = 'pwd\r\n/fixture/work\r\n' + shellPrompt
-    shell.write(result)
-    await vi.waitFor(() => expect(transcript()).toContain(result))
-    await service.write(id, 'echo manual\r')
-    await vi.waitFor(() => expect(input()).toBe('pwd\recho manual\r'))
-  })
-})
-
 it('reports shell-open failure separately from password authentication', async () => {
   await withStartupShell(async fixture => {
     const { id, target, service, input, requests } = fixture
@@ -403,80 +333,6 @@ it('reports shell-open failure separately from password authentication', async (
   })
 })
 
-it.each(['shell', 'equipment'])('paces plain %s startup input and hands questions to the terminal', async kind => {
-  await withStartupShell(async fixture => {
-    const {service, id, target, input, transcript} = fixture
-    let channel!: ServerChannel
-    fixture.openShell = accept => { channel = accept() }
-    const prompt = kind === 'equipment' ? '장비명>' : username + '@fixture:~$ '
-    service.open(id, target, {username, password, body:'pwd\nstatus\nnever-send'})
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
-    service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
-    channel.write('Welcome to the ' + prompt + 'console\r\n')
-    await vi.waitFor(() => expect(transcript()).toContain('console\r\n'))
-    expect(input()).toBe('')
-    channel.write(prompt)
-    await vi.waitFor(() => expect(input()).toBe('pwd\r'))
-    channel.write('pwd\r\n/fixture/work\r\n')
-    await vi.waitFor(() => expect(transcript()).toContain('/fixture/work'))
-    expect(input()).toBe('pwd\r')
-    channel.write(prompt)
-    await vi.waitFor(() => expect(input()).toBe('pwd\rstatus\r'))
-    channel.write('status\r\nPassword: ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('manual'))
-    expect(input()).toBe('pwd\rstatus\r')
-    const typed = 'fixture-response\r'
-    await service.write(id, typed)
-    channel.write('\r\n' + prompt)
-    await vi.waitFor(() => expect(transcript()).toContain('Password: \r\n' + prompt))
-    expect(input()).toBe('pwd\rstatus\r' + typed)
-  })
-})
-
-it('leaves an unrecognized equipment prompt and privileged session under direct terminal control', async () => {
-  await withStartupShell(async fixture => {
-    const {service, id, target, input, transcript} = fixture
-    let channel!: ServerChannel
-    fixture.openShell = accept => { channel = accept() }
-    service.open(id, target, {username, password, body:'never-send'})
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
-    service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
-    channel.write('Equipment# ')
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('manual'))
-    expect(input()).toBe('')
-    await service.write(id, 'status\r')
-    channel.write('Password: ')
-    await vi.waitFor(() => expect(transcript()).toContain('Password: '))
-    await service.write(id, 'fixture-response\r')
-    await vi.waitFor(() => expect(input()).toBe('status\rfixture-response\r'))
-  })
-})
-
-it.each(['장비명>', '장비명#>', '장비명(192.0.2.10)#>'])('accepts direct terminal input while %s waits without a password prompt', async prompt => {
-  await withStartupShell(async fixture => {
-    const {service, id, target, input, transcript} = fixture
-    let channel!: ServerChannel
-    fixture.openShell = accept => { channel = accept() }
-    service.open(id, target, {username, password, body:'fixture-command\nnever-send'})
-    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
-    service.trust(id, service.read(id, 0).fingerprint!)
-    await vi.waitFor(() => expect(service.read(id, 0).startupInput).toBe('waiting'))
-    channel.write(prompt.slice(0, -1))
-    await vi.waitFor(() => expect(transcript()).toContain(prompt.slice(0, -1)))
-    expect(input()).toBe('')
-    channel.write('>')
-    await vi.waitFor(() => expect(input()).toBe('fixture-command\r'))
-    await service.write(id, 'typed-response\r')
-    await vi.waitFor(() => expect(input()).toBe('fixture-command\rtyped-response\r'))
-    channel.write('\r\n#')
-    await vi.waitFor(() => expect(transcript()).toContain('\r\n#'))
-    await service.write(id, 'pwd\r')
-    await vi.waitFor(() => expect(input()).toBe('fixture-command\rtyped-response\rpwd\r'))
-  })
-})
-
 it('sends work-file lines in order without prompts, waits locally, and sends blank Enter', async () => {
   await withStartupShell(async fixture => {
     const {service, id, target, input, transcript, users} = fixture
@@ -493,7 +349,7 @@ it('sends work-file lines in order without prompts, waits locally, and sends bla
         if (input() === '키워드1\r\r키워드2\r') lastReceived = performance.now()
       })
     }
-    service.open(id, target, {username, password, mode:'lines', body:'키워드1\nsleep .25\n\n키워드2\n'})
+    service.open(id, target, {username, password, body:'키워드1\nsleep .25\n\n키워드2\n'})
     await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
     expect(users).toEqual([])
     service.trust(id, service.read(id, 0).fingerprint!)
@@ -510,7 +366,7 @@ it.each(['EOF','exit status'])('cancels a pending local wait when the shell repo
     const {service,id,target,input} = fixture
     let channel!: ServerChannel
     fixture.openShell = accept => { channel = accept() }
-    service.open(id,target,{username,password,mode:'lines',body:'pwd\nsleep 0.3\nls'})
+    service.open(id,target,{username,password,body:'pwd\nsleep 0.3\nls'})
     await vi.waitFor(() => expect(service.read(id,0).phase).toBe('host-key'))
     service.trust(id,service.read(id,0).fingerprint!)
     await vi.waitFor(() => expect(service.read(id,0).phase).toBe('connected'))
@@ -526,7 +382,7 @@ it('cancels pending file input when the operator types during a local wait', asy
   await withStartupShell(async fixture => {
     const {service, id, target, input} = fixture
     fixture.openShell = accept => { accept() }
-    service.open(id, target, {username, password, mode:'lines', body:'pwd\nsleep .25\nls'})
+    service.open(id, target, {username, password, body:'pwd\nsleep .25\nls'})
     await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
     service.trust(id, service.read(id, 0).fingerprint!)
     await vi.waitFor(() => expect(input()).toBe('pwd\r'))

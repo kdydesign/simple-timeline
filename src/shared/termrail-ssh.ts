@@ -24,7 +24,7 @@ export type TermRailSshPhase = 'connecting' | 'host-key' | 'login' | 'authentica
 
 export interface TermRailSshRead extends TermRailEndpoint {
   phase: TermRailSshPhase
-  startupInput?: 'waiting' | 'manual' | 'sending'
+  startupInput?: 'manual' | 'sending'
   fingerprint?: string
   previousFingerprint?: string
   message?: string
@@ -40,8 +40,8 @@ export interface TermRailSshApi {
   finishStartup(editorId: string, savedId?: string): Promise<void>
   recoverStartup(savedIds: string[]): Promise<void>
   discardStartup(id: string): Promise<void>
-  open(id: string, endpoint: TermRailEndpoint & {startupId?: string; startupMode?: 'lines'}): Promise<void>
-  startProfile(id: string, startupId: string, startupMode?: 'lines'): Promise<void>
+  open(id: string, endpoint: TermRailEndpoint & {startupId?: string}): Promise<void>
+  startProfile(id: string, startupId: string): Promise<void>
   close(id: string): Promise<void>
   read(id: string, cursor: number): Promise<TermRailSshRead>
   trust(id: string, fingerprint: string): Promise<void>

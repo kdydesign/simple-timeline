@@ -1,7 +1,6 @@
 import {useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {hostError, portError} from '../../shared/termrail-endpoint'
 import type {Profile} from './layout'
-import {StartupModeField} from '../components/StartupModeField'
 import {useStartupFile} from './useStartupFile'
 import './workspace-dialog.css'
 
@@ -88,7 +87,7 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
         if (!validate(['name', 'host', 'port'])) return
         await startup.save(file => {
           saveProfile({id: source?.id ?? crypto.randomUUID(), name: name.trim(), ...endpoint,
-            ...(file ? {startup: file} : {}), ...(file && startup.lines ? {startupMode:'lines'} : {})}, editor.kind === 'connect')
+            ...(file ? {startup: file} : {})}, editor.kind === 'connect')
         }, dismiss)
         return
       }
@@ -125,9 +124,12 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
             onClick={() => void startup.pick()}>가져오기</button>
           {startup.name && <button type="button" aria-label="시작 파일 제거" disabled={startup.busy} onClick={startup.remove}>×</button>}
         </div>
-        {startup.name && <StartupModeField lines={startup.lines} change={startup.setLines} disabled={startup.busy}
-          hint="SSH 로그인 후 파일의 각 줄을 Enter로 보냅니다. sleep 2는 이 PC에서 2초 대기합니다."/>}
-        {startup.name && <small>원본 파일을 수정하면 다시 가져와 저장하세요. 디버그 비밀번호는 장비가 요청할 때 터미널에 입력하세요.</small>}
+        <div className="termrail-startup-guide">
+          <strong>시작 파일 작성 예시</strong>
+          <pre><code>{'# workrail-user: <아이디>\n# workrail-password: <비밀번호>\n키워드1\nsleep 2\n키워드2'}</code></pre>
+          <p>UTF-8로 저장하세요. SSH 로그인 후 셋째 줄부터 한 줄씩 Enter로 전송합니다. <code>sleep 2</code>는 다음 줄을 보내기 전에 2초 기다립니다.</p>
+          {startup.name && <p>원본 파일을 수정했다면 다시 가져와 저장하세요.</p>}
+        </div>
         {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
         {startup.pickError && <p role="alert">{startup.pickError}</p>}
       </>}

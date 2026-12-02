@@ -10,7 +10,6 @@ export interface TermRailStartup {
   password: string
   body: string
   interactive?: boolean
-  mode?: 'lines'
 }
 
 export interface StagedStartupFile {

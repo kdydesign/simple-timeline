@@ -4,7 +4,6 @@ import type { DeviceCheck, DeviceMacro, DeviceStartupSelection, RailDevice } fro
 import { deviceServiceUrlError } from '../../shared/device-validation'
 import { hostError, portError } from '../../shared/termrail-endpoint'
 import { Icon } from '../components/Icon'
-import {StartupModeField} from '../components/StartupModeField'
 import { Select } from '../components/Select'
 import { Switch } from '../components/ui/switch'
 import { DeviceDialog } from './DeviceDialog'
@@ -120,7 +119,6 @@ export function MacroEditor({ device, macro, save, close }: {
     ? {kind:'saved',ref:macro.startup} : {kind:macro?.requiresStartup ? 'missing' : 'none'})
   const fileName = attachment.kind === 'saved' ? attachment.ref.name :
     attachment.kind === 'selected' ? attachment.name : undefined
-  const [fileLines,setFileLines] = useState(macro?.startupMode === 'lines')
   const [picking,setPicking] = useState(false)
   const [pickError,setPickError] = useState('')
   useEffect(() => () => { void window.deviceRail?.finishStartup(editorId).catch(() => {}) },[editorId])
@@ -131,10 +129,7 @@ export function MacroEditor({ device, macro, save, close }: {
     setPickError('')
     try {
       const selected = await window.deviceRail.pickStartup(device.id,macroId,editorId)
-      if (selected) {
-        setAttachment({kind:'selected',name:selected})
-        setFileLines(true)
-      }
+      if (selected) setAttachment({kind:'selected',name:selected})
     } catch (error) {setPickError(deviceError(error))}
     finally {setPicking(false)}
   }
@@ -148,7 +143,6 @@ export function MacroEditor({ device, macro, save, close }: {
   async function submit() {
     if (picking) throw new Error('파일 선택을 마친 뒤 저장하세요.')
     const next: DeviceMacro = {id:macroId, name:name.trim(), commands}
-    if (fileName && fileLines) next.startupMode = 'lines'
     if (attachment.kind === 'saved') next.startup = attachment.ref
     if (attachment.kind === 'missing' || attachment.kind === 'selected') next.requiresStartup = true
     const macros = macro ? device.macros.map(item => item.id === macro.id ? next : item) : [...device.macros, next]
@@ -170,9 +164,8 @@ export function MacroEditor({ device, macro, save, close }: {
         {fileName && <span>{fileName}</span>}
         {(attachment.kind !== 'none') && <button type="button" className="workrail-control" disabled={picking} onClick={() => void remove()}>첨부 제거</button>}
       </div>
-      {fileName && <StartupModeField lines={fileLines} change={setFileLines} disabled={picking}/>}
       <small>UTF-8 파일의 첫 줄은 <code># workrail-user: 아이디</code>, 둘째 줄은 <code># workrail-password: 비밀번호</code>입니다.
-        디버그 비밀번호는 파일에서 지우고 실행 중 비밀번호 입력란에 입력하세요.</small>
+        셋째 줄부터 각 줄을 Enter로 전송합니다. <code>sleep 2</code>는 다음 줄을 보내기 전에 2초 기다립니다.</small>
       {pickError && <p role="alert" className="device-error">{pickError}</p>}
     </section>
     <label>셸 명령<textarea className="device-code-field" rows={7} spellCheck={false} autoCapitalize="none" required={attachment.kind === 'none'} maxLength={65536}

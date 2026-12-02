@@ -80,7 +80,7 @@ it('tabs to import on a blank server, keeps the file on validation failure, and 
   change('포트', '2200')
   await user.click(screen.getByRole('button', {name:'저장'}))
   expect(ssh.bindStartup).toHaveBeenCalledExactlyOnceWith(owner, {host:'dev.test', port:2200})
-  expect(form.saveProfile).toHaveBeenCalledExactlyOnceWith({id:expect.any(String),name:'새 서버',host:'dev.test',port:2200,startup:draft,startupMode:'lines'}, false)
+  expect(form.saveProfile).toHaveBeenCalledExactlyOnceWith({id:expect.any(String),name:'새 서버',host:'dev.test',port:2200,startup:draft}, false)
   expect(ssh.finishStartup).toHaveBeenCalledExactlyOnceWith(owner, draft.id)
   expect(ssh.discardStartup).not.toHaveBeenCalled()
 })
@@ -132,7 +132,7 @@ it('rolls back the new binding on storage failure, preserving the draft and save
   ssh.bindStartup.mockResolvedValueOnce(retry)
   click('저장')
   await waitFor(() => expect(form.close).toHaveBeenCalledOnce())
-  expect(form.saveProfile).toHaveBeenLastCalledWith({...profile, startup:retry, startupMode:'lines'}, false)
+  expect(form.saveProfile).toHaveBeenLastCalledWith({...profile, startup:retry}, false)
   expect(ssh.discardStartup).not.toHaveBeenCalledWith(retry.id)
 })
 
@@ -152,15 +152,13 @@ it('does not persist or connect if the dialog is unmounted while binding', async
   expect(ssh.discardStartup).toHaveBeenCalledExactlyOnceWith(draft.id)
 })
 
-it('keeps an existing attachment in prompt mode and can change it for the next opening', async () => {
+it('shows the startup file example in place of the mode selector and retains the attachment', () => {
   const ssh = bridge()
   const form = editorDialog()
-  const user = userEvent.setup()
-  const mode = screen.getByRole('combobox', {name:'시작 파일 전송 방식'})
-  expect(mode).toHaveTextContent('기존 프롬프트 대기')
-  await user.click(mode)
-  await user.click(screen.getByRole('option', {name:'인증 후 줄별 전송'}))
+  expect(screen.queryByRole('combobox', {name:'시작 파일 전송 방식'})).toBeNull()
+  expect(screen.getByText('시작 파일 작성 예시')).toBeVisible()
+  expect(screen.getByText(/2초 기다립니다/)).toBeVisible()
   click('저장')
-  expect(form.saveProfile).toHaveBeenCalledWith({...profile,startupMode:'lines'}, false)
+  expect(form.saveProfile).toHaveBeenCalledWith(profile, false)
   expect(ssh.bindStartup).not.toHaveBeenCalled()
 })

@@ -108,7 +108,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       for (const macro of previous.macros) {
         const next = updated.get(macro.id)
         if (!next || next.commands !== macro.commands || next.startup?.id !== macro.startup?.id ||
-            next.requiresStartup !== macro.requiresStartup || next.startupMode !== macro.startupMode) macros.forgetMacro(device.id,macro.id)
+            next.requiresStartup !== macro.requiresStartup) macros.forgetMacro(device.id,macro.id)
       }
     }
     cleanupUnusedAttachments(previous)
@@ -213,7 +213,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
         throw new DeviceInputError('이 장비의 시작 파일을 열 수 없습니다. 파일을 다시 선택하세요.')
       }).then(startup => {
         if (closed || devices.get(id) !== device || !current()) throw new DeviceInputError('장비가 변경되었거나 실행이 취소되었습니다.')
-        macros.start(device,macro,{...startup,mode:macro.startupMode})
+        macros.start(device,macro,startup)
       })
     },
     trust(id: string, runId: string, fingerprint: string) {
