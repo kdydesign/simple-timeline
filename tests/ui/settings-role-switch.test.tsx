@@ -9,7 +9,7 @@ function setup(overrides:Partial<SharingState>={},externalDirty=false){
  const state:SharingState={...personalState,role:'host',roleHistory:'host',address:'192.168.0.10',...overrides}
  const fixture=sharingFixture(state)
  const api={...fixture.api,switchRole:vi.fn().mockResolvedValue({ok:true,data:{...state,role:state.role==='host'?'member':'host',address:null,hostingEnabled:false}}),getDormantData:vi.fn().mockResolvedValue({ok:true,data:{...hotfix,holidays:{weekdays:[0,6],dates:[{date:'2026-11-18',name:'보관 공통 휴일'}]}}})}
- const props={state,api,busy:false,error:null,projects:[],run:async(fn:any)=>fn(),onClose:vi.fn(),onGuard:vi.fn(),initialTab:'sharing' as const,externalDirty}
+ const props={state,api,busy:false,error:null,projects:[],run:async(fn:any)=>fn(),onClose:vi.fn(),onGuard:vi.fn(),externalDirty}
  return {...render(<SharingSettings {...props}/>),props,api}
 }
 it.each(['host','member'] as const)('confirms and cancels %s role switching before invoking the API',async role=>{
@@ -37,19 +37,19 @@ it('keeps unsaved address and blocks role switch and sharing start until saved',
  expect(screen.getByLabelText('포트')).toHaveValue(47832)
  expect(api.switchRole).not.toHaveBeenCalled()
 })
-it('blocks role switch for an unsaved holiday on the hidden basic tab and external editor drafts',()=>{
+it('blocks role switch for unsaved participant changes on the hidden tab and external editor drafts',()=>{
  const {rerender,props,api}=setup({},true)
  fireEvent.click(screen.getByRole('button',{name:'역할 변경'}))
  expect(screen.getByText(/미저장 변경.*저장하거나 취소/)).toBeInTheDocument()
  rerender(<SharingSettings {...props} externalDirty={false}/>)
- fireEvent.click(screen.getByRole('tab',{name:'기본 설정'}))
- fireEvent.change(screen.getByLabelText('휴일 이름'),{target:{value:'보호할 휴일'}})
- fireEvent.click(screen.getByRole('tab',{name:'공유 설정'}))
+ fireEvent.click(screen.getByRole('tab',{name:'참여자 · 승인'}))
+ fireEvent.change(screen.getByLabelText('새 참여자 이름'),{target:{value:'참여자 초안'}})
+ fireEvent.click(screen.getByRole('tab',{name:'일정 공유'}))
  fireEvent.click(screen.getByRole('button',{name:'역할 변경'}))
  expect(screen.queryByRole('button',{name:'멤버로 전환'})).not.toBeInTheDocument()
  expect(api.switchRole).not.toHaveBeenCalled()
- fireEvent.click(screen.getByRole('tab',{name:'기본 설정'}))
- expect(screen.getByLabelText('휴일 이름')).toHaveValue('보호할 휴일')
+ fireEvent.click(screen.getByRole('tab',{name:'참여자 · 승인'}))
+ expect(screen.getByLabelText('새 참여자 이름')).toHaveValue('참여자 초안')
 })
 it('blocks duplicate switching while pending and shows cleanup recovery without connection controls',async()=>{
  const {api,props,rerender}=setup()
@@ -113,9 +113,9 @@ it('explains why a role change is unavailable during another save',()=>{
  expect(screen.getByRole('button',{name:'역할 변경'})).toBeDisabled()
  expect(screen.getByText(/진행 중인 저장.*끝난 뒤/)).toBeInTheDocument()
 })
-it('opens the recovery controls when settings starts on basic with an unfinished role transition',()=>{
+it('opens the recovery controls when sharing settings opens with an unfinished role transition',()=>{
  const {props,unmount}=setup();unmount()
- render(<SharingSettings {...props} initialTab="basic" state={{...props.state,role:'personal',roleTransition:{target:'host',phase:'failed'}}}/>)
- expect(screen.getByRole('tab',{name:'공유 설정'})).toHaveAttribute('aria-selected','true')
+ render(<SharingSettings {...props} state={{...props.state,role:'personal',roleTransition:{target:'host',phase:'failed'}}}/>)
+ expect(screen.getByRole('tab',{name:'일정 공유'})).toHaveAttribute('aria-selected','true')
  expect(screen.getByRole('button',{name:'전환 다시 시도'})).toBeInTheDocument()
 })

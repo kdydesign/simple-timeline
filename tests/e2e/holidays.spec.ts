@@ -1,11 +1,11 @@
 import {test,expect} from './fixture'
-import {settings,sharingState} from './sharing-fixture'
+import {commonSettings,settings,sharingState} from './sharing-fixture'
 test.use({seed:'single',fault:'help-capture'})
 test('holiday controls fit the dialog and keep dates with the name on one row',async({desktop:d},info)=>{
  const p=d.page
  await p.setViewportSize({width:1440,height:960})
- const dialog=await settings(d)
- await dialog.getByRole('tab',{name:'기본 설정'}).click()
+ const dialog=await commonSettings(d)
+ await dialog.getByRole('tab',{name:'휴일 관리'}).click()
  const holidays=dialog.getByRole('region',{name:'휴일 관리 (개인)'})
  for(const width of [1440,980,640]){
   await p.setViewportSize({width,height:960})
@@ -28,8 +28,10 @@ test('holiday controls fit the dialog and keep dates with the name on one row',a
 })
 test('host edits common holidays and both views reflect named dates and changed recurring weekdays',async({desktop:d},info)=>{
  const p=d.page;await p.setViewportSize({width:1440,height:960})
- const dialog=await settings(d);await dialog.getByRole('button',{name:'호스트로 공유'}).click();await dialog.getByLabel('공유할 LAN IP').click();await p.getByRole('option',{name:'192.168.0.10',exact:true}).click();await dialog.getByRole('button',{name:'호스트 주소 저장'}).click()
- await dialog.getByRole('tab',{name:'기본 설정'}).click()
+ let dialog=await settings(d);await dialog.getByRole('button',{name:'호스트로 공유'}).click();await dialog.getByLabel('공유할 LAN IP').click();await p.getByRole('option',{name:'192.168.0.10',exact:true}).click();await dialog.getByRole('button',{name:'호스트 주소 저장'}).click()
+ await dialog.getByRole('button',{name:'설정 닫기'}).click()
+ dialog=await commonSettings(d)
+ await dialog.getByRole('tab',{name:'휴일 관리'}).click()
  const personal=dialog.getByRole('region',{name:'휴일 관리 (개인)'})
  await personal.getByRole('button',{name:'토요일 휴일'}).click();await personal.getByRole('button',{name:'반복 요일 저장'}).click()
  const holidays=dialog.getByRole('region',{name:'휴일 관리 (공통)'})

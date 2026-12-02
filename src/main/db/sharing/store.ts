@@ -66,6 +66,17 @@ export function createSharingStore(db:DatabaseHandle) {
   })
   return {
     getConfig,getDevice,listDevices,listSharedProjects,getRoleTransition,
+    listPublisherDevices:()=>{
+      const rows=db.prepare(`SELECT d.id, d.name, d.ip, d.installation_id, c.hash
+        FROM sharing_devices d JOIN sharing_credentials c
+          ON c.device_id=d.id AND c.installation_id=d.installation_id
+        WHERE d.revoked=0 AND d.deleted=0 AND c.status='active' ORDER BY d.rowid`).all() as Row[]
+      return rows.flatMap(r=>{
+        let installationId:string
+        try{installationId=validateSharingIdentity(r.installation_id)}catch{return []}
+        return [{id:String(r.id),name:String(r.name),ip:String(r.ip),installationId,enrollment:credentialHash(r.hash)}]
+      })
+    },
     hasDormantData:()=>{
       if(getConfig().role==='host'&&!getRoleTransition())return false
       return (hasRoles&&roleState().host_address!==null)||listSharedProjects().length>0

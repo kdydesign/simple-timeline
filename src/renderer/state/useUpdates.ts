@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import type {UpdateApi,UpdateState} from '../../shared/updates'
-export type UpdateAction='download'|'cancel'|'retry'|'install'|'importBundle'|'publish'|'withdraw'
+export type UpdateAction='check'|'download'|'cancel'|'retry'|'install'|'importBundle'|'publish'|'withdraw'
 export interface UpdateSafety {known:boolean;dirty:boolean;saving:boolean}
 /** Synchronous capture also covers Radix portals outside the application root. */
 export function useUpdateGuard(safety:UpdateSafety,api:UpdateApi|undefined=window.timelineUpdates){
@@ -38,7 +38,7 @@ export function useUpdateGuard(safety:UpdateSafety,api:UpdateApi|undefined=windo
 /** View subscriptions stay in the small titlebar/settings subtrees, never the Gantt root. */
 export function useUpdates(api:UpdateApi|undefined=window.timelineUpdates){
  const [state,setState]=useState<UpdateState|null>(null),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false)
- const latest=useRef<UpdateState|null>(null),pending=useRef(new Set<UpdateAction>()),alive=useRef(true)
+ const latest=useRef<UpdateState|null>(null),pending=useRef(new Set<UpdateAction|'setPublisher'>()),alive=useRef(true)
  const accept=useCallback((next:UpdateState)=>{if(!alive.current||(latest.current&&next.revision<latest.current.revision))return;latest.current=next;setState(next);setError(null)},[])
  useEffect(()=>{
   alive.current=true;if(!api)return
@@ -46,10 +46,10 @@ export function useUpdates(api:UpdateApi|undefined=window.timelineUpdates){
   void api.getState().then(result=>{if(!alive.current)return;if(result.ok)accept(result.data);else if(!latest.current)setError(result.error.message)}).catch(()=>{if(alive.current&&!latest.current)setError('업데이트 상태를 읽지 못했습니다.')})
   return()=>{alive.current=false;off()}
  },[api,accept])
- const run=useCallback(async(action:UpdateAction)=>{
+ const run=useCallback(async(...[action,deviceId]:[UpdateAction]|['setPublisher',string|null])=>{
   if(!api||pending.current.has(action)||(action!=='cancel'&&pending.current.size))return
   pending.current.add(action);setBusy(true);setError(null)
-  try{const result=await api[action]();if(alive.current){if(result.ok)accept(result.data);else setError(result.error.message)}}catch{if(alive.current)setError('업데이트 작업 결과를 확인하지 못했습니다. 다시 시도해 주세요.')}
+  try{const result=await (action==='setPublisher'?api.setPublisher(deviceId):api[action]());if(alive.current){if(result.ok)accept(result.data);else setError(result.error.message)}}catch{if(alive.current)setError('업데이트 작업 결과를 확인하지 못했습니다. 다시 시도해 주세요.')}
   finally{pending.current.delete(action);if(alive.current)setBusy(pending.current.size>0)}
  },[api,accept])
  return{state,error,busy,run,acknowledgeOpen:async(token:string)=>{const result=await api?.acknowledgeOpen(token);if(result?.ok)accept(result.data)}}

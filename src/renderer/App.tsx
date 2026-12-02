@@ -9,6 +9,7 @@ import {sharingDescription,showMemberSharingControls} from '../shared/sharing-st
 import {useSharingView} from './state/useSharingView';
 import {useSharing} from './state/useSharing';
 import type {ChangeTarget} from '../shared/change-notifications';
+import {CommonSettings} from './components/CommonSettings';
 import {SharingSettings} from './components/SharingSettings';
 import {IconButton} from './components/Icon';
 import {restoreFocus} from './state/restoreFocus';
@@ -98,7 +99,9 @@ export function App({
   const timeline = useTimeline(api),
     editor = useEditor();
   const sharing = useSharing(timeline.reconcile,timeline.phase === 'ready');
-  const [settingsDirty,setSettingsDirty]=useState(false);
+  const [commonSettingsDirty,setCommonSettingsDirty]=useState(false);
+  const [sharingSettingsDirty,setSharingSettingsDirty]=useState(false);
+  const settingsDirty=commonSettingsDirty||sharingSettingsDirty;
   const [quickReminder,setQuickReminder]=useState<{id:string;caller:HTMLElement}|null>(null);
   const [quickDirty,setQuickDirty]=useState(false);
   const [postRailDirty,setPostRailDirty]=useState(false);
@@ -167,7 +170,8 @@ export function App({
   const hasUnsavedInput = editor.dirty || settingsDirty || quickDirty || postRailDirty;
   const updates=useUpdateGuard({known:(timeline.phase==='ready'||timeline.phase==='saving')&&!sharing.writeOutcomeUnknown,dirty:hasUnsavedInput,saving});
   const settingsVisible=!!sharing.state&&!!sharing.api&&sharing.settingsOpen&&!quickReminder&&!confirmation&&!dayModalOpen&&timeline.mutation!=='pending'&&timeline.phase!=='saving'&&!saveShieldActive;
-  const helpSection: HelpSection = settingsVisible ? "settings" : tool === "node" ? "noderail" : tool;
+  const helpSection: HelpSection = settingsVisible ? (sharing.settingsRoute==="common"?"settings":"planrail") : tool === "node" ? "noderail" : tool;
+  const openSharingSettings = sharing.state&&sharing.api?()=>sharing.openSettings('sharing'):undefined;
   const openHelp = useCallback(() => { void window.timelineWindow?.command("help", helpSection); }, [helpSection]);
   useEffect(() => {
     const handleHelp = (event: KeyboardEvent) => {
@@ -812,7 +816,7 @@ export function App({
       {tool === "home" && <Home deviceWidget={<DeviceWidget rail={deviceRail} onOpenSsh={openDeviceSsh} onOpen={()=>selectTool('devicerail')}/>} postrail={postrail} onPostRail={()=>selectTool("postrail")}
         onPostRailResult={target=>{if(!dockBlocked){setPostRailResult(target);selectTool("postrail")}}} date={workDate} snapshot={timeline.snapshot} phase={timeline.phase} timelineError={timeline.error}
         sharing={sharing.state} sharingError={sharing.error} node={node} version={runtimeVersion} onRefresh={() => void timeline.refresh()}
-        onEnvironment={environmentPicker.openPicker} onSettings={sharing.state&&sharing.api?()=>sharing.openSettings('sharing'):undefined}
+        onEnvironment={environmentPicker.openPicker} onSettings={openSharingSettings}
         onPlanrail={() => {
           selectTool("planrail");
           setFilter("all");
@@ -840,8 +844,14 @@ export function App({
       <div className="workrail-node-seat" aria-hidden={tool!=="node"||undefined} inert={tool!=="node"}><NodeScreen node={node} installedHeading={installedHeading} onEnvironment={environmentPicker.openPicker}/></div>
       </div>
       {!dockBlocked && environmentPicker.dialog}
-      {planrailActive&&<PlanRailStatus sharing={sharing.error?.code==='IPC_UNAVAILABLE'?null:sharing.state} muted={reminders.muted} loading={reminders.loading}/>}
-      {settingsVisible&&sharing.state&&sharing.api&&<SharingSettings externalDirty={editor.dirty} request={sharing.settingsRequest} initialTab={sharing.settingsTab} state={sharing.state} api={sharing.api} busy={sharing.busy} error={sharing.error} projects={timeline.snapshot?.projects??[]} run={sharing.run} onClose={()=>sharing.setSettingsOpen(false)} onHelp={openHelp} onGuard={setSettingsDirty}/>}
+      {planrailActive&&<PlanRailStatus onSettings={openSharingSettings} sharing={sharing.error?.code==='IPC_UNAVAILABLE'?null:sharing.state} muted={reminders.muted} loading={reminders.loading}/>}
+      {settingsVisible&&sharing.state&&sharing.api&&<>
+        {sharing.settingsRoute!=='sharing'&&<CommonSettings state={sharing.state} api={sharing.api} busy={sharing.busy}
+          error={sharing.error} run={sharing.run} onClose={sharing.closeSettings} onHelp={openHelp} onGuard={setCommonSettingsDirty}/>}
+        {sharing.settingsRoute!=='common'&&<SharingSettings externalDirty={editor.dirty||commonSettingsDirty} request={sharing.settingsRequest}
+          state={sharing.state} api={sharing.api} busy={sharing.busy} error={sharing.error} projects={timeline.snapshot?.projects??[]}
+          run={sharing.run} onClose={sharing.closeSettings} onHelp={openHelp} onGuard={setSharingSettingsDirty}/>}
+      </>}
       {quickReminder&&<QuickReminder key={quickReminder.id} schedule={timeline.snapshot?.schedules.find(s=>s.id===quickReminder.id)} caller={quickReminder.caller}
         disabled={!canEdit||saving||saveShieldActive} busy={saving||saveShieldActive} covered={!!confirmation} onRefresh={()=>void timeline.refresh()} onGuard={setQuickDirty} onClose={requestCloseQuick} onSave={saveQuickReminder}/>}
       {confirmation && (

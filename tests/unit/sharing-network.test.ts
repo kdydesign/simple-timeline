@@ -36,7 +36,7 @@ function memoryStore() {
   }
   return { store, devices, credentials, snapshot }
 }
-async function fixture(options: Partial<Pick<Parameters<typeof createSharingHost>[0], 'now' | 'onSyncComplete' | 'onPairConfirmed' | 'holidays'>> & {appVersion?:string} = {}) {
+async function fixture(options: Partial<Pick<Parameters<typeof createSharingHost>[0], 'now' | 'onSyncComplete' | 'onPairConfirmed' | 'holidays' | 'publisherGrant'>> & {appVersion?:string} = {}) {
   const memory = memoryStore()
   const host = createSharingHost({ identity, store: memory.store, ...options })
   const address = await host.start('127.0.0.1', 0)
@@ -94,6 +94,60 @@ describe('real loopback pinned HTTPS and pairing', () => {
     expect(reports).toEqual([]);expect(presence).toBe(2)
     await next.confirmPair(pair.pairId,pair.fingerprint)
     await expect(pinnedRequest({address:f.address,trust:f.trust,path:'/v1/snapshot',token:oldToken,appVersion:'0.8.6'})).rejects.toMatchObject({code:'REVOKED'})
+  })
+  it('delivers a designation only to the currently enrolled installation on its registered address', async () => {
+    const requests: string[] = []
+    const grant = { token: 'dedicated-update-credential' }
+    const f = await fixture({ publisherGrant: async id => { requests.push(id); return grant } })
+    const path = '/v1/update-designation'
+    expect((await rawHttp(f, path, {})).status).toBe(401)
+    await ready(f)
+    expect(await f.client.pollPublisherGrant()).toEqual({ kind: 'received', grant })
+    const token = f.saved()!.token
+    await expect(pinnedRequest({ address: f.address, trust: f.trust, path, token, localAddress: '127.0.0.2' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const replacement = new SharingClient({ installationId: datasetId, trust: f.trust, address: f.address, persistence: { load: async () => null, save: async () => {} } })
+    cleanup.push(async () => replacement.close())
+    const pair = await replacement.beginPair()
+    f.host.approve(pair.pairId)
+    await expect(f.client.pollPublisherGrant()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect(requests).toEqual(['device-a'])
+  })
+  it('continues schedule reads during grant preparation and reauthenticates before sending the grant', async () => {
+    let release!: () => void, started!: () => void
+    const wait = new Promise<void>(resolve => { release = resolve })
+    const preparing = new Promise<void>(resolve => { started = resolve })
+    const f = await fixture({ publisherGrant: async () => { started(); await wait; return { privateKey: 'test-key' } } })
+    await ready(f)
+    const result = f.client.pollPublisherGrant()
+    try {
+      await preparing
+      expect((await f.client.poll({ force: true })).kind).toBe('snapshot')
+      f.devices[0].revoked = true
+    } finally {
+      release()
+    }
+    await expect(result).rejects.toMatchObject({ code: 'REVOKED', status: 403 })
+  })
+  it('distinguishes an older host from an explicit reset to default distribution', async () => {
+    const legacy = await fixture()
+    await ready(legacy)
+    expect(await legacy.client.pollPublisherGrant()).toEqual({ kind: 'unsupported' })
+    expect((await legacy.client.poll()).kind).toBe('snapshot')
+    const configured = await fixture({ publisherGrant: async () => null })
+    await ready(configured)
+    expect(await configured.client.pollPublisherGrant()).toEqual({ kind: 'received', grant: null })
+  })
+  it('rechecks an older host on reconnect and verifies the returned grant belongs to the approved dataset', async () => {
+    const f = await fixture()
+    await ready(f)
+    expect(await f.client.pollPublisherGrant()).toEqual({ kind: 'unsupported' })
+    await f.host.stop()
+    const upgraded = createSharingHost({ identity, store: f.store, publisherGrant: async () => ({ token: 'test-token' }) })
+    cleanup.push(() => upgraded.dispose())
+    await upgraded.start(f.address.address, f.address.port)
+    expect(await f.client.pollPublisherGrant({ force: true })).toEqual({ kind: 'received', grant: { token: 'test-token' } })
+    f.store.getConfig = () => ({ hostId, datasetId: installationId })
+    await expect(f.client.pollPublisherGrant()).rejects.toMatchObject({ code: 'DATASET_MISMATCH' })
   })
   it('serves holidays only to approved PCs with a separate ETag and preserves legacy snapshots',async()=>{
     const envelope={schemaVersion:1,hostId,datasetId,revision:installationId,calendar:{weekdays:[3],dates:[]}}

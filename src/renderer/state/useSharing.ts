@@ -8,8 +8,8 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
  // Keep installation blocked for this session; relaunch reads persisted state anew.
  const [writeOutcomeUnknown,setWriteOutcomeUnknown]=useState(false)
  const [settingsRequest,setSettingsRequest]=useState<{token:string;approval:boolean}|null>(null)
- const [settingsTab,setSettingsTab]=useState<'basic'|'sharing'>('basic')
- const [busy,setBusy]=useState(false),[settingsOpen,setSettingsOpen]=useState(false)
+ const [settingsRoute,setSettingsRoute]=useState<'common'|'sharing'|'sharing-over-common'|null>(null)
+ const [busy,setBusy]=useState(false)
  const revision=useRef<number|null>(null),pending=useRef(false),alive=useRef(true),locked=useRef(false),manual=useRef(false)
  const eventVersion=useRef(0),latest=useRef<SharingState|null>(null),read=useRef(reconcile);read.current=reconcile
  const errorSource=useRef<'command'|'sync'|null>(null),errorVersion=useRef(0)
@@ -38,7 +38,7 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
  },[state,ready,reconcile,busy])
  useEffect(()=>{
   const token=state?.settingsRequestToken;if(!token||!api)return
-  setSettingsRequest({token,approval:state?.approvalRequestToken===token});setSettingsTab('sharing');setSettingsOpen(true);void api.acknowledgeSettings({token}).catch(()=>{})
+  setSettingsRequest({token,approval:state?.approvalRequestToken===token});setSettingsRoute(current=>current==='common'||current==='sharing-over-common'?'sharing-over-common':'sharing');void api.acknowledgeSettings({token}).catch(()=>{})
  },[state?.settingsRequestToken,api])
  async function run<T>(operation:()=>Promise<Result<T>>,receiveState=true,source:'command'|'sync'='command'):Promise<Result<T>> {
   if(locked.current)return{ok:false,error:{code:'DB_BUSY',message:'공유 작업을 마칠 때까지 기다려 주세요.'}}
@@ -75,5 +75,7 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
    return result.ok&&latest.current?.status==='connected'
   }finally{manual.current=false}
  }
- return{state,api,error,busy,writeOutcomeUnknown,settingsOpen,setSettingsOpen,settingsTab,settingsRequest,openSettings:(tab:'basic'|'sharing'='basic')=>{setSettingsRequest(null);setSettingsTab(tab);setSettingsOpen(true)},run,sync}
+ const openSettings=(route:'common'|'sharing'='common')=>{setSettingsRequest(null);setSettingsRoute(route)}
+ const closeSettings=()=>setSettingsRoute(current=>current==='sharing-over-common'?'common':null)
+ return{state,api,error,busy,writeOutcomeUnknown,settingsOpen:settingsRoute!==null,settingsRoute,settingsRequest,openSettings,closeSettings,run,sync}
 }

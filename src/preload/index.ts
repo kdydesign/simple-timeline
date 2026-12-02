@@ -77,6 +77,7 @@ const updateInvoke=async(command:string,...args:unknown[])=>{
 }
 contextBridge.exposeInMainWorld('timelineUpdates',{
   acknowledgeOpen:token=>updateInvoke('acknowledgeOpen',token),getState:()=>updateInvoke('getState'),importBundle:()=>updateInvoke('importBundle'),publish:()=>updateInvoke('publish'),withdraw:()=>updateInvoke('withdraw'),
+  setPublisher:deviceId=>updateInvoke('setPublisher',deviceId),check:()=>updateInvoke('check'),
   download:()=>updateInvoke('download'),cancel:()=>updateInvoke('cancel'),retry:()=>updateInvoke('retry'),install:()=>updateInvoke('install'),
   onChange:callback=>{const listener=(_event:unknown,state:UpdateState)=>callback(state);ipcRenderer.on(updatesChanged,listener);return ()=>ipcRenderer.removeListener(updatesChanged,listener)},
   onInstallGuard:callback=>{

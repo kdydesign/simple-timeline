@@ -28,7 +28,7 @@ import {createSharingHost,type PendingPair} from './host'
 import {SharingClient,type ClientConnection,type CredentialPersistence} from './client'
 export interface SharingTransport {
   discover:typeof discoverHost
-  client:(options:ConstructorParameters<typeof SharingClient>[0])=>Pick<SharingClient,'beginPair'|'confirmPair'|'poll'|'close'> & Partial<Pick<SharingClient,'pollHolidays'|'acceptHolidayEtag'>>
+  client:(options:ConstructorParameters<typeof SharingClient>[0])=>Pick<SharingClient,'beginPair'|'confirmPair'|'poll'|'close'> & Partial<Pick<SharingClient,'pollHolidays'|'acceptHolidayEtag'|'pollPublisherGrant'>>
   host:typeof createSharingHost
   identity:typeof createHostIdentity
   interfaces:()=>string[]
@@ -37,6 +37,8 @@ const productionTransport:SharingTransport={discover:discoverHost,client:o=>new 
 interface Options {
   storage:Extract<StorageState,{state:'ready'}>;profile:string;changed:(state:SharingState)=>void
   roleSwitchBlocked?:()=>boolean;beforeRoleSwitch?:()=>Promise<void>;roleChanged?:()=>void
+  publisherGrant?:(deviceId:string)=>Promise<unknown>
+  onPublisherGrant?:(grant:unknown,current:()=>boolean)=>Promise<void>
   updates?:UpdateRoutes;updateChanged?:()=>void;mutationsBlocked?:()=>boolean
   changeSender?:ReminderSender;onChangeClick?:()=>void;appVersion?:string
   reminderClock?:()=>Date;clock?:()=>number;transport?:Partial<SharingTransport>;secrets?:(profile:string)=>Promise<ProtectedSecrets>
@@ -50,6 +52,7 @@ export function createSharingService(o:Options){
   let switching=false
   let snapshotRevision=0,epoch=0,disposed=false,suspended=false,status:SharingState['status']=initial.pendingCredentialDeleteRef?'error':initial.role==='personal'?'personal':'stopped',message=initial.pendingCredentialDeleteRef?new CredentialCleanupError().message:'',lastCheckedAt:string|null=null
   let pendingPair:PendingPair|null=null,pendingAddress:SharingAddress|null=null,settingsRequestToken:string|null=null
+  let grantExchange:AbortController|undefined
   let hostVersion:string|null=null
   let clientCommand:<T>(operation:(signal:AbortSignal)=>Promise<T>)=>Promise<T>
   let host:ReturnType<typeof createSharingHost>|undefined,client:ReturnType<SharingTransport['client']>|undefined,syncController:ReturnType<typeof createSyncController>|undefined
@@ -86,8 +89,10 @@ export function createSharingService(o:Options){
     status=value
     if(value==='revoked'||error instanceof SharingNetworkError&&['TLS_UNTRUSTED','UNAUTHORIZED','REVOKED','HOST_MISMATCH','DATASET_MISMATCH','PAIRING_INCOMPLETE','PROTOCOL_MISMATCH'].includes(error.code))hostVersion=null
     if(value!=='connected'&&store.getConfig().role==='host')presence.invalidate()
-    if(error instanceof SharingNetworkError&&['TLS_UNTRUSTED','UNAUTHORIZED','REVOKED'].includes(error.code))updateTrustRejected=true
-    if(value==='revoked')updateTrustRejected=true
+    if(value==='revoked'||error instanceof SharingNetworkError&&['TLS_UNTRUSTED','UNAUTHORIZED','REVOKED'].includes(error.code)){
+      updateTrustRejected=true
+      grantExchange?.abort()
+    }
     message=error instanceof SharingNetworkError||error instanceof CredentialCleanupError?error.message:error?'공유 연결을 확인하지 못했습니다. 주소·승인·보호 저장소를 확인하고 다시 연결해 주세요.':''
     if(value==='connected')lastCheckedAt=new Date().toISOString()
     changed()
@@ -95,6 +100,7 @@ export function createSharingService(o:Options){
   }
   function invalidate(){
     hostVersion=null
+    grantExchange?.abort();grantExchange=undefined
     presence.invalidate();epoch++;o.updateChanged?.();changes.invalidate();starting=undefined;syncController?.stop();syncController=undefined;client?.close();client=undefined;pendingPair=null;pendingAddress=null
     const previous=host;host=undefined
     // stop invalidates handlers synchronously before its first await.
@@ -118,6 +124,24 @@ export function createSharingService(o:Options){
     holidayPhase=extras.cachedCalendar()?'stale':'pending';holidayError=''
     client=transport.client({installationId:store.getConfig().hostId,trust,address:target,persistence,appVersion:o.appVersion,expectedDatasetId:store.getConfig().remoteDatasetId??undefined})
     const activeClient=client
+    async function refreshPublisherGrant(force:boolean){
+      const accept=o.onPublisherGrant
+      if(grantExchange||!accept||!activeClient.pollPublisherGrant)return
+      const exchange=new AbortController()
+      grantExchange=exchange
+      const live=()=>current(generation)&&!exchange.signal.aborted
+      try{
+        let result
+        try{
+          result=await activeClient.pollPublisherGrant({force,signal:exchange.signal})
+        }catch(error){
+          if(live()&&error instanceof SharingNetworkError&&error.code==='REVOKED'&&error.status===403)syncController?.revoke()
+          return
+        }
+        if(live()&&result.kind==='received')await accept(result.grant,live)
+      }catch{/* A later successful schedule poll retries an uncommitted grant. */}
+      finally{if(grantExchange===exchange)grantExchange=undefined}
+    }
     const generations=new WeakMap<object,number>()
     const settle=(result:object)=>{changes.confirmAccess();policy.resumeShared(generations.get(result)??-1,()=>memberReminderStore.suppress(store.readCache().schedules.flatMap(s=>dueReminders(s,(o.reminderClock??(()=>new Date()))()))))}
     syncController=createSyncController({now:clock,cursor:changes.cursor,poll:async options=>{operationSignal=options.signal;const generation=policy.state().generation;const result=await activeClient.poll(options);generations.set(result,generation);return result},apply:(result,reconnecting)=>{check(generation);const before=JSON.stringify(store.readCache());o.storage.db.transaction(()=>{if(result.changes)changes.apply(result.changes,reconnecting,generations.get(result)??-1);else{store.applyCache(result.snapshot);if(result.changesSupported===false)changes.unsupported()}settle(result)})();if(before!==JSON.stringify(store.readCache())){snapshotRevision++;changed()}},
@@ -137,6 +161,7 @@ export function createSharingService(o:Options){
           holidayPhase='error';holidayError='휴일표를 갱신하지 못했습니다. 마지막 수신 자료를 표시합니다. 다시 동기화해 주세요.'
           if(error instanceof SharingNetworkError&&['UNAUTHORIZED','TLS_UNTRUSTED','HOST_MISMATCH','DATASET_MISMATCH'].includes(error.code))throw error
         }finally{if(current(generation))changed()}
+        if(current(generation)&&!options.signal.aborted)void refreshPublisherGrant(options.force)
       },
       state:(value,error)=>{if(current(generation))setStatus(value,error)},
     })
@@ -158,7 +183,7 @@ export function createSharingService(o:Options){
       store.setHostIdentity({certificatePin:identity.pin,certificateRef:ref,privateKeyRef:ref})
     }
     check(generation)
-    const activeHost=transport.host({identity,store,appVersion:o.appVersion,updates:o.updates,holidays:extras.hostCalendar,onPairConfirmed:p=>{if(current(generation))void pairing.observe(p)},onSyncComplete:(id,version,bindingCurrent)=>{if(current(generation)){if(bindingCurrent!==false){try{extras.recordVersion(id,version);versionError=false}catch{versionError=true}}presence.record(id)}},onChange:()=>{if(current(generation))changed()},now:clock});host=activeHost
+    const activeHost=transport.host({identity,store,appVersion:o.appVersion,updates:o.updates,publisherGrant:o.publisherGrant,holidays:extras.hostCalendar,onPairConfirmed:p=>{if(current(generation))void pairing.observe(p)},onSyncComplete:(id,version,bindingCurrent)=>{if(current(generation)){if(bindingCurrent!==false){try{extras.recordVersion(id,version);versionError=false}catch{versionError=true}}presence.record(id)}},onChange:()=>{if(current(generation))changed()},now:clock});host=activeHost
     await activeHost.start(c.address,c.port);check(generation);setStatus('connected')
   }
   async function loadMember(generation:number){
@@ -297,7 +322,18 @@ export function createSharingService(o:Options){
     try{await drain;if(current(generation))await start()}catch(error){if(current(generation))setStatus('error',error)}
   }
   function dispose(){if(closing)return closing;disposed=true;presence.dispose();pairing.dispose();const notifications=changes.dispose();closing=Promise.all([invalidate(),notifications]).then(()=>{});return closing}
+  function getPublisherHostScope(){
+    const c=store.getConfig()
+    if(c.role!=='host'||!c.address||store.getRoleTransition())return null
+    return {hostId:c.hostId,datasetId:c.datasetId,address:{address:c.address,port:c.port},devices:store.listPublisherDevices()}
+  }
+  function getPublisherMemberScope(){
+    const c=store.getConfig()
+    if(c.role!=='member'||!c.credentialRef||!c.remoteHostId||!c.remoteDatasetId||store.getRoleTransition()||changes.isRevoked())return null
+    return {hostId:c.remoteHostId,datasetId:c.remoteDatasetId,installationId:c.hostId,credentialRef:c.credentialRef}
+  }
   return {getState,start,switchRole,getDormantData:()=>({...store.dormantSnapshot(),holidays:extras.hostCalendar().calendar}),
+    getPublisherHostScope,getPublisherMemberScope,
     getUpdateHostId:()=>store.getConfig().hostId,
     getUpdateContext():UpdateSharingContext{
       if(store.getRoleTransition())return {role:'personal',connected:false,trustPending:false,revoked:true}

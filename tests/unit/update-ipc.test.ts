@@ -20,3 +20,29 @@ it('main dispatcher rejects new mutations while install barrier is frozen',async
  await appMutationBarrier.freeze()
  try{expect(dispatch({state:'ready',repository:{createProject:()=>{throw Error('should not execute')}}} as any,'createProject',[{name:'P',color:'#2563EB',participants:[]}],true)).toMatchObject({ok:false,error:{code:'FORBIDDEN'}})}finally{appMutationBarrier.release()}
 })
+
+it('uses update permissions for receiver and publisher commands independently from the schedule role',async()=>{
+ let imported=false,checked=false
+ const service={getState:()=>({role:'member',publisher:{isPublisher:true,canDesignate:false}}),importBundle:async()=>{imported=true},check:async()=>{checked=true}} as any
+ expect(await dispatchUpdateCommand(service,['importBundle'],true)).toMatchObject({ok:true})
+ expect(await dispatchUpdateCommand(service,['check'],true)).toMatchObject({ok:false})
+ service.getState=()=>({role:'host',publisher:{isPublisher:false,canDesignate:true}})
+ expect(await dispatchUpdateCommand(service,['importBundle'],true)).toMatchObject({ok:false})
+ expect(await dispatchUpdateCommand(service,['check'],true)).toMatchObject({ok:true})
+ expect({imported,checked}).toEqual({imported:true,checked:true})
+})
+it('permits designation by authorized IPC only and validates the device selector',async()=>{
+ const selected:Array<string|null>=[]
+ let canDesignate=true
+ const service={getState:()=>({role:'host',publisher:{canDesignate,isPublisher:false}}),setPublisher:async(id:string|null)=>{selected.push(id)}} as any
+ const id='11111111-1111-4111-8111-111111111111'
+ for(const args of [['setPublisher'],['setPublisher',''],['setPublisher','192.168.0.4'],['setPublisher',{}],['setPublisher',id,4]]){
+  expect(await dispatchUpdateCommand(service,args,true)).toMatchObject({ok:false})
+ }
+ expect(await dispatchUpdateCommand(service,['setPublisher',id],false)).toMatchObject({ok:false})
+ expect(await dispatchUpdateCommand(service,['setPublisher',id],true)).toMatchObject({ok:true})
+ expect(await dispatchUpdateCommand(service,['setPublisher',null],true)).toMatchObject({ok:true})
+ canDesignate=false
+ expect(await dispatchUpdateCommand(service,['setPublisher',id],true)).toMatchObject({ok:false})
+ expect(selected).toEqual([id,null])
+})

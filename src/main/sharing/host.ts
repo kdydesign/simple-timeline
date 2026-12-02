@@ -45,7 +45,7 @@ function send(res: ServerResponse, status: number, body?: unknown, etag?: string
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', connection: 'close', ...(bytes ? { 'content-length': bytes.length } : {}), ...(etag ? { etag } : {}), ...(hostVersion ? { [sharingVersionHeader]: hostVersion } : {}) })
   res.end(bytes)
 }
-export function createSharingHost(options: { identity: HostIdentity; store: HostStore; appVersion?:string; onChange?: () => void; onSyncComplete?:(deviceId:string,version?:unknown,versionBindingCurrent?:boolean)=>void; onPairConfirmed?:(pair:PendingPair)=>void; holidays?:()=>unknown; now?: () => number; updates?: UpdateRoutes }) {
+export function createSharingHost(options: { identity: HostIdentity; store: HostStore; appVersion?:string; onChange?: () => void; onSyncComplete?:(deviceId:string,version?:unknown,versionBindingCurrent?:boolean)=>void; onPairConfirmed?:(pair:PendingPair)=>void; holidays?:()=>unknown; now?: () => number; updates?: UpdateRoutes; publisherGrant?:(deviceId:string)=>Promise<unknown> }) {
   const { identity, store } = options
   const hostVersion = reportedVersion(options.appVersion)
   const now = options.now ?? (() => performance.now())
@@ -66,7 +66,7 @@ export function createSharingHost(options: { identity: HostIdentity; store: Host
     if (device.revoked || device.ip !== ip) { discard(a); fail('UNAUTHORIZED', 401) }
     return a
   }
-  const authenticate = (req: IncomingMessage, ip: string) => {
+  const authenticate = (req: IncomingMessage, ip: string, requireInstallation = false) => {
     const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     if (!token) fail('UNAUTHORIZED', 401)
     const credential = store.findCredential(hashCredential(token))
@@ -75,6 +75,7 @@ export function createSharingHost(options: { identity: HostIdentity; store: Host
     if (device.ip !== ip) fail('UNAUTHORIZED', 401)
     if (credential.status === 'revoked' || device.revoked) fail('REVOKED', 403)
     if (credential.status !== 'active') fail('UNAUTHORIZED', 401)
+    if (requireInstallation && (!credential.installationId || credential.installationId !== store.getDeviceInstallationId(device.id))) fail('UNAUTHORIZED', 401)
     return device
   }
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -106,6 +107,14 @@ export function createSharingHost(options: { identity: HostIdentity; store: Host
       if (req.headers['x-planrail-protocol'] !== '1') fail('PROTOCOL_MISMATCH', 409)
       const config = store.getConfig()
       if (req.method === 'GET' && req.url === '/v1/identity') { send(res, 200, { protocolVersion: 1, hostId: config.hostId, datasetId: config.datasetId }); return }
+      if (req.method === 'GET' && req.url === '/v1/update-designation' && options.publisherGrant) {
+        const device = authenticate(req, ip, true)
+        const grant = await options.publisherGrant(device.id)
+        if (!server || generation !== requestGeneration || res.destroyed) fail('ABORTED', 503)
+        authenticate(req, ip, true)
+        send(res, 200, { protocolVersion: 1, hostId: config.hostId, datasetId: config.datasetId, grant })
+        return
+      }
       if(req.method==='GET'&&['/v1/holidays','/v1/holidays/ranges'].includes(req.url??'')&&options.holidays){
         authenticate(req,ip)
         const envelope=validateHolidayEnvelope(options.holidays())

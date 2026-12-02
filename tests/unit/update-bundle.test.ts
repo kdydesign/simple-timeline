@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { createHostIdentity } from '../../src/main/sharing/identity'
+import { pinnedRequest } from '../../src/main/sharing/transport'
+import { readUpdateStatus, downloadUpdateFile } from '../../src/main/updates/transport'
+import { createPublisherServer } from '../../src/main/updates/publisher-server'
 import { createRequire } from 'node:module'
 import { UpdateCatalog } from '../../src/main/updates/catalog'
 import { compareStableVersions } from '../../src/shared/updates'
@@ -55,6 +59,84 @@ describe('immutable update bundles', () => {
     expect(Buffer.concat(chunks).toString()).toBe('MZ test installer')
     const restored = await UpdateCatalog.open({ root: join(dir, 'updates'), hostId: 'host-1', hostVersion: '0.8.0', hostSourceSha: sha })
     expect(restored.status().publication?.publicationId).toBe(publication.publicationId)
+  })
+  it('limits a publication to its original publisher designation across restarts', async () => {
+    const { dir, catalog } = await setup()
+    const firstPin = 'b'.repeat(64), nextPin = 'c'.repeat(64)
+    await catalog.importBundle(await bundle(dir))
+    const legacy = await catalog.publish()
+    expect(catalog.wireStatus(firstPin).publication).toBeNull()
+    await expect(catalog.readFile(legacy.releaseId, 'installer', firstPin)).rejects.toThrow()
+    const active = await catalog.publish(firstPin)
+    const restored = await UpdateCatalog.open({ root: join(dir, 'updates'), hostId: 'host-1', hostVersion: '0.8.0', hostSourceSha: sha })
+    expect(restored.wireStatus(firstPin).publication).toEqual(active)
+    expect(restored.status(nextPin).publication).toBeNull()
+    expect(restored.wireStatus().publication).toBeNull()
+    await expect(restored.readFile(active.releaseId, 'installer', nextPin)).rejects.toThrow()
+    await expect(restored.readFile(active.releaseId, 'installer')).rejects.toThrow()
+    const lease = await restored.readFile(active.releaseId, 'installer', firstPin)
+    lease.release()
+  })
+  it('serves only scoped update bytes to approved addresses with the delegated certificate', async () => {
+    const { dir, catalog } = await setup()
+    const identity = await createHostIdentity(randomUUID())
+    const token = 'd'.repeat(64)
+    const entry = { deviceId: randomUUID(), installationId: randomUUID(), ip: '127.0.0.1', tokenHash: digest(Buffer.from(token), 'sha256', 'hex') }
+    const server = createPublisherServer({ identity, catalog, acl: [entry] })
+    const address = await server.start('127.0.0.1', 0)
+    const connection = { trust: identity, address, token }
+    try {
+      await catalog.importBundle(await bundle(dir))
+      await catalog.publish()
+      expect((await readUpdateStatus(connection)).publication).toBeNull()
+      const publication = await catalog.publish(identity.pin)
+      expect(await readUpdateStatus(connection)).toMatchObject({ hostId: identity.hostId, publication: { hostId: identity.hostId, publicationId: publication.publicationId } })
+      const file = publication.manifest.files.find(f => f.id === 'installer')!
+      const destination = join(dir, 'download.exe')
+      await downloadUpdateFile({ ...connection, releaseId: publication.releaseId, file, destination })
+      expect(await readFile(destination, 'utf8')).toBe('MZ test installer')
+      await expect(readUpdateStatus({ ...connection, token: 'c'.repeat(64) })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      await expect(readUpdateStatus({ ...connection, localAddress: '127.0.0.2' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      await expect(readUpdateStatus({ ...connection, trust: await createHostIdentity(randomUUID()) })).rejects.toMatchObject({ code: 'TLS_UNTRUSTED' })
+      await expect(pinnedRequest({ ...connection, path: '/v1/snapshot' })).rejects.toMatchObject({ status: 404 })
+      server.setAcl([])
+      await expect(readUpdateStatus(connection)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    } finally { await server.stop() }
+  })
+  it('interrupts a revoked download while the catalog is still verifying its file', async () => {
+    const { dir, catalog } = await setup()
+    const identity = await createHostIdentity(randomUUID())
+    const token = 'e'.repeat(64)
+    const entry = { deviceId: randomUUID(), installationId: randomUUID(), ip: '127.0.0.1', tokenHash: digest(Buffer.from(token), 'sha256', 'hex') }
+    let entered!: () => void, proceed!: () => void, released!: () => void
+    const started = new Promise<void>(resolve => { entered = resolve }), resume = new Promise<void>(resolve => { proceed = resolve }), finished = new Promise<void>(resolve => { released = resolve })
+    const server = createPublisherServer({
+      identity, acl: [entry], catalog: {
+        wireStatus: pin => catalog.wireStatus(pin),
+        readFile: async (releaseId, id, pin) => {
+          entered()
+          await resume
+          const lease = await catalog.readFile(releaseId, id, pin)
+          lease.stream.once('close', released)
+          return lease
+        },
+      },
+    })
+    const address = await server.start('127.0.0.1', 0)
+    try {
+      await catalog.importBundle(await bundle(dir))
+      const publication = await catalog.publish(identity.pin)
+      const destination = join(dir, 'revoked.part')
+      const transfer = downloadUpdateFile({ trust: identity, address, token, destination, releaseId: publication.releaseId, file: publication.manifest.files[0] })
+      await started
+      server.setAcl([])
+      await expect(transfer).rejects.toThrow()
+      await expect(readFile(destination)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      proceed()
+      await server.stop()
+      await finished
+    }
   })
   it.each(['hash', 'length', 'fixture', 'appId', 'arch', 'scope', 'prerelease', 'yaml-url', 'extra', 'duplicate', 'expansion', 'symlink'])('rejects %s without replacing the active release', async kind => {
     const { dir, catalog } = await setup(); await catalog.importBundle(await bundle(dir)); const before = await catalog.publish()

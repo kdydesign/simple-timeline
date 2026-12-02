@@ -38,7 +38,7 @@ test.describe('Home launch', () => {
     }
     await page.screenshot({ path: info.outputPath('workrail-node.png') })
     await page.getByRole('button', { name: '설정', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: '설정' })
+    const settings = page.getByRole('dialog', { name: '공통 설정' })
     await expect(settings).toBeVisible()
     await expect(dock).toBeHidden()
     await settings.getByRole('button', { name: '설정 닫기' }).click()

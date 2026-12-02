@@ -45,6 +45,7 @@
 | 릴리즈노트·저장 확인·도움말 진단 | [0.8.5 승인 설계](../design/release-notes-and-confirmations.md) · [구현·검증](../implementation/2026-11-17-release-notes-confirmations.md). 미저장 초안 폐기는 유지하고 실제 저장/삭제 확인, 별도 릴리즈노트, 도움말 구간 진단과 taskbar 아이콘을 추가 |
 | 편집 폐기·Space 탐색·전체 기능 도움말 | [0.8.4 승인 설계](../design/editing-navigation-and-help.md) · [구현·검증](../implementation/2026-11-16-editing-navigation-help.md). 기존 미저장 확인/UPDATE 대기를 갱신하고 도움말 사전 준비·재사용·성능 계측을 추가 |
 | 호스트·멤버 도움말 창 | [승인 설계·시안](../design/host-member-help.md). H1~H8 확정 후 별도 구현 요청. [0.8.2 구현·검증](../implementation/2026-11-16-host-member-help.md). 독립 창·역할별 목차/검색·이미지 확대·트레이 연동. 도움말 CI 실패는 bfb7887에서 수정하고 Windows/Linux 전체 성공 확인 |
+| WorkRail 팀 배포 PC (1.7.0) | [배포 권한·설정 화면·오프라인 동작](../superpowers/specs/2026-12-02-lan-update-publisher-design.md) · [1.6.1 전환과 배포 절차](../release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기). 팀 배포 PC 지정은 공통 설정, 일정 공유 역할과 승인은 PlanRail에서 관리한다. |
 | 호스트 배포 기반 앱 업데이트 | [승인 설계](../design/lan-app-updates.md). Q1~Q20·문서 전체·구현 진행 승인. [0.8.0 구현·검증](../implementation/2026-11-11-lan-app-updates.md)에 구현과 실제 Windows 미검증 범위를 기록했다. 호스트 ZIP 등록·멤버 UPDATE·파일 검증·안전한 설치 인계 계약 |
 | 사내 프로젝트 공유·동기화 | [설계·검토](../design/lan-project-sharing.md). Q1~Q27·후속 참여자 권한·UI 위치 확정. 보안·상태·알림 계약 검토 보정 완료. 당시 트레이 상태 클릭 진입은0.8.8 설정 버튼으로 대체. 필터별 간트 기간 유지. 0.6.0 [구현·검증 기록](../implementation/2026-11-10-lan-sharing.md), 실제 Windows·사내망 인수는 별도 |
 | Windows 자동 실행·수동 설치 종료 | [0.8.1 확정 설계](../design/windows-login-startup.md)·[구현 및 검증](../implementation/2026-11-12-startup-and-install.md). 사용자별 로그인 실행, 구버전0.8.0에 한정한 수동 설치 강제 종료와 기존 UPDATE 보호를 구분 |

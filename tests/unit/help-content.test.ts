@@ -64,3 +64,11 @@ it('보낼 본문, 세 번의 결과와 오류 후 번호를 같은 POST 예시�
  expect(article?.steps.find(step=>step.table)?.table?.rows).toEqual([['1회','QA_10'],['2회','QA_11'],['3회','QA_12']])
  for(const query of ['QA_${sampleName}','QA_11']) expect(searchHelp(query).map(result=>result.article.id)).toContain(article!.id)
 })
+
+it('공통 도움말에서 배포 PC 지정과 기존 팀의 1.7.0 전환을 찾을 수 있다',()=>{
+ const article=helpArticles.find(a=>a.id==='host-updates')
+ expect(article?.menu).toBe('settings')
+ const steps=article?.steps.map(step=>step.text).join(' ')
+ for(const term of ['1.6.1','공유 호스트 사용','다른 PC 지정','배포 PC 저장','배포 시작'])expect(steps).toContain(term)
+ expect(helpArticles.find(a=>a.id==='getting-started')?.steps.some(s=>s.text.includes('PlanRail 하단의 공유 설정'))).toBe(true)
+})

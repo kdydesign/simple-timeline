@@ -33,8 +33,18 @@ export interface UpdateStatus { protocolVersion: 1; hostId: string; revision: nu
 export interface UpdateCatalogState { revision: number; current: UpdateRelease | null; candidate: UpdateRelease | null; publication: UpdatePublication | null; cleanupPending: boolean }
 export type UpdatePhase = 'idle' | 'available' | 'downloading' | 'verifying' | 'waiting' | 'installing' | 'error'
 export type UpdateErrorCode = 'invalid-bundle' | 'host-mismatch' | 'storage' | 'network' | 'integrity' | 'withdrawn' | 'replaced' | 'trust-changed' | 'unsupported' | 'shutdown' | 'install'
+export interface UpdatePublisher {
+  deviceId: string | null
+  name: string
+  address: string
+  port: number
+  canDesignate: boolean
+  isPublisher: boolean
+}
 /** Renderer snapshots contain display data and allowed actions only, never paths or credentials. */
 export interface UpdateState {
+  publisher?: UpdatePublisher
+  installedVersion?: string
   openRequest?:string|null
   notificationError?:boolean
   revision: number
@@ -53,9 +63,17 @@ export interface UpdateState {
   error: UpdateErrorCode | null
   host: { importing: boolean; currentVersion: string | null; candidateVersion: string | null; candidateBytes: number; publishing: boolean; canPublish: boolean } | null
 }
+export function updateRole(context: Pick<UpdateState, 'role' | 'publisher'>) {
+  if (context.publisher) return context.publisher.isPublisher ? 'publisher' : 'receiver'
+  if (context.role === 'host') return 'publisher'
+  if (context.role === 'member') return 'receiver'
+  return 'personal'
+}
 export interface UpdateApi {
   acknowledgeOpen(token:string):Promise<Result<UpdateState>>
   getState(): Promise<Result<UpdateState>>
+  check(): Promise<Result<UpdateState>>
+  setPublisher(deviceId: string | null): Promise<Result<UpdateState>>
   importBundle(): Promise<Result<UpdateState>>
   publish(): Promise<Result<UpdateState>>
   withdraw(): Promise<Result<UpdateState>>

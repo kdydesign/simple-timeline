@@ -134,6 +134,29 @@
       "command": "tests/e2e/devicerail.spec.ts",
       "scope": "Home favorite server row after the loopback server and its HTTP service responded.",
       "files": ["device-favorites.png"]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-12-02",
+      "source": "1839f8c339760cf0f6d66991ea411aef2e9f3c91",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "Isolated Electron renderer showing common holiday settings, the host-default update designation and package controls, and the PlanRail sharing settings entry before and after pairing. The update package and loopback credentials belong to the test fixture.",
+      "filesByTest": {
+        "tests/e2e/settings-personal.spec.ts": [
+          "settings-personal.png"
+        ],
+        "tests/e2e/help-update-assets.spec.ts": [
+          "updates-host.png"
+        ],
+        "tests/e2e/help-assets.spec.ts": [
+          "app-overview.png"
+        ],
+        "tests/e2e/help-member-assets.spec.ts": [
+          "member-toolbar.png"
+        ]
+      }
     }
   ]
 }

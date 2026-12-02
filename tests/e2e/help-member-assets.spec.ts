@@ -8,7 +8,7 @@ test('captures authenticated member toolbar without network addresses or credent
  const member=await launchMember(info)
  try{
   const h=await settings(host);await h.getByRole('button',{name:'호스트로 공유'}).click();await h.getByLabel('공유할 LAN IP').click();await host.page.getByRole('option',{name:'127.0.0.1 · 이 PC에서만 사용'}).click();await h.getByLabel('포트',{exact:true}).fill(String(port));await h.getByRole('button',{name:'호스트 주소 저장'}).click();await h.getByRole('button',{name:'공유 시작',exact:true}).click()
-  await h.getByLabel('새 참여자 이름').fill('디자인 PC');await h.getByLabel('새 참여자 IP').fill('127.0.0.2');await h.getByRole('button',{name:'등록',exact:true}).click()
+  await h.getByRole('tab',{name:'참여자 · 승인'}).click();await h.getByLabel('새 참여자 이름').fill('디자인 PC');await h.getByLabel('새 참여자 IP').fill('127.0.0.2');await h.getByRole('button',{name:'등록',exact:true}).click()
   const m=await settings(member);await m.getByRole('button',{name:'멤버로 연결'}).click();await m.getByLabel('호스트 IP').fill('127.0.0.1');await m.getByLabel('포트',{exact:true}).fill(String(port));await m.getByRole('button',{name:'연결',exact:true}).click()
   await expect.poll(async()=>(await sharingState(host)).pendingPairs.length).toBe(1)
   const pair=(await sharingState(member)).pendingPair!;expect((await sharingState(host)).pendingPairs[0].fingerprint).toBe(pair.fingerprint)

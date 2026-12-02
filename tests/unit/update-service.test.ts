@@ -238,3 +238,117 @@ it('unmute force check queues one current-generation request behind an in-flight
  finish({protocolVersion:1,hostId:'host',revision:1,publication:f.publication});await Promise.all([a,b])
  expect(reads).toBe(2);expect(seen).toEqual([1,2])
 })
+
+const publisher = {
+ deviceId:'22222222-2222-4222-8222-222222222222',name:'Developer',address:'127.0.0.2',
+ port:1235,isPublisher:true,canDesignate:false,
+}
+it('lets a designated member manage its own catalog and keeps receiver credentials out of publisher state',async()=>{
+ const f=await fixture();await f.service.dispose()
+ const {UpdateCatalog}=await import('../../src/main/updates/catalog')
+ const catalog=await UpdateCatalog.open({root:join(f.root,'catalog'),hostId:'developer',hostVersion:'0.7.0',hostSourceSha:'a'.repeat(40)})
+ const opened:Array<string|undefined>=[]
+ const service=await createUpdateService({...f.options,catalog:async(id?:string)=>{opened.push(id);return catalog}})
+ services.push(service)
+ await service.setSharing({role:'member',connected:true,publisher,catalogId:'pin-a'})
+ await service.withdraw()
+ expect(opened).toEqual(['pin-a'])
+ expect(catalog.wireStatus().revision).toBe(1)
+ expect(service.getState()).toMatchObject({role:'member',publisher,host:{publishing:false},canDownload:false})
+ expect(JSON.stringify(service.getState())).not.toContain('pin-a')
+})
+it('checks and downloads directly as a schedule host when another PC publishes',async()=>{
+ const f=await fixture();await f.service.dispose()
+ const service=await createUpdateService(f.options);services.push(service)
+ await service.setSharing({...f.context,role:'host',connected:false,publisher:{...publisher,isPublisher:false,canDesignate:true}})
+ await service.check()
+ expect(service.getState()).toMatchObject({role:'host',host:null,connected:true,canDownload:true})
+ await service.download()
+ expect(f.installed()).toBe(1)
+})
+it('drops a late download after the receiver becomes publisher',async()=>{
+ const f=await fixture()
+ let finish!:()=>void;f.hold(new Promise<void>(resolve=>{finish=resolve}))
+ const downloading=f.service.download()
+ try{
+  await vi.waitFor(()=>expect(f.downloads()).toBe(1))
+  await f.service.setSharing({...f.context,publisher,catalogId:'my-scope'})
+ }finally{finish();await downloading}
+ expect(f.installed()).toBe(0)
+ expect(f.service.getState()).toMatchObject({version:null,canInstall:false,canDownload:false,host:{publishing:false}})
+})
+it('rechecks a newly selected receiver endpoint even if an old request is still pending',async()=>{
+ const f=await fixture();await f.service.dispose()
+ let release!:()=>void
+ const gate=new Promise<void>(done=>{release=done})
+ const service=await createUpdateService({...f.options,readStatus:async(c)=>{
+  if(c.token==='secret'){await gate;return {protocolVersion:1,hostId:'host',revision:1,publication:null}}
+  return {protocolVersion:1,hostId:'new-host',revision:1,publication:{...f.publication,hostId:'new-host'}}
+ }});services.push(service)
+ await service.setSharing(f.context)
+ const old=service.check()
+ await service.setSharing({...f.context,publisher:{...publisher,isPublisher:false},connection:{...f.context.connection!,token:'new',trust:{...f.context.connection!.trust,hostId:'new-host'}}})
+ release();await old
+ await vi.waitFor(()=>expect(service.getState()).toMatchObject({phase:'available',connected:true,canDownload:true}))
+})
+it('drops a file selection completed after the local publisher changes',async()=>{
+ const f=await fixture();await f.service.dispose()
+ const {UpdateCatalog}=await import('../../src/main/updates/catalog')
+ const catalog=await UpdateCatalog.open({root:join(f.root,'catalog'),hostId:'developer',hostVersion:'0.7.0',hostSourceSha:'a'.repeat(40)})
+ const importing=vi.spyOn(catalog,'importBundle')
+ let choose!:(path:string)=>void
+ const service=await createUpdateService({...f.options,catalog:async()=>catalog,chooseBundle:()=>new Promise<string>(resolve=>{choose=resolve})});services.push(service)
+ await service.setSharing({role:'host',connected:true})
+ const pending=service.importBundle();await vi.waitFor(()=>expect(choose).toBeTypeOf('function'))
+ await service.setSharing({...f.context,publisher:{...publisher,isPublisher:false}})
+ choose('old-selection.zip');await pending
+ expect(importing).not.toHaveBeenCalled()
+ expect(service.getState().error).not.toBe('invalid-bundle')
+})
+it('clears a failed network check when the publisher comes back with no update',async()=>{
+ const f=await fixture();await f.service.dispose()
+ let online=false
+ const service=await createUpdateService({...f.options,readStatus:async()=>{
+  if(!online)throw Error('offline')
+  return {protocolVersion:1,hostId:'host',revision:2,publication:null}
+ }});services.push(service)
+ await service.setSharing(f.context);await service.check()
+ expect(service.getState()).toMatchObject({phase:'error',error:'network'})
+ online=true;await service.check()
+ expect(service.getState()).toMatchObject({phase:'idle',error:null,connected:true,installedVersion:'0.7.0'})
+})
+it('an explicit check waits for the currently assigned endpoint after a change during a request',async()=>{
+ const f=await fixture();await f.service.dispose()
+ let oldDone!:()=>void,newDone!:()=>void
+ const oldGate=new Promise<void>(resolve=>{oldDone=resolve}),newGate=new Promise<void>(resolve=>{newDone=resolve})
+ const service=await createUpdateService({...f.options,readStatus:async(c)=>{
+  if(c.token==='secret'){await oldGate;return {protocolVersion:1,hostId:'host',revision:1,publication:null}}
+  await newGate;return {protocolVersion:1,hostId:'new',revision:1,publication:{...f.publication,hostId:'new'}}
+ }});services.push(service)
+ await service.setSharing(f.context)
+ await service.setSharing({...f.context,connection:{...f.context.connection!,token:'new',trust:{...f.context.connection!.trust,hostId:'new'}}})
+ let finished=false
+ const check=service.check().then(()=>{finished=true})
+ try{
+  oldDone();await new Promise(resolve=>setImmediate(resolve))
+  expect(finished).toBe(false)
+ }finally{newDone();await check}
+ expect(service.getState().canDownload).toBe(true)
+})
+it('exposes only publisher display data in renderer snapshots',async()=>{
+ const f=await fixture()
+ const grant={...publisher,isPublisher:false,identity:{privateKey:'private-key'},token:'private-token'}
+ await f.service.setSharing({...f.context,publisher:grant})
+ expect(f.service.getState().publisher).toEqual({...publisher,isPublisher:false})
+})
+it('blocks both update roles during authority storage failure and clears that error after recovery',async()=>{
+ const f=await fixture()
+ await f.service.setSharing({...f.context,publisher:{...publisher,canDesignate:true}})
+ expect(f.service.getState().host).not.toBeNull()
+ await f.service.setSharing({...f.context,publisher:{...publisher,canDesignate:true},authorityUnavailable:true})
+ expect(f.service.getState()).toMatchObject({phase:'error',error:'storage',host:null,canDownload:false,canInstall:false,connected:false})
+ await expect(f.service.withdraw()).rejects.toMatchObject({code:'FORBIDDEN'})
+ await expect(f.service.setPublisher(null)).rejects.toMatchObject({code:'FORBIDDEN'})
+ await f.service.setSharing(f.context);await f.service.check()
+ expect(f.service.getState()).toMatchObject({phase:'available',error:null,canDownload:true})
+})

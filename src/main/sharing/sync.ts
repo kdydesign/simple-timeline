@@ -32,9 +32,9 @@ export function createSyncController(o:Options) {
         connected=true;lastSuccess=now();failures=0;o.outcome?.(result);o.state('connected')
         const extra=await o.afterSync?.({force:force||reconnecting,signal:controller.signal})
         if(!current())return
-        if(extra==='revoked'){connected=false;etag=undefined;o.outcome?.({kind:'revoked'});o.state('revoked');stop();return}
+        if(extra==='revoked'){revoke();return}
       }else if(result.kind==='revoked'){
-        connected=false;etag=undefined;o.outcome?.(result);o.state('revoked');stop();return
+        revoke();return
       }else{o.outcome?.(result);o.state(result.kind==='pending'?'pairing':'connecting')}
     }catch(error){
       if(!current())return
@@ -69,5 +69,16 @@ export function createSyncController(o:Options) {
     return result
   }
   function stop(){if(stopped)return;stopped=true;connected=false;epoch++;clear();abort?.abort()}
-  return {refresh,command,fresh,authorize:async()=>{await refresh(true);return fresh()},stop}
+  function revoke(){
+    if(stopped)return
+    connected=false;etag=undefined
+    try{
+      o.outcome?.({kind:'revoked'})
+    }catch(error){
+      failures++;o.state('disconnected',error)
+      return
+    }
+    o.state('revoked');stop()
+  }
+  return {refresh,command,fresh,revoke,authorize:async()=>{await refresh(true);return fresh()},stop}
 }

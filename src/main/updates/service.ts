@@ -3,16 +3,29 @@ import { SharingNetworkError } from '../sharing/transport'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, readdir, rename, rm, lstat, statfs } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
-import { compareStableVersions, type UpdateState, type UpdatePublication, type UpdateStatus, type UpdateErrorCode } from '../../shared/updates'
+import { compareStableVersions, updateRole, type UpdateState, type UpdatePublication, type UpdateStatus, type UpdateErrorCode } from '../../shared/updates'
 import { parseUpdateManifest, hashUpdateFile } from './bundle'
 import { UpdateHostMismatchError, type UpdateCatalog } from './catalog'
 import { readUpdateStatus, downloadUpdateFile, type UpdateConnection } from './transport'
 import type { InstallInput } from './installer'
-export interface UpdateSharingContext {role:UpdateState['role'];connected:boolean;connection?:UpdateConnection;revoked?:boolean;trustPending?:boolean}
+import { validateSharingIdentity } from '../../domain/sharing'
+import { failure } from '../errors'
+export interface UpdateSharingContext {
+ role: UpdateState['role']
+ publisher?: UpdateState['publisher']
+ /** Active delegated publisher certificate pin. The legacy host catalog has no scope. */
+ catalogId?: string
+ connected: boolean
+ connection?: UpdateConnection
+ revoked?: boolean
+ trustPending?: boolean
+ authorityUnavailable?: boolean
+}
 interface Ready {schemaVersion:1;publication:UpdatePublication;trust:string;directory:string}
 interface Options {
+ onSetPublisher?:(deviceId:string|null)=>Promise<void>
  notifications?:UpdateNotifications
- root:string;version:string;updaterCacheRoot?:string;catalog?:()=>Promise<UpdateCatalog>;chooseBundle?:()=>Promise<string|undefined>
+ root:string;version:string;updaterCacheRoot?:string;catalog?:(scope?:string)=>Promise<UpdateCatalog>;chooseBundle?:()=>Promise<string|undefined>
  readStatus?:typeof readUpdateStatus;downloadFile?:typeof downloadUpdateFile
  install(input:InstallInput):Promise<'dirty'|'installed'>;changed?:(state:UpdateState)=>void;editingBlocked?:()=>boolean
 }
@@ -41,6 +54,8 @@ export async function createUpdateService(o:Options){
  let completedReady:Ready|undefined,cleanupFailed=false
  let observed:Record<string,number>={}
  let catalog:UpdateCatalog|undefined,downloadTask:Promise<void>|undefined,checkTask:Promise<void>|undefined,forcedCheck:Promise<void>|undefined,installTask:Promise<void>|undefined
+ let checkGeneration=-1
+ let catalogEpoch=0,catalogTask:Promise<UpdateCatalog>|undefined
  let abort:AbortController|undefined,checkAbort:AbortController|undefined,io:Promise<unknown>=Promise.resolve()
  const listeners=new Set<(state:UpdateState)=>void>()
  const serialize=<T>(f:()=>Promise<T>):Promise<T>=>{const work=io.then(f);io=work.catch(()=>{});return work}
@@ -66,11 +81,14 @@ export async function createUpdateService(o:Options){
 
  const persist=()=>{const value=ready?structuredClone(ready):undefined;return serialize(()=>value?atomicUpdateRecord(readyPath,value):rm(readyPath,{force:true}))}
  function getState():UpdateState{
-  const h=catalog?.status(),file=publication?.manifest.files.find(f=>f.id==='installer'),busy=phase==='downloading'||phase==='verifying'||installing
-  return {openRequest,notificationError:o.notifications?.error()??false,revision,role:context.role,phase,version:publication?.manifest.version??null,totalBytes:file?.size??0,receivedBytes:received,connected,requiresExplicitInstall:explicit,editingBlocked:o.editingBlocked?.()??false,
-   canDownload:context.role==='member'&&!!publication&&connected&&!busy&&!ready,canCancel:!!publication&&phase!=='installing'&&!o.editingBlocked?.()&&(!!ready||phase==='downloading'||phase==='verifying'),canRetry:context.role==='member'&&!!publication&&phase==='error'&&connected&&!ready,
-   canInstall:!!ready&&trust===ready.trust&&!installing&&!disposed&&!o.editingBlocked?.(),error,
-   host:context.role==='host'?{importing,currentVersion:h?.current?.manifest.version??null,candidateVersion:h?.candidate?.manifest.version??null,candidateBytes:h?.candidate?.manifest.files.find(f=>f.id==='installer')?.size??0,publishing:!!h?.publication,canPublish:!!h?.current||!!h?.candidate}:null}
+  const role=updateRole(context),receiver=role==='receiver'&&!context.trustPending&&!context.revoked
+  const h=catalog?.status(context.catalogId),file=publication?.manifest.files.find(f=>f.id==='installer'),busy=phase==='downloading'||phase==='verifying'||installing
+  const p=context.publisher
+  const publisher=p?{deviceId:p.deviceId,name:p.name,address:p.address,port:p.port,canDesignate:p.canDesignate,isPublisher:p.isPublisher}:undefined
+  return {openRequest,installedVersion:o.version,publisher,notificationError:o.notifications?.error()??false,revision,role:context.role,phase:context.authorityUnavailable?'error':phase,version:publication?.manifest.version??null,totalBytes:file?.size??0,receivedBytes:received,connected,requiresExplicitInstall:explicit,editingBlocked:o.editingBlocked?.()??false,
+   canDownload:receiver&&!!publication&&connected&&!busy&&!ready,canCancel:receiver&&!!publication&&phase!=='installing'&&!o.editingBlocked?.()&&(!!ready||phase==='downloading'||phase==='verifying'),canRetry:receiver&&!!publication&&phase==='error'&&connected&&!ready,
+   canInstall:receiver&&!!ready&&trust===ready.trust&&!installing&&!disposed&&!o.editingBlocked?.(),error:context.authorityUnavailable?'storage':error,
+   host:role==='publisher'?{importing,currentVersion:h?.current?.manifest.version??null,candidateVersion:h?.candidate?.manifest.version??null,candidateBytes:h?.candidate?.manifest.files.find(f=>f.id==='installer')?.size??0,publishing:!!h?.publication,canPublish:!!h?.current||!!h?.candidate}:null}
  }
  function changed(){revision++;const s=getState();try{o.changed?.(s)}catch{/* Observers do not change committed state. */}for(const listener of listeners)try{listener(s)}catch{/* Ignore detached views. */}}
  const current=(g:number)=>!disposed&&generation===g
@@ -92,13 +110,13 @@ export async function createUpdateService(o:Options){
  // Only update-owned stage directories and temporary records are touched.
  for(const name of await readdir(o.root))if((/^[a-f0-9-]{36}$/.test(name)&&name!==ready?.directory&&name!==completedReady?.directory)||name.endsWith('.tmp'))await rm(join(o.root,name),{recursive:true,force:true})
  async function check(force=false):Promise<void>{
-  if(disposed||phase==='installing'||context.role!=='member'||!context.connection||context.revoked)return
+  if(disposed||phase==='installing'||updateRole(context)!=='receiver'||!context.connection||context.revoked||context.trustPending)return
   if(checkTask){
-   if(!force)return checkTask
+   if(!force&&checkGeneration===generation)return checkTask
    if(!forcedCheck)forcedCheck=checkTask.then(()=>{forcedCheck=undefined;return check()})
    return forcedCheck
   }
-  const policyGeneration=o.notifications?.generation(),g=generation,c=context.connection,controller=new AbortController();checkAbort=controller
+  const policyGeneration=o.notifications?.generation(),g=generation,c=context.connection,controller=new AbortController();checkAbort=controller;checkGeneration=g
   let requestGeneration=g
   const work=(async()=>{
    try{
@@ -118,12 +136,12 @@ export async function createUpdateService(o:Options){
     if(!current(requestGeneration))return
     connected=true
     if(next&&!publication){publication=next;phase='available';error=null;received=0}
-    if(!next&&!publication&&phase!=='error')phase='idle'
+    if(!next&&!publication&&(phase!=='error'||error==='network'||error==='trust-changed')){phase='idle';error=null}
     void o.notifications?.observe({...status,publication:next},policyGeneration!)
     changed()
    }catch(e){if(!current(requestGeneration))return;connected=false
     const code=(e as {code?:string}).code
-    if(['UNAUTHORIZED','REVOKED','TLS_UNTRUSTED'].includes(code??'')){await invalidate('trust-changed');context={...context,revoked:true}}
+    if(['UNAUTHORIZED','REVOKED','TLS_UNTRUSTED'].includes(code??'')){context={...context,revoked:true};await invalidate('trust-changed')}
     else if(code==='STORAGE_IO'){await invalidate('storage')}
     else if(['INVALID_RESPONSE','UNSUPPORTED','PROTOCOL_MISMATCH'].includes(code??'')){await invalidate(code==='UNSUPPORTED'?'unsupported':'integrity')}
     else{if(!publication){phase='error';error='network'}changed()}
@@ -131,25 +149,57 @@ export async function createUpdateService(o:Options){
   })().finally(()=>{if(checkTask===work)checkTask=undefined})
   checkTask=work;return work
  }
+ function openCatalog():Promise<UpdateCatalog>{
+  if(catalog)return Promise.resolve(catalog)
+  if(catalogTask)return catalogTask
+  if(!o.catalog)return Promise.reject(Error('Catalog unavailable'))
+  const epoch=catalogEpoch
+  const opening=o.catalog(context.catalogId).then(value=>{
+   if(epoch===catalogEpoch&&!disposed)catalog=value
+   return value
+  }).finally(()=>{if(catalogTask===opening)catalogTask=undefined})
+  catalogTask=opening
+  return opening
+ }
  async function setSharing(next:UpdateSharingContext){
   if(disposed)return
-  const old=context,nextTrust=next.connection&&!next.revoked?fingerprint(next.connection):undefined
+  if(next.authorityUnavailable)next={role:'personal',connected:false,trustPending:true,authorityUnavailable:true}
+  const old=context,role=updateRole(next),wasPublisher=updateRole(old)==='publisher'
+  const publishing=role==='publisher'
+  const publisherChanged=wasPublisher!==publishing||old.catalogId!==next.catalogId||old.publisher?.deviceId!==next.publisher?.deviceId
   context=next
-  if(next.trustPending){changed();return}
-  const changedTrust=(trust!==undefined&&trust!==nextTrust)||(ready&&ready.trust!==nextTrust)||next.revoked
+  if(publisherChanged){
+   catalogEpoch++;catalog=undefined;catalogTask=undefined;importing=false
+  }
+  const epoch=catalogEpoch
+  const previousTrust=trust
+  const nextTrust=role==='receiver'&&next.connection&&!next.revoked&&!next.trustPending?fingerprint(next.connection):undefined
   trust=nextTrust
-  if(changedTrust){await invalidate('trust-changed')}
-  if(context!==next)return
-  if(old.connected&&!next.connected)connected=false
-  connected=next.role==='host'?next.connected:connected&&!!nextTrust
-  if(next.role==='host'&&!catalog&&o.catalog)try{catalog=await o.catalog()}catch{error='storage';phase='error'}
+  if(next.trustPending&&!next.revoked){
+   connected=false
+   if(previousTrust!==undefined)await invalidate('trust-changed')
+   else changed()
+   return
+  }
+  const changedTrust=(previousTrust!==undefined&&previousTrust!==nextTrust)||(ready&&ready.trust!==nextTrust)||next.revoked
+  if(publishing)connected=next.connected
+  else if(!nextTrust||previousTrust!==nextTrust||(!next.publisher?.deviceId&&old.connected&&!next.connected))connected=false
+  const invalidated=changedTrust?invalidate(publishing?null:'trust-changed'):undefined
+  if(publishing&&publisherChanged){phase='idle';error=null}
   changed()
-  if(next.role==='member'&&nextTrust&&(!old.connection||old.connected!==next.connected))void check()
+  if(nextTrust&&(previousTrust!==nextTrust||old.connected!==next.connected||old.revoked)){
+   void check()
+  }
+  if(publishing&&o.catalog){
+   try{await openCatalog()}catch{if(catalogEpoch===epoch){error='storage';phase='error'}}
+   if(catalogEpoch===epoch&&!disposed)changed()
+  }
+  await invalidated
  }
  async function install(){
   if(installTask)return installTask
   const work=(async()=>{
-   if(!ready||disposed||trust!==ready.trust||installing)return
+   if(!getState().canInstall||installing)return
    await check()
    const value=ready,g=generation;if(!value||trust!==value.trust||disposed)return
    const controller=new AbortController();abort=controller
@@ -188,18 +238,35 @@ export async function createUpdateService(o:Options){
   })().finally(()=>{if(downloadTask===work)downloadTask=undefined})
   downloadTask=work;return work
  }
- async function hostCommand(command:'import'|'publish'|'withdraw'){
-  if(context.role!=='host'||disposed||installing)throw Error('Host required')
+ async function publisherCommand(command:'import'|'publish'|'withdraw'){
+  if(updateRole(context)!=='publisher'||context.revoked||disposed||installing||o.editingBlocked?.())throw failure('FORBIDDEN')
+  if(command==='import'&&importing)return
+  const epoch=catalogEpoch,scope=context.catalogId
+  const authorized=()=>!disposed&&epoch===catalogEpoch&&updateRole(context)==='publisher'&&!context.revoked
+  if(command==='import'){importing=true;changed()}
   try{
-   catalog??=await o.catalog?.();if(!catalog)throw Error('Catalog unavailable')
-   if(command==='import'){if(importing)return;importing=true;changed();const path=await o.chooseBundle?.();if(path)await catalog.importBundle(path)}
-   else if(command==='publish'){if(!context.connected)throw Error('Host stopped');await catalog.publish()}
-   else await catalog.withdraw()
-   error=null
-  }catch(e){error=e instanceof UpdateHostMismatchError?'host-mismatch':command==='import'?'invalid-bundle':'storage'}finally{importing=false;changed()}
+   const target=await openCatalog()
+   if(!authorized())return
+   if(command==='import'){
+    const path=await o.chooseBundle?.()
+    if(path&&authorized())await target.importBundle(path)
+   }else if(command==='publish'){
+    if(!context.connected)throw Error('Publisher stopped')
+    await target.publish(scope)
+   }else await target.withdraw()
+   if(authorized())error=null
+  }catch(e){
+   if(authorized())error=e instanceof UpdateHostMismatchError?'host-mismatch':command==='import'?'invalid-bundle':'storage'
+  }finally{
+   if(authorized()){if(command==='import')importing=false;changed()}
+  }
  }
  const timer=setInterval(()=>{void check()},300000);timer.unref()
  return {getState,check,setSharing,download,install,
+  async setPublisher(deviceId:string|null){
+   if(disposed||!context.publisher?.canDesignate||!o.onSetPublisher||o.editingBlocked?.())throw failure('FORBIDDEN')
+   await o.onSetPublisher(deviceId===null?null:validateSharingIdentity(deviceId))
+  },
   async requestOpen(){if(disposed)return;await check();if(disposed)return;openRequest=randomUUID();changed()},
   acknowledgeOpen(token:string){if(openRequest===token){openRequest=null;changed()}},
   async recordAttempt(input:InstallInput,cacheFiles:string[]){
@@ -233,7 +300,7 @@ export async function createUpdateService(o:Options){
    }catch{cleanupFailed=true;error='storage';changed()}
   },
   subscribe(listener:(s:UpdateState)=>void){listeners.add(listener);return ()=>{listeners.delete(listener)}},
-  importBundle:()=>hostCommand('import'),publish:()=>hostCommand('publish'),withdraw:()=>hostCommand('withdraw'),
+  importBundle:()=>publisherCommand('import'),publish:()=>publisherCommand('publish'),withdraw:()=>publisherCommand('withdraw'),
   // Cancel only the transfer; authoritative status/trust observations remain
   // free to replace this publication while the old files are being removed.
   async cancel(){if(phase==='installing'||o.editingBlocked?.())return;await invalidate(null,true)},

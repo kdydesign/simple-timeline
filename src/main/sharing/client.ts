@@ -34,6 +34,7 @@ export class SharingClient {
   private loaded = false
   private busy = false
   private changesSupported: boolean | null = null
+  private designationUnsupported = false
   private holidaySupported:boolean|null=null
   private holidayRanges:boolean|null=null
   private holidayEtag:string|undefined
@@ -161,6 +162,27 @@ export class SharingClient {
       if (typeof response.etag !== 'string' || !/^"[a-f0-9]{64}"$/.test(response.etag)) throw new SharingNetworkError('INVALID_RESPONSE')
       return { kind: 'snapshot', snapshot, etag: response.etag, changesSupported: false, hostVersion: response.hostVersion ?? null }
     })
+  }
+  async pollPublisherGrant(options: { force?: boolean; signal?: AbortSignal } = {}): Promise<{ kind: 'received'; grant: unknown } | { kind: 'unsupported' }> {
+    // This read only uses the active enrollment. A slow designation must never
+    // take the exclusive lock needed for pairing, schedule polls or holidays.
+    this.checkOpen()
+    const connection = this.connection
+    if (!connection || connection.activation !== 'active') throw new SharingNetworkError('UNAUTHORIZED')
+    if (this.designationUnsupported && !options.force) return { kind: 'unsupported' }
+    let response: TransportResponse
+    try {
+      response = await this.request('/v1/update-designation', { token: connection.token, timeoutMs: 1500 }, options.signal)
+    } catch (error) {
+      if (!(error instanceof SharingNetworkError) || error.status !== 404) throw error
+      this.designationUnsupported = true
+      return { kind: 'unsupported' }
+    }
+    const envelope = bodyRecord(response)
+    if (response.status !== 200 || !Object.hasOwn(envelope, 'grant')) throw new SharingNetworkError('INVALID_RESPONSE')
+    if (this.checkIdentity(envelope) !== connection.datasetId) throw new SharingNetworkError('DATASET_MISMATCH')
+    this.designationUnsupported = false
+    return { kind: 'received', grant: envelope.grant }
   }
   async pollHolidays(options:{force?:boolean;signal?:AbortSignal}={}):Promise<HolidayPoll>{
     return this.exclusive(async()=>{

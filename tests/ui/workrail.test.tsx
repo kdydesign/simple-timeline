@@ -80,7 +80,7 @@ it('opens help in the visible tool or settings context and displays the main run
   await user.keyboard('{F1}')
   expect(command).toHaveBeenLastCalledWith('help','noderail')
   await user.click(screen.getByRole('button', {name:'설정'}))
-  const settings = await screen.findByRole('dialog', {name:'설정'})
+  const settings = await screen.findByRole('dialog', {name:'공통 설정'})
   await user.keyboard('{F1}')
   expect(command).toHaveBeenLastCalledWith('help','settings')
   await user.click(within(settings).getByRole('button', {name:'설정 도움말'}))

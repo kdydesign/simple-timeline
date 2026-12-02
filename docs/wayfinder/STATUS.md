@@ -1,5 +1,7 @@
 # 진행 상태
 
+2026-12-02 **WorkRail 1.7.0 · 일정 공유와 업데이트 배포 분리.** 일정 역할과 승인은 PlanRail 하단 공유 설정에서 관리한다. 공통 설정에서 승인된 멤버를 팀 배포 PC로 지정하면 동기화를 마친 팀원은 일정 호스트가 꺼진 동안에도 해당 PC에서 업데이트를 받는다. 1.6.1 팀은 기존 호스트로 먼저 1.7.0을 배포한다. [설계와 인수 기준](../superpowers/specs/2026-12-02-lan-update-publisher-design.md) · [전환 절차](../release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
+
 2026-11-28 **WorkRail 1.2.0 화면·설치 통합.** 서버 목록과 상세는 수정 A안을 사용한다. PostRail의 요청·응답은 각각 스크롤하며, 새 설치는 사용자별 프로그램 폴더의 `Workrail`을 기본으로 제시한다. 제목 표시줄·Windows 셸·설치 프로그램은 승인된 민트 글래스 아이콘을 사용한다. [설계](../superpowers/specs/2026-11-28-workrail-ui-install-design.md) · [구현과 검증](../implementation/2026-11-28-workrail-ui-install.md)
 
 2026-11-28 **WorkRail 1.2.0 · DeviceRail 서버 UI 후속 구현.** 서버 목록의 행에서 즐겨찾기·수정·삭제를 조작하고, 상세에서 SSH와 제품 서비스의 검사 시각 및 최근 매크로 결과를 확인한다. 장비 편집기와 매크로 추가 창에도 확정 설계를 적용했다. [항목별 반영과 검증](../implementation/2026-11-24-devicerail.md#서버-ui-후속-설계-반영) · [설계와 시안](../superpowers/specs/2026-11-28-devicerail-server-ui-design.md)

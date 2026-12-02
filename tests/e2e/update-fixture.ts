@@ -39,7 +39,7 @@ export function exposeUpdateFixture(window:BrowserWindow,profile:string,closeSto
    let service:UpdateService|undefined
    const ipc=await attach(()=>service)
    service=await createUpdateService({root:join(profile,'fixture-host-ui'),version:'0.9.0',catalog:async()=>catalog,install:async()=>{throw Error('Help capture must never install')},changed:s=>ipc.changed(s)})
-   await service.setSharing({role:'host',connected:true});ipc.changed(service.getState())
+   await service.setSharing({role:'host',connected:true,publisher:{deviceId:null,name:'공유 호스트',address:'127.0.0.1',port:47831,canDesignate:true,isPublisher:true}});ipc.changed(service.getState())
   }
   g.withdrawUpdate=()=>catalog.withdraw()
   // Identity/key/token remain in test main/controller processes, never renderer.

@@ -13,9 +13,13 @@ export interface SecretVault {
   decryptStringAsync(value:Buffer):Promise<{result:string;shouldReEncrypt:boolean}>
 }
 export const secretRef=()=>randomBytes(16).toString('hex')
+export function protectedSecretPath(profile:string,ref:string){
+  if(!/^[a-f0-9]{32}$/.test(ref))throw failure('STORAGE_IO')
+  return join(profile,'sharing-secrets',ref)
+}
 export function createProtectedSecrets(profile:string,vault:SecretVault){
   const directory=join(profile,'sharing-secrets')
-  const path=(ref:string)=>{if(!/^[a-f0-9]{32}$/.test(ref))throw failure('STORAGE_IO');return join(directory,ref)}
+  const path=(ref:string)=>protectedSecretPath(profile,ref)
   const check=(current:()=>boolean)=>{if(!current())throw failure('FORBIDDEN')}
   async function available(){
     if(!await vault.isAsyncEncryptionAvailable()||(process.platform==='linux'&&vault.getSelectedStorageBackend()==='basic_text'))throw failure('STORAGE_IO')

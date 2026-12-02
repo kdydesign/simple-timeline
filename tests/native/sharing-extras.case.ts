@@ -14,6 +14,91 @@ import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 const hostId='11111111-1111-4111-8111-111111111111',datasetId='22222222-2222-4222-8222-222222222222'
 export const cases:NativeCase[]=[
+ {name:'publisher host scope includes only approved current installations and never exposes enrollment in renderer state',async run(ctx){
+  const {db,repo}=setup(ctx),store=createSharingStore(db)
+  const service=createSharingService({storage:{state:'ready',db,repository:repo},profile:ctx.tempDir,changed:()=>{}})
+  try{
+   assert.equal(service.getPublisherHostScope(),null)
+   const address={address:'127.0.0.1',port:47831},config=store.configureHost(address)
+   const device=store.saveDevice({name:'Publisher',ip:'127.0.0.2',installationId:hostId})
+   store.saveDevice({name:'Pending',ip:'127.0.0.3',installationId:config.hostId})
+   const enrollment='1'.repeat(64)
+   store.putCredential({deviceId:device.id,hash:enrollment});store.activateCredential(enrollment)
+   const approved={id:device.id,name:device.name,ip:device.ip,installationId:hostId}
+   assert.deepEqual(service.getPublisherHostScope(),{hostId:config.hostId,datasetId:config.datasetId,address,devices:[{...approved,enrollment}]})
+   assert(!JSON.stringify(service.getState()).includes(enrollment))
+   store.saveDevice({...device,installationId:datasetId})
+   assert.deepEqual(service.getPublisherHostScope()?.devices,[])
+   const newEnrollment='2'.repeat(64)
+   store.putCredential({deviceId:device.id,hash:newEnrollment});store.activateCredential(newEnrollment)
+   assert.equal(service.getPublisherHostScope()?.devices[0].enrollment,newEnrollment)
+   store.revokeDevice({id:device.id});assert.deepEqual(service.getPublisherHostScope()?.devices,[])
+  }finally{await service.dispose()}
+ }},
+ {name:'member handles current grants in main, retains offline scope and fences an asynchronous save on disconnect',async run(ctx){
+  const profile=join(ctx.tempDir,'host');mkdirSync(profile)
+  const h=setup({...ctx,tempDir:profile}),store=createSharingStore(h.db)
+  const config=store.configureHost({address:'127.0.0.1',port:47831})
+  const member=store.saveDevice({name:'Member',ip:'127.0.0.1'})
+  const grant={privateKey:'publisher-test-material'}
+  let grantFails=false,observeFailure!:()=>void
+  const grantFailure=new Promise<void>(resolve=>{observeFailure=resolve})
+  const host=createSharingHost({identity:await createHostIdentity(config.hostId),store,publisherGrant:async()=>{
+   if(grantFails){observeFailure();throw Error('unavailable')}
+   return grant
+  }})
+  const target=await host.start('127.0.0.1',0),m=setup(ctx)
+  const vault={isAsyncEncryptionAvailable:async()=>true,getSelectedStorageBackend:()=> 'kwallet',encryptStringAsync:async(v:string)=>Buffer.from(v),decryptStringAsync:async(v:Buffer)=>({result:v.toString(),shouldReEncrypt:false})}
+  const options={storage:{state:'ready' as const,db:m.db,repository:m.repo},profile:ctx.tempDir,changed:()=>{},secrets:async()=>createProtectedSecrets(ctx.tempDir,vault)}
+  const received:unknown[]=[]
+  let first!:()=>void,finished!:()=>void,accepts=0
+  const firstAccepted=new Promise<void>(resolve=>{first=resolve})
+  const lastFinished=new Promise<void>(resolve=>{finished=resolve})
+  let block=false,begin!:()=>void,release!:()=>void
+  const began=new Promise<void>(r=>{begin=r}),hold=new Promise<void>(r=>{release=r})
+  const service=createSharingService({...options,onPublisherGrant:async(value,current)=>{
+   accepts++
+   if(block){begin();await hold}
+   if(current())received.push(value)
+   if(block)finished();else first()
+  }})
+  try{
+   const pair=await service.connect(target);assert(pair.pendingPair);host.approve(pair.pendingPair.pairId)
+   await service.confirmHost({pairId:pair.pendingPair.pairId,confirmed:true})
+   await firstAccepted;assert.deepEqual(received.at(-1),grant)
+   const localConfig=createSharingStore(m.db).getConfig(),scope={hostId:config.hostId,datasetId:config.datasetId,installationId:localConfig.hostId,credentialRef:localConfig.credentialRef}
+   assert.deepEqual(service.getPublisherMemberScope(),scope)
+   assert(!JSON.stringify(service.getState()).includes(grant.privateKey))
+   grantFails=true
+   await service.sync();await grantFailure;assert.equal(service.getState().status,'connected')
+   grantFails=false
+   await host.stop();await service.sync()
+   assert.equal(service.getState().status,'disconnected');assert.deepEqual(service.getPublisherMemberScope(),scope)
+   const restarted=createSharingService(options)
+   try{assert.deepEqual(restarted.getPublisherMemberScope(),scope)}finally{await restarted.dispose()}
+   await host.start(target.address,target.port)
+   block=true;const count=received.length,pending=service.sync()
+   await began
+   const project=store.saveProject({name:'New shared project',color:'#2563EB',participants:[{name:member.name,deviceId:member.id}]})
+   h.repo.createSchedule({name:'During grant acceptance',projectId:project.id,startDate:'2026-12-02',endDate:'2026-12-02'})
+   const duringAccept=accepts
+   let deadline:ReturnType<typeof setTimeout>|undefined
+   try{
+    await Promise.race([
+     (async()=>{
+      assert.equal((await pending).status,'connected')
+      assert.equal(await service.authorizeReminder(),true)
+      assert.equal((await service.sync()).status,'connected')
+      assert.deepEqual(service.memberSnapshot().schedules.map(s=>s.name),['During grant acceptance'])
+     })(),
+     new Promise<never>((_,reject)=>{deadline=setTimeout(()=>reject(Error('Schedule polls waited for publisher acceptance')),2000)}),
+    ])
+   }finally{clearTimeout(deadline)}
+   assert.equal(accepts,duringAccept)
+   await service.disconnect({confirmed:true});release();await lastFinished
+   assert.equal(received.length,count);assert.equal(service.getPublisherMemberScope(),null)
+  }finally{release();await service.dispose();await host.stop()}
+ }},
  {name:'real TLS holidays reach members without projects, survive outage, reject invalid refresh, and purge on revocation',async run(ctx){
   const profile=join(ctx.tempDir,'host');mkdirSync(profile)
   const h=setup({...ctx,tempDir:profile}),store=createSharingStore(h.db),extras=createSharingExtras(h.db)
@@ -49,7 +134,7 @@ export const cases:NativeCase[]=[
    invalid=false;await service.sync();assert.equal(service.getState().holidays?.status,'current')
    await host.stop();await service.sync();assert.equal(service.getState().holidays?.status,'stale');assert.deepEqual(service.getState().holidays?.calendar,calendar)
    await host.start(target.address,target.port);await service.sync();assert.equal(service.getState().holidays?.status,'current')
-   store.revokeDevice({id:device.id});await service.sync();assert.equal(service.getState().status,'revoked');assert.equal(createSharingExtras(m.db).cachedCalendar(),null);assert.deepEqual(service.getState().holidays?.calendar,{weekdays:[],dates:[]})
+   store.revokeDevice({id:device.id});await service.sync();assert.equal(service.getState().status,'revoked');assert.equal(service.getPublisherMemberScope(),null);assert.equal(createSharingExtras(m.db).cachedCalendar(),null);assert.deepEqual(service.getState().holidays?.calendar,{weekdays:[],dates:[]})
   }finally{await service.dispose();await host.stop()}
  }},
  {name:'pair notification click opens current settings and failed deliveries never repeat or escape global mute',async run(ctx){

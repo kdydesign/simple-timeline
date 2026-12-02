@@ -6,6 +6,7 @@ test.use({fault:'sharing',seed:'single'})
 test('participant field errors, deletion and compact reminder rows work in Electron',async({desktop:d})=>{
  const p=d.page;await p.setViewportSize({width:1440,height:960});await mkdir(screens,{recursive:true})
  let dialog=await settings(d);await dialog.getByRole('button',{name:'호스트로 공유'}).click();await dialog.getByLabel('공유할 LAN IP').click();await p.getByRole('option',{name:'127.0.0.1 · 이 PC에서만 사용'}).click();await dialog.getByRole('button',{name:'호스트 주소 저장'}).click()
+ await dialog.getByRole('tab',{name:'참여자 · 승인'}).click()
  const name=dialog.getByLabel('새 참여자 이름'),ip=dialog.getByLabel('새 참여자 IP')
  await ip.fill('192.168.0.999');await dialog.getByRole('button',{name:'등록',exact:true}).click();await expect(name).toBeFocused();await expect(ip).toHaveAttribute('aria-invalid','true')
  await p.screenshot({path:`${screens}/validation.png`})

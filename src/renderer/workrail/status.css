@@ -10,6 +10,7 @@
   color: var(--muted);
   font-size: 12px;
 }
+.planrail-sharing-settings { flex: none; }
 .planrail-connection, .planrail-policy { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .planrail-connection { max-width: 29%; }
 .planrail-connection > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

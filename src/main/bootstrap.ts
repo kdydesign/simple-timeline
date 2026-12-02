@@ -10,6 +10,8 @@ import { createHelpWindow } from './help-window'
 import { createReleaseWindow } from './release-window'
 import { parseInstallExit, createInstallExit } from './install-exit'
 import { UpdateCatalog } from './updates/catalog'
+import { createPublisherAuthority } from './updates/publisher-authority'
+import { createPublisherRuntime } from './updates/publisher-runtime'
 import { createUpdateRoutes, type UpdateRoutes } from './updates/transport'
 import { createUpdateService, type UpdateService } from './updates/service'
 import { createInstallCoordinator, prepareProductionInstaller } from './updates/installer'
@@ -26,7 +28,7 @@ import { getDownloadProxy } from './node-management/discovery'
 import { officialNodeTransport } from './node-management/zip-transport'
 import { createWindowsNodeAdapter } from './node-management/windows'
 import { appMutationBarrier } from './ipc-core'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { SharingNetworkError } from './sharing/transport'
 import {createSharingService,type SharingTransport} from './sharing/service'
@@ -227,7 +229,8 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   let evaluateReminders = () => {}
   let tray: ReturnType<typeof createTray> | undefined
   let updates:UpdateService|undefined,updateRoutes:UpdateRoutes|undefined,uiReady=false
-  let refreshUpdates=()=>{}
+  let publisher:ReturnType<typeof createPublisherRuntime>|undefined
+  const refreshUpdates=()=>{if(!exiting)void publisher?.refresh().catch(()=>{})}
   const updateNotifications=notificationPolicy?createUpdateNotifications({store:notificationPolicy,send:options.changeSender??nativeReminders.send,open:()=>{if(exiting||appMutationBarrier.blocked())return;show();void updates?.requestOpen()},changed:()=>{if(updates)updatesIpc.changed(updates.getState())}}):undefined
   let sharingIpc:ReturnType<typeof registerSharingIpc>|undefined
   let runningVersion=app.isPackaged?reportedVersion(app.getVersion())??undefined:undefined
@@ -238,19 +241,56 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     await updates?.setSharing({role:'personal',connected:false,revoked:true})
     await updates?.cancel()
     // Withdrawal is a durable prerequisite, even during recovery before the UI service exists.
-    await (await catalog()).withdraw()
-  },roleChanged:()=>{evaluateReminders();refreshUpdates()},updateChanged:()=>refreshUpdates(),updates:async(req,res,authenticate)=>{if(!updateRoutes)throw new SharingNetworkError('UNAVAILABLE',503);await updateRoutes(req,res,authenticate)},transport:options.sharingTransport,secrets:options.sharingSecrets,clock:options.sharingClock,reminderClock:options.reminderClock,changeSender:options.changeSender??nativeReminders.send,onChangeClick:show,changed:state=>{sharingIpc?.changed(state);if(tray)updateSharingTray(tray,state)}}):undefined
+    await withdrawLegacy()
+  },roleChanged:()=>{evaluateReminders();refreshUpdates()},updateChanged:refreshUpdates,
+    publisherGrant:async deviceId=>{
+      if(!publisher)throw new SharingNetworkError('UNAVAILABLE',503)
+      return publisher.grantFor(deviceId)
+    },
+    onPublisherGrant:async(grant,current)=>{await publisher?.accept(grant,current)},
+    updates:async(req,res,authenticate)=>{
+      const authorize=()=>{
+        if(!publisher?.legacyAllowed())throw new SharingNetworkError('UNAVAILABLE',503)
+        return authenticate()
+      }
+      if(!updateRoutes)throw new SharingNetworkError('UNAVAILABLE',503)
+      await updateRoutes(req,res,authorize)
+    },transport:options.sharingTransport,secrets:options.sharingSecrets,clock:options.sharingClock,reminderClock:options.reminderClock,changeSender:options.changeSender??nativeReminders.send,onChangeClick:show,changed:state=>{sharingIpc?.changed(state);if(tray)updateSharingTray(tray,state)}}):undefined
   sharingIpc=registerSharingIpc(window,rendererUrl,sharing,()=>evaluateReminders())
   const updatesIpc=registerUpdateIpc(window,rendererUrl,()=>updates)
   const localAppData=process.env.LOCALAPPDATA??join(homedir(),'AppData','Local')
   const updateRoot=options.profileDir||process.platform!=='win32'?join(profile,'updates'):join(localAppData,'Planrail','updates')
-  let catalogPromise:Promise<UpdateCatalog>|undefined
-  const catalog=()=>catalogPromise??=(async()=>{
-    if(!sharing)throw Error('Sharing unavailable')
-    const metadata=JSON.parse(await readFile(join(app.getAppPath(),'package.json'),'utf8'))
-    const result=await UpdateCatalog.open({root:updateRoot,hostId:sharing.getUpdateHostId(),hostVersion:app.getVersion(),hostSourceSha:metadata.sourceSha})
-    updateRoutes=createUpdateRoutes(result);return result
-  })().catch(error=>{catalogPromise=undefined;throw error})
+  const catalogs=new Map<string|undefined,Promise<UpdateCatalog>>()
+  function catalog(scope?:string):Promise<UpdateCatalog>{
+    if(scope!==undefined&&!/^[a-f0-9]{64}$/.test(scope))return Promise.reject(new Error('Invalid update catalog scope'))
+    const existing=catalogs.get(scope)
+    if(existing)return existing
+    const opening=(async()=>{
+      if(!sharing)throw Error('Sharing unavailable')
+      const metadata=JSON.parse(await readFile(join(app.getAppPath(),'package.json'),'utf8'))
+      const result=await UpdateCatalog.open({root:scope?join(updateRoot,'publisher',scope):updateRoot,hostId:sharing.getUpdateHostId(),hostVersion:app.getVersion(),hostSourceSha:metadata.sourceSha})
+      if(!scope)updateRoutes=createUpdateRoutes(result)
+      return result
+    })().catch(error=>{catalogs.delete(scope);throw error})
+    catalogs.set(scope,opening)
+    return opening
+  }
+  async function withdrawLegacy(){
+    if(!catalogs.has(undefined)){
+      try{await stat(join(updateRoot,'catalog.json'))}
+      catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return;throw error}
+    }
+    const legacy=await catalog()
+    // Queue behind any publication already hashing its files when the host was disabled.
+    await legacy.withdraw(true)
+  }
+  if(sharing){
+    const vault=options.sharingSecrets
+    publisher=createPublisherRuntime({
+      sharing,catalog,withdrawLegacy,authority:createPublisherAuthority({profile,secrets:vault?()=>vault(profile):undefined}),
+      apply:async context=>{await updates?.setSharing(context)}
+    })
+  }
   const coordinator=createInstallCoordinator({barrier:appMutationBarrier,prepare:prepareProductionInstaller,
     freezeRenderer:()=>nodeOperationPreventsExit()?Promise.resolve(false):updatesIpc.guard.freeze(),releaseRenderer:()=>updatesIpc.guard.release(),
     record:async(input,files)=>{if(!updates)throw Error('Updates unavailable');await updates.recordAttempt(input,files)},
@@ -258,13 +298,16 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   })
   // Rehash/catalog I/O never delays window creation, initial snapshot, or sharing startup.
   if(storage.state==='ready')void (options.createUpdates??createUpdateService)({notifications:updateNotifications,root:join(updateRoot,'member'),version:app.getVersion(),catalog,
+    onSetPublisher:async id=>{
+      if(!publisher)throw Error('배포 설정을 사용할 수 없습니다.')
+      await publisher.select(id)
+    },
     updaterCacheRoot:options.developmentMember?join(profile,'updates','updater-cache'):join(localAppData,'simple-timeline-updater'),editingBlocked:()=>appMutationBarrier.blocked(),
     chooseBundle:async()=>{const choice=await dialog.showOpenDialog(window,{title:'업데이트 ZIP 등록',properties:['openFile'],filters:[{name:'Planrail update ZIP',extensions:['zip']}]});return choice.canceled?undefined:choice.filePaths[0]},
     install:async input=>{if(options.developmentMember)throw Error('개발용 멤버에서는 앱 업데이트를 설치할 수 없습니다.');if(nodeOperationPreventsExit())throw Error('Node 작업이 진행 중입니다.');return coordinator.install(input)},changed:state=>updatesIpc.changed(state),
   }).then(async service=>{
     if(exiting||window.isDestroyed()){await service.dispose();return}
     updates=service
-    refreshUpdates=()=>{if(sharing&&!exiting)void service.setSharing(sharing.getUpdateContext()).catch(()=>{})}
     refreshUpdates();updatesIpc.changed(service.getState())
     if(uiReady)await service.confirmHealthyStartup()
   }).catch(()=>{/* Storage initialization failure is exposed by unavailable update IPC; existing app data remains usable. */})
@@ -336,10 +379,12 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     deviceRailIpc.resume()
     if(appMutationBarrier.blocked())return
     void reminderEngine?.evaluate()
+    void publisher?.resume().catch(()=>{})
     void sharing?.resume().then(()=>sharedReminderEngine?.evaluate())
   }
   const suspend=()=>{
     deviceRailIpc.suspend()
+    void publisher?.suspend().catch(()=>{})
     if(!appMutationBarrier.blocked())void sharing?.suspend()
   }
   powerMonitor.on('resume',resume)
@@ -351,7 +396,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
       clearInterval(reminderTimer)
       deviceRailIpc.shutdown()
       updateNotifications?.dispose()
-      shutdown=Promise.all([postRailIpc.shutdown(),reminderEngine?.dispose(),sharedReminderEngine?.dispose(),sharing?.dispose()]).then(()=>{})
+      shutdown=Promise.all([postRailIpc.shutdown(),reminderEngine?.dispose(),sharedReminderEngine?.dispose(),publisher?.dispose(),sharing?.dispose()]).then(()=>{})
     }
     return shutdown
   }

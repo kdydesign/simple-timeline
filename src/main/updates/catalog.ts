@@ -11,7 +11,7 @@ export class UpdateHostMismatchError extends Error {
   readonly code = 'HOST_MISMATCH'
   constructor() { super('Update must match installed host version and source') }
 }
-interface StoredCatalog { schemaVersion: 1; revision: number; current: UpdateRelease | null; candidate: UpdateRelease | null; publication: UpdatePublication | null; fingerprints: Record<string, string> }
+interface StoredCatalog { publisherPin?: string; schemaVersion: 1; revision: number; current: UpdateRelease | null; candidate: UpdateRelease | null; publication: UpdatePublication | null; fingerprints: Record<string, string> }
 const emptyCatalog = (): StoredCatalog => ({ schemaVersion: 1, revision: 0, current: null, candidate: null, publication: null, fingerprints: {} })
 const clone = <T>(value: T): T => structuredClone(value)
 /** One instance per app process. Electron's single-instance lock supplies the process boundary. */
@@ -44,6 +44,7 @@ export class UpdateCatalog {
   private parse(value: unknown): StoredCatalog {
     const data = value as StoredCatalog
     if (!data || data.schemaVersion !== 1 || !Number.isSafeInteger(data.revision) || data.revision < 0 || !data.fingerprints || typeof data.fingerprints !== 'object' || Array.isArray(data.fingerprints)) throw new Error('Invalid catalog')
+    if (data.publisherPin !== undefined && (typeof data.publisherPin !== 'string' || !/^[a-f0-9]{64}$/.test(data.publisherPin))) throw new Error('Invalid stored publisher pin')
     for (const [version, digest] of Object.entries(data.fingerprints)) { compareStableVersions(version, version); if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Invalid immutable fingerprint') }
     const parseRelease = (raw: UpdateRelease | null): UpdateRelease | null => {
       if (raw === null) return null
@@ -59,10 +60,13 @@ export class UpdateCatalog {
       if (!p || p.protocolVersion !== 1 || typeof p.hostId !== 'string' || typeof p.publicationId !== 'string' || !/^[a-f0-9-]{36}$/.test(p.publicationId) || p.revision !== data.revision || !current || p.releaseId !== current.releaseId || JSON.stringify(parseRelease(p)) !== JSON.stringify(current)) throw new Error('Invalid publication')
       publication = { ...current, protocolVersion: 1, hostId: p.hostId, publicationId: p.publicationId, revision: p.revision }
     }
-    return { schemaVersion: 1, revision: data.revision, current, candidate, publication, fingerprints: { ...data.fingerprints } }
+    return { publisherPin: data.publisherPin, schemaVersion: 1, revision: data.revision, current, candidate, publication, fingerprints: { ...data.fingerprints } }
   }
-  status(): UpdateCatalogState { return clone({ revision: this.data.revision, current: this.data.current, candidate: this.data.candidate, publication: this.data.publication, cleanupPending: this.cleanupPending }) }
-  wireStatus(): UpdateStatus { return clone({ protocolVersion: UPDATE_PROTOCOL_VERSION, hostId: this.options.hostId, revision: this.data.revision, publication: this.data.publication }) }
+  private publicationFor(publisherPin?: string): UpdatePublication | null {
+    return this.data.publisherPin === publisherPin ? this.data.publication : null
+  }
+  status(publisherPin?: string): UpdateCatalogState { return clone({ revision: this.data.revision, current: this.data.current, candidate: this.data.candidate, publication: this.publicationFor(publisherPin), cleanupPending: this.cleanupPending }) }
+  wireStatus(publisherPin?: string): UpdateStatus { return clone({ protocolVersion: UPDATE_PROTOCOL_VERSION, hostId: this.options.hostId, revision: this.data.revision, publication: this.publicationFor(publisherPin) }) }
   private exclusive<T>(operation: () => Promise<T>): Promise<T> { const next = this.queue.then(operation); this.queue = next.catch(() => {}); return next }
   private matchesHost(release: UpdateRelease): boolean { return release.manifest.version === this.options.hostVersion && release.manifest.sourceSha === this.options.hostSourceSha }
   private async save(next: StoredCatalog): Promise<void> {
@@ -99,8 +103,9 @@ export class UpdateCatalog {
       } finally { await rm(temp, { recursive: true, force: true }).catch(() => { this.cleanupPending = true }) }
     })
   }
-  publish(): Promise<UpdatePublication> {
+  publish(publisherPin?: string): Promise<UpdatePublication> {
     return this.exclusive(async () => {
+      if (publisherPin !== undefined && !/^[a-f0-9]{64}$/.test(publisherPin)) throw new Error('Invalid publisher pin')
       const release = this.data.candidate ?? this.data.current
       if (!release) throw new Error('No registered update')
       if (!this.matchesHost(release)) throw new UpdateHostMismatchError()
@@ -110,20 +115,21 @@ export class UpdateCatalog {
       if (!Number.isSafeInteger(next.revision)) throw new Error('Update revision exhausted')
       next.current = release; next.candidate = null
       const publication: UpdatePublication = { ...release, protocolVersion: 1, hostId: this.options.hostId, revision: next.revision, publicationId: randomUUID() }
-      next.publication = publication; await this.save(next); await this.cleanup()
+      next.publisherPin = publisherPin; next.publication = publication; await this.save(next); await this.cleanup()
       return clone(publication)
     })
   }
-  withdraw(): Promise<UpdateCatalogState> {
+  withdraw(onlyIfPublished = false): Promise<UpdateCatalogState> {
     return this.exclusive(async () => {
-      const next = clone(this.data); next.revision++; next.publication = null
+      if (onlyIfPublished && !this.data.publication) return this.status()
+      const next = clone(this.data); next.revision++; next.publisherPin = undefined; next.publication = null
       if (!Number.isSafeInteger(next.revision)) throw new Error('Update revision exhausted')
       await this.save(next); return this.status()
     })
   }
-  readFile(releaseId: string, fileId: UpdateFileId): Promise<UpdateFileLease> {
+  readFile(releaseId: string, fileId: UpdateFileId, publisherPin?: string): Promise<UpdateFileLease> {
     return this.exclusive(async () => {
-      const publication = this.data.publication
+      const publication = this.publicationFor(publisherPin)
       if (!publication || publication.releaseId !== releaseId) throw new Error('Update is no longer published')
       const file = publication.manifest.files.find(f => f.id === fileId)
       if (!file) throw new Error('Unknown update file')

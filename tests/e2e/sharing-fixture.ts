@@ -34,7 +34,11 @@ export async function settings(d: Desktop) {
       catch (error) { reject(error); }
     });
   }));
-  return d.page.getByRole('dialog',{name:'설정'});
+  return d.page.getByRole('dialog',{name:'PlanRail 공유 설정',exact:true});
+}
+export async function commonSettings(d:Desktop) {
+  await d.page.getByRole('button',{name:'설정',exact:true}).click()
+  return d.page.getByRole('dialog',{name:'공통 설정',exact:true})
 }
 export const sharingState = (d: Desktop) => d.page.evaluate(async () => {
   const r = await window.timelineSharing!.getState();

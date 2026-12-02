@@ -14,8 +14,15 @@ export interface ReleaseNote {
 export const releaseNotes: ReleaseNote[] = [
   {
     version: '1.7.0',
-    summary: 'TermRail 시작 파일과 DeviceRail 매크로의 줄별 전송 통일',
+    summary: '팀 업데이트 배포 PC 지정과 TermRail·DeviceRail 시작 파일 줄별 전송',
     menus: {
+      settings: [
+        {type:'Feat',text:'공통 설정 → 업데이트 배포에서 호스트가 승인된 멤버를 배포 PC로 지정할 수 있습니다. 지정을 받은 뒤에는 일정 공유 호스트가 꺼져 있어도 배포 PC와 수신 PC를 다시 실행해 직접 업데이트를 주고받을 수 있습니다.'},
+        {type:'Usage',text:'1.6.1 팀은 기존 호스트에 먼저 1.7.0을 설치하고 공유 호스트 사용 상태에서 같은 빌드의 ZIP을 배포하세요. 모든 멤버가 기존 UPDATE로 1.7.0을 설치한 뒤 다른 PC를 지정합니다.'},
+      ],
+      planrail: [
+        {type:'Usage',text:'PlanRail 하단의 공유 설정에서 역할, 호스트 연결, 참여자·승인을 관리합니다. 개인 PC의 첫 연결도 여기서 시작합니다. Home에서는 ‘공유 설정에서 관리’를 누르세요.'},
+      ],
       termrail: [
         {type: 'Fix', text: '서버의 시작 파일을 SSH 인증 후 줄별로 보냅니다. 서버 편집에서 파일 작성 예시와 sleep 사용법을 확인할 수 있습니다.'},
       ],

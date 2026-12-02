@@ -74,7 +74,7 @@ export interface TransportResponse { status: number; body: unknown; etag?: strin
 export async function pinnedRequest(options: PinnedRequestOptions): Promise<TransportResponse> {
   const target = endpoint(options.address)
   validateTrust(options.trust)
-  if (!/^\/v1\/[a-z/]+$/.test(options.path)) throw new SharingNetworkError('INVALID_REQUEST')
+  if (options.path !== '/v1/update-designation' && !/^\/v1\/[a-z/]+$/.test(options.path)) throw new SharingNetworkError('INVALID_REQUEST')
   const data = options.body === undefined ? undefined : Buffer.from(JSON.stringify(options.body))
   if (data && data.length > REQUEST_LIMIT) throw new SharingNetworkError('REQUEST_TOO_LARGE')
   return new Promise((resolve, reject) => {

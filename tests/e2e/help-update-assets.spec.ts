@@ -1,5 +1,5 @@
 import {test,expect} from './fixture'
-import {launchMember,settings,sharingState} from './sharing-fixture'
+import {launchMember,commonSettings,settings,sharingState} from './sharing-fixture'
 import {mkdir} from 'node:fs/promises'
 const directory='artifacts/help-assets'
 test.use({fault:'updates',seed:'single'})
@@ -11,7 +11,7 @@ test('captures real update panels without installing the synthetic update',async
   await expect.poll(async()=>(await sharingState(host)).role).toBe('host')
   await dialog.getByRole('button',{name:'설정 닫기'}).click();await host.app.evaluate(()=>(globalThis as any).showUpdateHost())
   // The replacement owns a fresh revision sequence; reset old view subscriptions.
-  await host.page.reload();dialog=await settings(host);await dialog.getByRole('tab',{name:'기본 설정'}).click()
+  await host.page.reload();dialog=await commonSettings(host)
   await expect(dialog.getByRole('button',{name:'배포 중지',exact:true})).toBeEnabled()
   // Reproduce a late bootstrap publisher after the capture service takes over.
   await host.app.evaluate(()=>(globalThis as any).sendBootstrapUpdate())

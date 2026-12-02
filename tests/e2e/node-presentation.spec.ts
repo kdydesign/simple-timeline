@@ -352,7 +352,7 @@ async function publishSharing(desktop: Desktop, state: SharingState) {
 async function expectFooterMembers(footer: Locator, info: TestInfo, visible: number, total: number, targetWidth?: number) {
   const page = footer.page()
   const area = footer.locator('.planrail-members')
-  const overflow = footer.getByRole('button')
+  const overflow = footer.getByRole('button', { name: /^외 \d+명$/ })
   let layout
   try {
     if (targetWidth !== undefined) {
@@ -375,7 +375,7 @@ async function expectFooterMembers(footer: Locator, info: TestInfo, visible: num
         viewport: innerWidth, area: bounds('.planrail-members'), visible: element.querySelectorAll('li').length,
         overflow: element.querySelector('.workrail-member-more')?.textContent ?? null,
         badge: bounds('.sharing-badge'), connection: bounds('.planrail-connection'), version: bounds('.workrail-member-version'),
-        button: bounds('.workrail-member-more'), policy: bounds('.planrail-policy'),
+        button: bounds('.workrail-member-more'), policy: bounds('.planrail-policy'), settings: bounds('.planrail-sharing-settings'),
       }
     })
     await info.attach('footer-layout-' + visible, {
@@ -386,7 +386,8 @@ async function expectFooterMembers(footer: Locator, info: TestInfo, visible: num
   expect(layout.connection!.right).toBeLessThanOrEqual(layout.area!.left)
   expect(layout.area!.right).toBeLessThanOrEqual(layout.policy!.left)
   if (layout.button) expect(layout.button.right).toBeLessThanOrEqual(layout.policy!.left)
-  expect(layout.policy!.right).toBeLessThanOrEqual(layout.viewport)
+  expect(layout.policy!.right).toBeLessThanOrEqual(layout.settings!.left)
+  expect(layout.settings!.right).toBeLessThanOrEqual(layout.viewport)
 }
 
 test('keeps the compact dashboard and real status controls legible in dark, light, and narrow windows', async ({ desktop }, info) => {
