@@ -6,6 +6,7 @@ import {createDeviceService, type DeviceNotifications} from './service'
 import {DeviceInputError} from './store'
 import type {TermRailStartupFiles} from '../termrail/startup-files'
 import {deviceTransferDialogs} from './transfer-dialogs'
+import {confirmMacroRun} from './run-confirmation'
 
 function isId(value:unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && !value.includes('\0')
@@ -14,6 +15,7 @@ function isId(value:unknown): value is string {
 export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, profile:string, blocked:()=>boolean, notifications?:DeviceNotifications, files?:TermRailStartupFiles) {
   const transfer = deviceTransferDialogs(window)
   const approvals = new Map<string, AbortController>()
+  let displayed: AbortController | undefined
   let closing = false
   let changeTimer: ReturnType<typeof setTimeout> | undefined
   let service: ReturnType<typeof createDeviceService> | undefined
@@ -44,33 +46,36 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
     const device = snapshot.devices.find(item => item.id === deviceId)
     const macro = device?.macros.find(item => item.id === macroId)
     if (!device || !macro) throw new DeviceInputError('장비 또는 매크로를 찾을 수 없습니다.')
-    if (snapshot.macroState[deviceId]?.runs.some(run => run.finishedAt === undefined)) {
+    const runs = snapshot.macroState[deviceId]?.runs ?? []
+    if (runs.some(run => run.finishedAt === undefined)) {
       throw new DeviceInputError('이 장비에서 이미 매크로를 실행하고 있습니다.')
     }
     if (macro.requiresStartup) throw new DeviceInputError('시작 파일을 다시 선택하세요.')
     const address = device.host.includes(':') ? `[${device.host}]:${device.port}` : `${device.host}:${device.port}`
-    return {name:device.name, address, macro:macro.name, commands:macro.commands, startup:macro.startup}
+    return {name:device.name, address, macro:macro.name, commands:macro.commands, startupId:macro.startup?.id, runIds:new Set(runs.map(run => run.id))}
   }
 
   async function runMacro(event:IpcMainInvokeEvent, deviceId:string, macroId:string) {
-    if (approvals.has(deviceId)) throw new DeviceInputError('이 장비의 실행 확인 창이 열려 있습니다.')
+    if (displayed || approvals.has(deviceId)) throw new DeviceInputError('다른 매크로의 실행 확인이 진행 중입니다.')
     const target = preview(deviceId,macroId)
     const prompt = new AbortController()
     approvals.set(deviceId,prompt)
+    displayed = prompt
     try {
-      const {response} = await dialog.showMessageBox(window, {
-        type:'question', title:'장비 매크로 실행', message:`${target.name}에서 ‘${target.macro}’ 매크로를 실행할까요?`,
-        detail:[target.address, target.startup && `시작 파일 · ${target.startup.name}`, target.commands].filter(Boolean).join('\n\n'), buttons:['취소','실행'], defaultId:0, cancelId:0,
-        noLink:true, signal:prompt.signal,
-      })
-      if (response !== 1 || prompt.signal.aborted) return
+      const approved = await confirmMacroRun(window,rendererUrl,{
+        targetName:target.name, targetAddress:target.address, macroName:target.macro,
+      },prompt.signal)
+      displayed = undefined
+      if (!approved || prompt.signal.aborted) return
       checkOpen(event,true)
       const current = preview(deviceId,macroId)
       if (current.name !== target.name || current.address !== target.address || current.macro !== target.macro ||
-          current.commands !== target.commands || current.startup?.id !== target.startup?.id) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
-      if (!target.startup) return service!.runMacro(deviceId,macroId)
+          current.commands !== target.commands || current.startupId !== target.startupId ||
+          [...current.runIds].some(id => !target.runIds.has(id))) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
+      if (!target.startupId) return service!.runMacro(deviceId,macroId)
       await service!.runMacro(deviceId,macroId,() => !prompt.signal.aborted && active(event))
     } finally {
+      if (displayed === prompt) displayed = undefined
       approvals.delete(deviceId)
     }
   }

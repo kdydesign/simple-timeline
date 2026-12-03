@@ -1,9 +1,9 @@
-import { Dialog } from 'radix-ui'
+import { AlertDialog, Dialog } from 'radix-ui'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { IconButton } from '../components/Icon'
 import { deviceError } from './useDeviceRail'
 
-export function DeviceDialog({ title, children, confirm, disabled, danger, keepOpenOnOutside, showCloseButton, focusAfterSubmit, validate, onSubmit, onClose }: {
+export function DeviceDialog({ title, children, confirm, disabled, danger, keepOpenOnOutside, showCloseButton, discardMessage, className, focusAfterSubmit, validate, onSubmit, onClose }: {
   title: string
   children: ReactNode
   confirm: string
@@ -11,6 +11,8 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
   danger?: boolean
   keepOpenOnOutside?: boolean
   showCloseButton?: boolean
+  discardMessage?: string
+  className?: string
   focusAfterSubmit?: () => void
   validate?: (form: HTMLFormElement) => boolean
   onSubmit: () => Promise<void>
@@ -18,12 +20,14 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const returnFocus = useRef<HTMLElement | null>(null)
   const pending = useRef(false)
   const submitted = useRef(false)
   const [opener] = useState(() => document.activeElement)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || pending.current || (validate && !validate(event.currentTarget))) return
+    if (disabled || confirmDiscard || pending.current || (validate && !validate(event.currentTarget))) return
     pending.current = true
     setBusy(true)
     setError('')
@@ -38,11 +42,18 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
       setBusy(false)
     }
   }
-  return <Dialog.Root open onOpenChange={open => { if (!open && !pending.current) onClose() }}>
+  function requestClose() {
+    if (pending.current || confirmDiscard) return
+    if (discardMessage) {
+      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setConfirmDiscard(true)
+    } else onClose()
+  }
+  return <Dialog.Root open onOpenChange={open => { if (!open) requestClose() }}>
     <Dialog.Portal>
       <Dialog.Overlay className="workrail-dialog-overlay"
         onPointerDown={keepOpenOnOutside ? event => event.preventDefault() : undefined}/>
-      <Dialog.Content className="workrail-dialog device-dialog" aria-describedby={undefined}
+      <Dialog.Content className={'workrail-dialog device-dialog' + (className ? ' ' + className : '')} aria-describedby={undefined}
         onPointerDownOutside={keepOpenOnOutside ? event => event.preventDefault() : undefined}
         onCloseAutoFocus={event => {
           event.preventDefault()
@@ -57,7 +68,9 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
           </Dialog.Close>}
         </div>
         <form noValidate={!!validate} onSubmit={submit}>
-          <fieldset disabled={busy}>{children}</fieldset>
+          <div className="device-dialog-body">
+            <fieldset disabled={busy}>{children}</fieldset>
+          </div>
           {error && <p role="alert" className="device-error">{error}</p>}
           <div className="device-dialog-actions">
             <Dialog.Close type="button" className="workrail-control" disabled={busy}>취소</Dialog.Close>
@@ -66,6 +79,22 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
             </button>
           </div>
         </form>
+        {confirmDiscard && <AlertDialog.Root open onOpenChange={open => { if (!open) setConfirmDiscard(false) }}>
+          <AlertDialog.Portal>
+            <AlertDialog.Overlay className="workrail-dialog-overlay device-discard-overlay"/>
+            <AlertDialog.Content className="workrail-dialog device-dialog device-discard-dialog" onCloseAutoFocus={event => {
+              event.preventDefault()
+              if (returnFocus.current?.isConnected) returnFocus.current.focus()
+            }}>
+              <AlertDialog.Title>변경사항을 버릴까요?</AlertDialog.Title>
+              <AlertDialog.Description>{discardMessage}</AlertDialog.Description>
+              <div className="device-dialog-actions">
+                <AlertDialog.Cancel className="workrail-control workrail-primary">편집 계속</AlertDialog.Cancel>
+                <AlertDialog.Action className="workrail-control" onClick={onClose}>변경사항 버리기</AlertDialog.Action>
+              </div>
+            </AlertDialog.Content>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>

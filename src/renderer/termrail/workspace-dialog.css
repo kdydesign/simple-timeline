@@ -13,22 +13,11 @@
 .termrail-workspace-dialog input[aria-invalid="true"] { border-color: var(--danger-border); }
 .termrail-workspace-dialog .termrail-field [role="alert"] { color: var(--workrail-status-error); font-size: 11px; }
 .termrail-endpoint { display: grid; grid-template-columns: minmax(0, 1fr) 66px; gap: 8px; }
-.termrail-startup { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; }
-.termrail-startup-label { flex-basis: 100%; font-size: 12px; }
-.termrail-startup-label small, .termrail-file-name, .termrail-workspace-dialog [role="status"] { color: var(--muted); }
-.termrail-file-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
-.termrail-startup button { padding: 2px 6px; font-size: 11px; }
-.termrail-startup-guide { display: grid; gap: 5px; min-width: 0; font-size: 12px; }
-.termrail-startup-guide p { color: var(--muted); }
-.termrail-startup-guide pre {
-  margin: 0; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere;
-  background: var(--control); border: 1px solid var(--control-border); border-radius: 6px;
-}
 .termrail-workspace-dialog .termrail-actions { margin: 0; padding-top: 6px; border-top: 1px solid var(--border); }
 .termrail-workspace-dialog .termrail-actions button[type="submit"] {
   background: var(--control-sheen), #205d91; color: white; border: 1px solid #306b9f;
 }
-.termrail-workspace-dialog [role="status"] { font-size: 11px; }
+.termrail-workspace-dialog [role="status"] { color: var(--muted); font-size: 11px; }
 .termrail-workspace-dialog[data-standard-dialog] {
   width: min(460px, calc(100vw - 28px)); max-height: calc(100vh - 32px);
   overflow: auto; padding: 20px 22px; border-radius: 14px;
@@ -44,9 +33,6 @@
 }
 .termrail-workspace-dialog[data-standard-dialog] input[aria-invalid="true"] { border-color: var(--danger-border); }
 .termrail-workspace-dialog[data-standard-dialog] .termrail-endpoint { grid-template-columns: minmax(0, 1fr) 82px; gap: 12px; }
-.termrail-workspace-dialog[data-standard-dialog] .termrail-startup {
-  padding: 10px; gap: 6px; border: 1px dashed var(--control-border); border-radius: 8px;
-}
 .termrail-workspace-dialog[data-standard-dialog] .termrail-actions { gap: 8px; padding-top: 12px; }
 .termrail-workspace-dialog[data-standard-dialog] button {
   padding: 5px 11px; min-height: 32px; font-size: 13px; border-radius: 8px;
@@ -57,9 +43,9 @@
   background: var(--selected-sheen), var(--selected-control); border-color: var(--selected-border); color: var(--accent-foreground);
 }
 @media (max-height: 580px) {
-  .termrail-workspace-dialog[data-standard-dialog]:has(.termrail-startup-guide) { padding-block: 12px; }
-  .termrail-workspace-dialog[data-standard-dialog] form:has(.termrail-startup-guide) { gap: 8px; }
-  .termrail-startup-guide pre { line-height: 1.3; }
+  .termrail-workspace-dialog[data-standard-dialog]:has(.startup-file-guide) { padding-block: 12px; }
+  .termrail-workspace-dialog[data-standard-dialog] form:has(.startup-file-guide) { gap: 8px; }
+  .termrail-workspace-dialog .startup-file-guide pre { line-height: 1.3; }
 }
 .termrail-layout-description { color: var(--muted); font-size: 13px; }
 .termrail-registrations { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }

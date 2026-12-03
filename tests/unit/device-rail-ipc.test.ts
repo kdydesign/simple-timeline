@@ -4,12 +4,13 @@ import {registerDeviceRailIpc} from '../../src/main/devicerail/ipc'
 import type {RailDevice} from '../../src/shared/device-rail'
 
 const mocks = vi.hoisted(() => ({
-  handle:vi.fn(), removeHandler:vi.fn(), showMessageBox:vi.fn(), createService:vi.fn(),
+  handle:vi.fn(), removeHandler:vi.fn(), confirm:vi.fn(), createService:vi.fn(),
 }))
 vi.mock('electron', () => ({
   ipcMain:{handle:mocks.handle, removeHandler:mocks.removeHandler},
-  dialog:{showMessageBox:mocks.showMessageBox},
+  dialog:{},
 }))
+vi.mock('../../src/main/devicerail/run-confirmation', () => ({confirmMacroRun:mocks.confirm}))
 vi.mock('../../src/main/devicerail/service', () => ({createDeviceService:mocks.createService}))
 
 const url = 'file:///app/index.html'
@@ -22,7 +23,7 @@ const device: RailDevice = {id:'d1', name:'실험 장비', host:'127.0.0.1', por
   macros:[{id:'m1',name:'작업 위치',commands:'pwd\ndate'}]}
 const service = {
   snapshot:vi.fn(), refresh:vi.fn(), suspend:vi.fn(), resume:vi.fn(), save:vi.fn(), remove:vi.fn(), runMacro:vi.fn(),
-  macroInput:vi.fn(), consoleSince:vi.fn(), clearConsole:vi.fn(), setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(),
+  macroInput:vi.fn(), consoleSince:vi.fn(), clearConsole:vi.fn(), setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(), clearStartupDrafts:vi.fn(),
 }
 let blocked: boolean
 let ipc: ReturnType<typeof registerDeviceRailIpc>
@@ -47,7 +48,7 @@ describe('DeviceRail IPC', () => {
     await expect(invoke('save',device)).rejects.toThrow()
     expect(service.save).not.toHaveBeenCalled()
     expect(service.login).not.toHaveBeenCalled()
-    expect(mocks.showMessageBox).not.toHaveBeenCalled()
+    expect(mocks.confirm).not.toHaveBeenCalled()
     expect(await invoke('snapshot')).toHaveProperty('devices',[device])
   })
 
@@ -92,50 +93,95 @@ describe('DeviceRail IPC', () => {
     await expect(invoke('consoleSince',-1)).rejects.toThrow()
   })
 
-  it('shows the stored endpoint and script and runs only after native confirmation', async () => {
-    mocks.showMessageBox.mockResolvedValueOnce({response:0}).mockResolvedValueOnce({response:1})
+  it('opens the in-app prompt with only the saved display fields and runs once on approval', async () => {
+    mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await invoke('runMacro',device.id,'m1')
-    expect(mocks.showMessageBox).toHaveBeenCalledWith(window, expect.objectContaining({
-      detail:expect.stringContaining('127.0.0.1:2222'), defaultId:0, cancelId:0,
-    }))
-    const options = mocks.showMessageBox.mock.lastCall![1]
-    expect(options.detail).toContain(device.macros[0].commands)
-    expect(JSON.stringify(options)).toContain(device.name)
+    expect(mocks.confirm).toHaveBeenCalledWith(window, url, {
+      targetName:device.name, targetAddress:'127.0.0.1:2222', macroName:device.macros[0].name,
+    }, expect.any(AbortSignal))
     expect(service.runMacro).not.toHaveBeenCalled()
     await invoke('runMacro',device.id,'m1')
     expect(service.runMacro).toHaveBeenCalledExactlyOnceWith(device.id,'m1')
   })
 
-  it('rejects a second request during approval and a script replaced while the prompt is open', async () => {
-    let confirm!: (value:{response:number})=>void
-    mocks.showMessageBox.mockImplementation(() => new Promise(resolve=>{confirm=resolve}))
+  function pendingApproval() {
+    let decide!: (value:boolean)=>void
+    mocks.confirm.mockImplementation(() => new Promise(resolve => {decide=resolve}))
     const pending = invoke('runMacro',device.id,'m1')
+    return {pending,approve:()=>decide(true)}
+  }
+
+  it.each([
+    ['script', {...device,macros:[{...device.macros[0],commands:'date'}]}],
+    ['device name', {...device,name:'새 이름'}],
+    ['endpoint', {...device,port:22}],
+    ['macro name', {...device,macros:[{...device.macros[0],name:'새 매크로'}]}],
+  ])('requires fresh approval after a change to the %s', async (_field, replacement) => {
+    const {pending,approve} = pendingApproval()
     await expect(invoke('runMacro',device.id,'m1')).rejects.toThrow()
-    service.snapshot.mockReturnValue({devices:[{...device,macros:[{...device.macros[0],commands:'uname'}]}],health:{},macroState:{}})
-    confirm({response:1})
+    service.snapshot.mockReturnValue({devices:[replacement],health:{},macroState:{}})
+    approve()
+    await expect(pending).rejects.toThrow('변경되었습니다')
+    expect(service.runMacro).not.toHaveBeenCalled()
+  })
+
+  it('rejects approval if another run started in the meantime', async () => {
+    const {pending,approve} = pendingApproval()
+    service.snapshot.mockReturnValue({devices:[device],health:{},macroState:{d1:{runs:[{phase:'running'}]}}})
+    approve()
+    await expect(pending).rejects.toThrow('이미 매크로')
+    expect(service.runMacro).not.toHaveBeenCalled()
+  })
+
+  it('rejects a stale approval even if another run has already finished', async () => {
+    const {pending,approve} = pendingApproval()
+    service.snapshot.mockReturnValue({devices:[device],health:{},macroState:{d1:{runs:[{id:'new',finishedAt:100}]}}})
+    approve()
     await expect(pending).rejects.toThrow()
     expect(service.runMacro).not.toHaveBeenCalled()
   })
 
+  it.each(['resetDocument','shutdown'] as const)('discards an outstanding approval on %s', async lifecycle => {
+    const {pending,approve} = pendingApproval()
+    ipc[lifecycle]()
+    expect(mocks.confirm.mock.lastCall![3].aborted).toBe(true)
+    approve()
+    await pending
+    expect(service.runMacro).not.toHaveBeenCalled()
+  })
+
   it('requires a fresh confirmation when an attachment is replaced under the same file name', async () => {
-    const attached = {id:crypto.randomUUID(),name:'startup.txt'}
-    const setFile = (id:string) => service.snapshot.mockReturnValue({devices:[{...device,
-      macros:[{...device.macros[0],startup:{...attached,id}}]}],health:{},macroState:{}})
-    setFile(attached.id)
-    let confirm!: (value:{response:number})=>void
-    mocks.showMessageBox.mockImplementation(() => new Promise(resolve => {confirm=resolve}))
-    const pending = invoke('runMacro',device.id,'m1')
-    expect(mocks.showMessageBox.mock.lastCall![1].detail).toContain('startup.txt')
-    setFile(crypto.randomUUID())
-    confirm({response:1})
+    const startup = {id:crypto.randomUUID(),name:'startup.txt'}
+    service.snapshot.mockReturnValue({devices:[{...device, macros:[{...device.macros[0],startup}]}],health:{},macroState:{}})
+    const {pending,approve} = pendingApproval()
+    expect(mocks.confirm.mock.lastCall![2]).toEqual({macroName:device.macros[0].name,
+      targetName:device.name,targetAddress:'127.0.0.1:2222'})
+    startup.id = crypto.randomUUID()
+    approve()
     await expect(pending).rejects.toThrow('변경되었습니다')
     expect(service.runMacro).not.toHaveBeenCalled()
+  })
+
+  it('allows another device to request approval after the layer closes while a startup file opens', async () => {
+    const attached = {...device, macros:[{...device.macros[0],startup:{id:'fixture',name:'startup.txt'}}]}
+    const other = {...device,id:'d2'}
+    service.snapshot.mockReturnValue({devices:[attached,other],health:{},macroState:{}})
+    mocks.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    let finish!:()=>void
+    service.runMacro.mockImplementationOnce(()=>new Promise<void>(resolve=>{finish=resolve}))
+    const first = invoke('runMacro',attached.id,'m1')
+    await vi.waitFor(()=>expect(service.runMacro).toHaveBeenCalledOnce())
+    try {
+      await expect(invoke('runMacro',attached.id,'m1')).rejects.toThrow()
+      await expect(invoke('runMacro',other.id,'m1')).resolves.toBeUndefined()
+      expect(mocks.confirm).toHaveBeenCalledTimes(2)
+    } finally {finish(); await first}
   })
 
   it('refuses a run click on a busy device before displaying another prompt', async () => {
     service.snapshot.mockReturnValue({devices:[device],health:{},macroState:{d1:{runs:[{phase:'running'}]}}})
     await expect(invoke('runMacro',device.id,'m1')).rejects.toThrow()
-    expect(mocks.showMessageBox).not.toHaveBeenCalled()
+    expect(mocks.confirm).not.toHaveBeenCalled()
     expect(service.runMacro).not.toHaveBeenCalled()
   })
 

@@ -157,6 +157,14 @@
           "member-toolbar.png"
         ]
       }
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-12-03",
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "DeviceRail macro editor, local test device, shared startup file example and command editor.",
+      "filesByTest": {"tests/e2e/devicerail.spec.ts": ["device-macro-editor.png"]}
     }
   ]
 }

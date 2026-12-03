@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>매크로 실행</title>
+    <link rel="stylesheet" href="./run-confirmation.css">
+  </head>
+  <body>
+    <main id="overlay">
+      <section role="alertdialog" aria-modal="true" aria-labelledby="title" aria-describedby="question address" hidden>
+        <h1 id="title">매크로 실행</h1>
+        <div class="content">
+          <p id="question"><strong><bdi id="target"></bdi></strong>에서 ‘<strong><bdi id="macro"></bdi></strong>’ 매크로를 실행할까요?</p>
+          <p id="address"></p>
+        </div>
+        <footer>
+          <button type="button" id="cancel">취소</button>
+          <button type="button" id="run">실행</button>
+        </footer>
+      </section>
+    </main>
+    <script type="module" src="./run-confirmation.ts"></script>
+  </body>
+</html>

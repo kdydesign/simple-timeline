@@ -1,0 +1,18 @@
+.startup-file-field {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;
+  padding: 10px; border: 1px dashed var(--control-border); border-radius: 8px;
+}
+.startup-file-label { flex-basis: 100%; font-size: 13px; font-weight: 600; }
+.startup-file-label small, .startup-file-name, .startup-file-guide p { color: var(--muted); }
+.startup-file-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 12px;
+}
+.startup-file-field button { padding: 4px 9px; font-size: 12px; }
+.startup-file-missing { flex-basis: 100%; color: var(--warning-text); }
+.startup-file-guide { display: grid; gap: 5px; min-width: 0; font-size: 12px; }
+.startup-file-guide p { margin: 0; }
+.startup-file-guide pre {
+  margin: 0; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--control); border: 1px solid var(--control-border); border-radius: 6px;
+}

@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {hostError, portError} from '../../shared/termrail-endpoint'
+import { StartupFileField } from '../components/StartupFileField'
 import type {Profile} from './layout'
 import {useStartupFile} from './useStartupFile'
 import './workspace-dialog.css'
@@ -116,20 +117,8 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
           {input('host', '호스트', host, setHost)}
           {input('port', '포트', port, setPort)}
         </div>
-        <div className="termrail-startup" role="group" aria-label="시작 파일">
-          <span className="termrail-startup-label">시작 파일 <small>(선택)</small></span>
-          <span className="termrail-file-name" title={startup.name}>{startup.name ?? '선택한 파일 없음'}</span>
-          <button type="button" aria-label="시작 파일 가져오기" disabled={startup.busy}
-            title="UTF-8 파일의 첫 두 줄에 # workrail-user: 아이디와 # workrail-password: 비밀번호를 적으세요. 셋째 줄부터는 기본 셸에서 사용할 명령을 한 줄에 하나씩 적으세요."
-            onClick={() => void startup.pick()}>가져오기</button>
-          {startup.name && <button type="button" aria-label="시작 파일 제거" disabled={startup.busy} onClick={startup.remove}>×</button>}
-        </div>
-        <div className="termrail-startup-guide">
-          <strong>시작 파일 작성 예시</strong>
-          <pre><code>{'# workrail-user: <아이디>\n# workrail-password: <비밀번호>\n키워드1\nsleep 2\n키워드2'}</code></pre>
-          <p>UTF-8로 저장하세요. SSH 로그인 후 셋째 줄부터 한 줄씩 Enter로 전송합니다. <code>sleep 2</code>는 다음 줄을 보내기 전에 2초 기다립니다.</p>
-          {startup.name && <p>원본 파일을 수정했다면 다시 가져와 저장하세요.</p>}
-        </div>
+        <StartupFileField fileName={startup.name} disabled={startup.busy}
+          onPick={startup.pick} onRemove={startup.remove}/>
         {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
         {startup.pickError && <p role="alert">{startup.pickError}</p>}
       </>}

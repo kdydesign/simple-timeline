@@ -75,10 +75,20 @@ test('registers a device, observes independent services, opens a favorite and an
     await expect.poll(messages).toEqual([{title:name+' · 장비 이상',body:'제품 서비스 · HTTP 503'}])
     await page.getByRole('button',{name:'매크로 추가',exact:true}).click()
     await dialog.getByLabel('매크로 이름',{exact:true}).fill('작업 경로')
-    await dialog.getByLabel('셸 명령',{exact:true}).fill('pwd')
+    await dialog.getByRole('textbox',{name:'셸 명령',exact:true}).fill('pwd')
+    await page.locator('.workrail-dialog-overlay').click({position:{x:3,y:3}})
+    await expect(dialog.getByRole('textbox',{name:'셸 명령',exact:true})).toHaveValue('pwd')
+    await expect(dialog.getByText('시작 파일 작성 예시',{exact:true})).toBeVisible()
+    await dialog.press('Escape')
+    const discard = page.getByRole('alertdialog',{name:'변경사항을 버릴까요?'})
+    await expect(discard.getByRole('button',{name:'편집 계속'})).toBeFocused()
+    await discard.getByRole('button',{name:'편집 계속'}).click()
     await expect(dialog.getByText('대상 서버',{exact:true})).toBeVisible()
     await expect(dialog.getByText('127.0.0.1:' + (ssh.address() as AddressInfo).port,{exact:true})).toBeVisible()
     await dialog.screenshot({path:info.outputPath('device-macro-editor.png')})
+    await page.setViewportSize({width:900,height:440})
+    expect(await dialog.locator('.device-dialog-body').evaluate(body=>body.scrollHeight>body.clientHeight)).toBe(true)
+    await expect(dialog.getByRole('button',{name:'저장',exact:true})).toBeInViewport({ratio:1})
     await dialog.getByRole('button',{name:'저장',exact:true}).click()
     await expect(dialog).toHaveCount(0)
     await page.setViewportSize({width:1280,height:800})
@@ -130,4 +140,51 @@ test('registers a device, observes independent services, opens a favorite and an
     ssh.close()
     http.close()
   }
+})
+
+
+test('confirms a macro only from the focused layer inside the main window',async ({desktop:{app,page}})=>{
+  const target=createServer((_req,res)=>res.end())
+  target.listen(0,'127.0.0.1')
+  try {
+    await once(target,'listening')
+    const deviceId=await page.evaluate(async port=>{
+      const entry=await window.deviceRail!.save({id:'',name:'로컬 확인 장비',host:'127.0.0.1',port,location:'',description:'',
+        favorite:false,service:{kind:'none'},macros:[{id:crypto.randomUUID(),name:'경로 조회',commands:'pwd'}]})
+      return entry.device.id
+    },(target.address() as AddressInfo).port)
+    await page.getByRole('navigation',{name:'WorkRail 도구'}).getByRole('button',{name:'DeviceRail',exact:true}).click()
+    const run=page.getByRole('button',{name:'로컬 확인 장비 경로 조회 실행',exact:true})
+    const history=()=>page.evaluate(async id=>(await window.deviceRail!.snapshot()).macroState[id]?.runs.length??0,deviceId)
+    const focusedText=()=>app.evaluate(async ({webContents})=>{
+      const focused=webContents.getFocusedWebContents()
+      return focused?.executeJavaScript("document.querySelector('[role=alertdialog]') ? document.activeElement.textContent.trim() : ''")
+    })
+    const press=(keyCode:string)=>app.evaluate(({webContents},key)=>{
+      const view=webContents.getFocusedWebContents()
+      if(!view)throw Error('Expected a focused confirmation view')
+      view.sendInputEvent({type:'keyDown',keyCode:key})
+      view.sendInputEvent({type:'keyUp',keyCode:key})
+    },keyCode)
+    await run.click()
+    await expect.poll(focusedText).toBe('취소')
+    await press('Escape')
+    await expect(run).toBeFocused()
+    expect(await history()).toBe(0)
+    await run.click()
+    await expect.poll(focusedText).toBe('취소')
+    await press('Tab')
+    await expect.poll(focusedText).toBe('실행')
+    await app.evaluate(async ({webContents})=>{
+      const focused=webContents.getFocusedWebContents()!
+      const point=await focused.executeJavaScript(`(() => {
+        const rect=document.activeElement.getBoundingClientRect()
+        return {x:Math.floor(rect.x+rect.width/2),y:Math.floor(rect.y+rect.height/2)}
+      })()`)
+      focused.sendInputEvent({type:'mouseDown',...point,button:'left',clickCount:1})
+      focused.sendInputEvent({type:'mouseUp',...point,button:'left',clickCount:1})
+    })
+    await expect.poll(history).toBe(1)
+    await expect(run).toBeFocused()
+  }finally{target.closeAllConnections();target.close()}
 })

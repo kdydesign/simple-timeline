@@ -211,14 +211,17 @@ it('saves keyboard changes to device alerts independently of favorites and disca
   expect(api.save).toHaveBeenCalledOnce()
 })
 
-it('scopes credentials to one pending run and disables another macro on that device', async () => {
+it('scopes credentials to one pending run and keeps its disabled trigger focusable', async () => {
   const value = snapshot()
   const run: DeviceMacroRun = { id:'r', deviceId:'qa', macroId:'info', deviceName:device.name, host:device.host, port:22,
     macroName:'작업 경로', phase:'login', startedAt:Date.now(), stdout:'', stderr:'', truncated:false }
   value.macroState.qa = { runs: [run] }
   const { api } = setup(value)
   const password = await screen.findByLabelText('비밀번호')
-  expect(screen.getByRole('button', {name:/작업 경로 실행$/})).toBeDisabled()
+  const trigger=screen.getByRole('button', {name:/작업 경로 실행$/})
+  expect(trigger).toHaveAttribute('aria-disabled','true')
+  fireEvent.click(trigger)
+  expect(api.runMacro).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('SSH 계정'), {target:{value:'operator'}})
   fireEvent.change(password, {target:{value:'local-test-only'}})
   fireEvent.click(screen.getByRole('button', {name:'로그인'}))

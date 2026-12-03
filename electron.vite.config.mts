@@ -34,7 +34,13 @@ export default defineConfig({
       externalizeDeps: false,
       outDir: 'out/preload',
       rollupOptions: {
-        input: {index:resolve('src/preload/index.ts'),help:resolve('src/preload/help.ts'),'release-notes':resolve('src/preload/release-notes.ts'),'node-maintenance':resolve('src/preload/node-maintenance.ts')},
+        input: {
+          index: resolve('src/preload/index.ts'),
+          help: resolve('src/preload/help.ts'),
+          'release-notes': resolve('src/preload/release-notes.ts'),
+          'node-maintenance': resolve('src/preload/node-maintenance.ts'),
+          'run-confirmation': resolve('src/preload/run-confirmation.ts'),
+        },
         output: {
           entryFileNames: '[name].cjs',
           format: 'cjs',
@@ -75,7 +81,14 @@ export default defineConfig({
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     build: {
       outDir: resolve('out/renderer'),
-      rollupOptions: { input: {main:resolve('src/renderer/index.html'),help:resolve('src/renderer/help.html'),'release-notes':resolve('src/renderer/release-notes.html')} },
+      rollupOptions: {
+        input: {
+          main: resolve('src/renderer/index.html'),
+          help: resolve('src/renderer/help.html'),
+          'release-notes': resolve('src/renderer/release-notes.html'),
+          'run-confirmation': resolve('src/renderer/run-confirmation.html'),
+        },
+      },
     },
   },
 })

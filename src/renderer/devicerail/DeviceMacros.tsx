@@ -179,7 +179,9 @@ export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
         <button type="button" aria-label={macro.name + ' 삭제'} title={macro.name + ' 삭제'} className="device-icon-button"
           disabled={savingFavorite} onClick={() => remove(macro)}><Trash2 size={14} aria-hidden="true"/></button>
         <button type="button" className="workrail-control workrail-primary" aria-label={device.name + ' ' + macro.name + ' 실행'}
-          disabled={!!pending || sending || macro.requiresStartup} onClick={() => void start(macro)}><Play size={12} aria-hidden="true"/>실행</button>
+          aria-disabled={sending || pending?.macroId === macro.id || undefined}
+          tabIndex={sending || pending?.macroId === macro.id ? -1 : undefined}
+          disabled={Boolean(pending && pending.macroId !== macro.id) || macro.requiresStartup} onClick={() => void start(macro)}><Play size={12} aria-hidden="true"/>실행</button>
         {pending?.macroId === macro.id && (pending.phase === 'host-key' || pending.phase === 'login') &&
           <RunAuth key={pending.id + pending.phase} rail={rail} run={pending}/>}
         {pending?.macroId === macro.id && (pending.phase === 'input' || pending.phase === 'debug-password') &&

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Star } from 'lucide-react'
 import type { DeviceCheck, DeviceMacro, DeviceStartupSelection, RailDevice } from '../../shared/device-rail'
 import { deviceServiceUrlError } from '../../shared/device-validation'
 import { hostError, portError } from '../../shared/termrail-endpoint'
 import { Icon } from '../components/Icon'
+import { StartupFileField } from '../components/StartupFileField'
 import { Select } from '../components/Select'
 import { Switch } from '../components/ui/switch'
 import { DeviceDialog } from './DeviceDialog'
@@ -111,37 +112,48 @@ type MacroAttachment =
 export function MacroEditor({ device, macro, save, close }: {
   device: RailDevice; macro?: DeviceMacro; save: (device: RailDevice, selection?:DeviceStartupSelection) => Promise<void>; close: () => void
 }) {
-  const [name, setName] = useState(macro?.name ?? '')
-  const [commands, setCommands] = useState(macro?.commands ?? '')
+  const [original] = useState(() => ({
+    name: macro?.name ?? '',
+    commands: macro?.commands ?? '',
+    attachment: (macro?.startup ? {kind:'saved', ref:macro.startup}
+      : {kind:macro?.requiresStartup ? 'missing' : 'none'}) satisfies MacroAttachment,
+  }))
+  const [name, setName] = useState(original.name)
+  const [commands, setCommands] = useState(original.commands)
   const [macroId] = useState(() => macro?.id ?? crypto.randomUUID())
   const [editorId] = useState(() => crypto.randomUUID())
-  const [attachment,setAttachment] = useState<MacroAttachment>(() => macro?.startup
-    ? {kind:'saved',ref:macro.startup} : {kind:macro?.requiresStartup ? 'missing' : 'none'})
+  const [attachment,setAttachment] = useState<MacroAttachment>(original.attachment)
+  const dirty = name !== original.name || commands !== original.commands || attachment.kind !== original.attachment.kind
   const fileName = attachment.kind === 'saved' ? attachment.ref.name :
     attachment.kind === 'selected' ? attachment.name : undefined
-  const [picking,setPicking] = useState(false)
+  const [changingFile,setChangingFile] = useState(false)
+  const fileOperation = useRef(false)
   const [pickError,setPickError] = useState('')
   useEffect(() => () => { void window.deviceRail?.finishStartup(editorId).catch(() => {}) },[editorId])
 
-  async function pick() {
-    if (picking || !window.deviceRail) return
-    setPicking(true)
+  async function changeAttachment(action: 'pick' | 'remove') {
+    const api = window.deviceRail
+    if (fileOperation.current || !api) return
+    fileOperation.current = true
+    setChangingFile(true)
     setPickError('')
     try {
-      const selected = await window.deviceRail.pickStartup(device.id,macroId,editorId)
-      if (selected) setAttachment({kind:'selected',name:selected})
-    } catch (error) {setPickError(deviceError(error))}
-    finally {setPicking(false)}
-  }
-  async function remove() {
-    try {
-      if (attachment.kind === 'selected') await window.deviceRail?.finishStartup(editorId)
-      setAttachment({kind:'none'})
-      setPickError('')
-    } catch (error) {setPickError(deviceError(error))}
+      if (action === 'pick') {
+        const selected = await api.pickStartup(device.id,macroId,editorId)
+        if (selected) setAttachment({kind:'selected', name:selected})
+      } else {
+        if (attachment.kind === 'selected') await api.finishStartup(editorId)
+        setAttachment({kind:'none'})
+      }
+    } catch (error) {
+      setPickError(deviceError(error))
+    } finally {
+      fileOperation.current = false
+      setChangingFile(false)
+    }
   }
   async function submit() {
-    if (picking) throw new Error('파일 선택을 마친 뒤 저장하세요.')
+    if (fileOperation.current) throw new Error('파일 선택을 마친 뒤 저장하세요.')
     const next: DeviceMacro = {id:macroId, name:name.trim(), commands}
     if (attachment.kind === 'saved') next.startup = attachment.ref
     if (attachment.kind === 'missing' || attachment.kind === 'selected') next.requiresStartup = true
@@ -149,26 +161,19 @@ export function MacroEditor({ device, macro, save, close }: {
     if (attachment.kind === 'selected') await save({...device,macros},{macroId,editorId})
     else await save({...device,macros})
   }
-  return <DeviceDialog title={macro ? '매크로 수정' : '매크로 추가'} confirm="저장" showCloseButton onSubmit={submit} onClose={close}>
+  return <DeviceDialog title={macro ? '매크로 수정' : '매크로 추가'} confirm="저장" showCloseButton keepOpenOnOutside
+    className="device-macro-editor" discardMessage={dirty ? '저장하지 않은 매크로 변경사항이 있습니다.' : undefined} disabled={changingFile} onSubmit={submit} onClose={close}>
     <section className="device-macro-target" aria-labelledby="device-macro-target-heading">
       <h3 id="device-macro-target-heading">대상 서버</h3>
       <div><strong>{device.name}</strong><span className="device-address device-mono">{endpoint(device.host, device.port)}</span></div>
     </section>
     <label>매크로 이름<input autoFocus required maxLength={256} value={name} onChange={e => setName(e.target.value)}/></label>
-    <section className="device-service-field" aria-labelledby="device-startup-heading">
-      <h3 id="device-startup-heading">시작 파일</h3>
-      <div className="device-startup-controls">
-        <button type="button" className="workrail-control" disabled={picking} onClick={() => void pick()}>
-          {fileName ? '파일 교체' : attachment.kind === 'missing' ? '시작 파일 다시 선택' : '파일 선택'}
-        </button>
-        {fileName && <span>{fileName}</span>}
-        {(attachment.kind !== 'none') && <button type="button" className="workrail-control" disabled={picking} onClick={() => void remove()}>첨부 제거</button>}
-      </div>
-      <small>UTF-8 파일의 첫 줄은 <code># workrail-user: 아이디</code>, 둘째 줄은 <code># workrail-password: 비밀번호</code>입니다.
-        셋째 줄부터 전송한 뒤 셸 명령도 한 줄씩 입력하고 Enter를 보냅니다. <code>sleep 1</code>은 1초 대기하고 <code>sleep1</code>은 그대로 입력합니다.</small>
-      {pickError && <p role="alert" className="device-error">{pickError}</p>}
-    </section>
-    <label>셸 명령<textarea className="device-code-field" rows={7} spellCheck={false} autoCapitalize="none" required={attachment.kind === 'none'} maxLength={65536}
-      value={commands} onChange={e => setCommands(e.target.value)}/></label>
+    <StartupFileField fileName={fileName} missing={attachment.kind === 'missing'} disabled={changingFile} onPick={() => void changeAttachment('pick')} onRemove={() => void changeAttachment('remove')}/>
+    {pickError && <p role="alert" className="device-error">{pickError}</p>}
+    <div className="device-service-field">
+      <label>셸 명령<textarea className="device-code-field" rows={3} spellCheck={false} autoCapitalize="none" required={attachment.kind === 'none'} maxLength={65536}
+        aria-describedby="device-commands-hint" value={commands} onChange={e => setCommands(e.target.value)}/></label>
+      <small id="device-commands-hint">시작 파일이 있으면 이어서 같은 셸에서 실행합니다.</small>
+    </div>
   </DeviceDialog>
 }
