@@ -134,7 +134,8 @@ it('checks registered devices at startup and every 30 seconds until closed; favo
   }
 })
 
-it('sends only confirmed device incidents, combining results per device, honoring mute and retaining sent claims on restart', async () => {
+// This integration case probes loopback servers and commits multiple incident rounds across a real database reopen.
+it('sends only confirmed device incidents, combining results per device, honoring mute and retaining sent claims on restart', {timeout: process.platform === 'win32' ? 15000 : 5000}, async () => {
   const profile = mkdtempSync(join(tmpdir(), 'workrail-device-alert-'))
   let muted = true
   let sshOk = false

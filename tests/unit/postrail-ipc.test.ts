@@ -320,7 +320,8 @@ describe('PostRail IPC', () => {
     expect(calls.filter(url=>url===qa.loginUrl)).toHaveLength(2)
   })
 
-  it('binds a repeat to its starting connection and retires both directions of a TLS policy change', async () => {
+  // Several sequential request runs and TLS policy edits each commit to the on-disk fixture.
+  it('binds a repeat to its starting connection and retires both directions of a TLS policy change', {timeout: process.platform === 'win32' ? 15000 : 5000}, async () => {
     const input = await setup()
     const {environments:[env]} = await invoke('read') as PrLibrary
     const saved = await invoke('mutate', {type:'env.save', environment:{...env,id:'',name:'QA'}}) as PrLibrary
