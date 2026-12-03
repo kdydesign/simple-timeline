@@ -254,7 +254,10 @@ it('keeps one mutation pending across menu navigation and reflects busy and unkn
   let finish!: (value: NodeManagementResult) => void
   fixture.api.install.mockImplementation(() => new Promise(resolve => { finish = resolve }))
   render(<App initialTool="node" api={memoryApi().api} />)
-  fireEvent.click(await within(node()).findByRole('button', { name: '25.2.0 설치' }))
+  const install = await within(node()).findByRole('button', { name: '25.2.0 설치' })
+  await waitFor(() => expect(install).toBeEnabled())
+  fireEvent.click(install)
+  expect(fixture.api.install).toHaveBeenCalledWith('25.2.0')
   expect(within(installed()).getByRole('button', { name: '22.20.0 사용' })).toBeDisabled()
   fireEvent.click(dock('Home'))
   act(() => fixture.emit({ busy: { kind: 'install', version: '25.2.0', phase: 'waiting' } }))
