@@ -197,12 +197,12 @@ button:disabled { box-shadow: none; }
   initial-value: transparent;
 }
 :where(main, .gantt-body, .calendar, .editor, .project-scroll, .floating-popover, .select-popover,
-  .sharing-settings-scroll, .day-dialog, .confirm, .gantt-horizontal, .pr-scroll) {
+  .sharing-settings-scroll, .day-dialog, .confirm, .gantt-horizontal, .pr-scroll, .planrail-scroll) {
   --scroll-thumb-color: transparent;
   transition: --scroll-thumb-color 180ms ease;
 }
 :where(main, .gantt-body, .calendar, .editor, .project-scroll, .floating-popover, .select-popover,
-  .sharing-settings-scroll, .day-dialog, .confirm, .gantt-horizontal, .pr-scroll):is(:hover, :focus-within),
+  .sharing-settings-scroll, .day-dialog, .confirm, .gantt-horizontal, .pr-scroll, .planrail-scroll):is(:hover, :focus-within),
 .gantt:is(:hover, :focus-within) .gantt-horizontal { --scroll-thumb-color: rgba(180, 196, 210, .42); }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
@@ -221,7 +221,7 @@ button:disabled { box-shadow: none; }
 .horizontal-scrollbar:active::-webkit-slider-thumb { background: rgba(180, 196, 210, .68); }
 @media (prefers-reduced-motion: reduce) {
   :where(main, .gantt-body, .calendar, .editor, .project-scroll, .floating-popover, .select-popover,
-    .sharing-settings-scroll, .day-dialog, .confirm, .gantt-horizontal, .pr-scroll) { transition: none; }
+    .sharing-settings-scroll, .day-dialog, .confirm, .gantt-horizontal, .pr-scroll, .planrail-scroll) { transition: none; }
 }
 @media (forced-colors: active) {
   *::-webkit-scrollbar-thumb, *::-webkit-scrollbar-thumb:active { background-color: ButtonText; }

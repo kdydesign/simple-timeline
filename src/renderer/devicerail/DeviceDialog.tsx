@@ -53,7 +53,7 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
     <Dialog.Portal>
       <Dialog.Overlay className="workrail-dialog-overlay"
         onPointerDown={keepOpenOnOutside ? event => event.preventDefault() : undefined}/>
-      <Dialog.Content className={'workrail-dialog glass-popup device-dialog' + (className ? ' ' + className : '')} aria-describedby={undefined}
+      <Dialog.Content data-slot="dialog-content" className={'workrail-dialog glass-popup device-dialog' + (className ? ' ' + className : '')} aria-describedby={undefined}
         onPointerDownOutside={keepOpenOnOutside ? event => event.preventDefault() : undefined}
         onCloseAutoFocus={event => {
           event.preventDefault()
@@ -68,7 +68,7 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
           </Dialog.Close>}
         </div>
         <form className="glass-popup-form" noValidate={!!validate} onSubmit={submit}>
-          <div className="glass-popup-body device-dialog-body">
+          <div className="glass-popup-body device-dialog-body planrail-scroll">
             <fieldset disabled={busy}>{children}</fieldset>
           </div>
           {error && <p role="alert" className="device-error">{error}</p>}

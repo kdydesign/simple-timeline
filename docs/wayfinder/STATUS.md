@@ -1,5 +1,7 @@
 # 진행 상태
 
+2026-12-03 **WorkRail 1.8.1 · 제품 서비스 편집과 상태 표시.** 장비 편집기는 서비스별 입력·알림·제거를 같은 행에 배치한다. DeviceRail과 Home은 정상·비정상 건수를 함께 표시하고 Home에서 서비스별 결과를 확인할 수 있다. [작업 범위와 인수 기준](../superpowers/plans/2026-12-03-devicerail-service-presentation.md) · [사용 안내](../release/user-guide.md#devicerail에서-장비-확인하기)
+
 2026-12-03 **WorkRail 1.8.0 · DeviceRail 다중 서비스 구현.** 장비별로 이름 있는 TCP·HTTP(S) 검사와 개별 알림을 등록할 수 있다. DeviceRail과 Home 모두 A 요약표를 사용하고 Home은 PlanRail·Node·PostRail·DeviceRail 순서로 한 줄의 가로 폭을 2:2:2.5:3.5로 나눈다. 1.7.0 장비 알림은 SSH와 기존 서비스에 이어받는다. DeviceRail과 TermRail 창은 PostRail의 팝업 스타일을 사용한다. [설계·이전 규칙](../superpowers/specs/2026-12-03-devicerail-named-services.md) · [Home 네 위젯](../design/mockups/home-1.8-widgets.png) · [구현·검증](../implementation/2026-12-03-devicerail-services.md)
 
 2026-12-03 **WorkRail 1.7.0 · DeviceRail 매크로 창.** 추가·수정 창은 배경 클릭 시 초안을 유지하고 변경을 버릴 때 확인한다. 시작 파일 안내는 TermRail과 공유하며, 실행은 앱 안에서 대상 서버와 매크로를 확인한다. [설계·시안](../superpowers/specs/2026-12-03-devicerail-macro-dialogs.md) · [구현·검증](../superpowers/plans/2026-12-03-devicerail-macro-dialogs.md)

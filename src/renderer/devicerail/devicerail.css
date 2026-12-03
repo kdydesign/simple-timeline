@@ -219,15 +219,15 @@
 }
 .device-code[data-empty="true"] { color: var(--muted); }
 .device-favorites-list { list-style: none; padding: 0; margin: 0; }
-.device-favorites-list li {
-  display: flex;
-  flex-wrap: wrap;
+.device-favorites-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 3px 5px;
   border-top: 1px solid var(--border);
   padding: 4px 0;
 }
-.device-widget-name { flex: 1 1 2em; font-size: 13px; }
+.device-widget-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .device-widget-name:hover:enabled { background: transparent; color: var(--accent); text-decoration: underline; }
 .device-widget .device-widget-total { margin-top: 5px; color: var(--muted); font-size: 11px; }
 .device-widget-ssh { margin-inline-start: auto; }
@@ -250,7 +250,6 @@
 .device-dialog :is(.reminder-fields, .reminder-options) { margin-top: 0; }
 .device-dialog .reminder-options label { color: var(--text); }
 .device-dialog textarea { resize: vertical; min-height: 55px; }
-.device-dialog .device-input-pair { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; }
 .device-macro-target {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

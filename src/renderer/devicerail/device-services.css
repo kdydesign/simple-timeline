@@ -1,33 +1,23 @@
 .device-detail .device-observations { grid-template-columns: minmax(0, 1fr); }
-.device-service-results, .device-service-row {
+.device-service-results {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 7px;
 }
-.device-service-results header, .device-service-editor header, .device-service-options {
+.device-service-results header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 .device-service-results header { padding: 10px; }
-.device-service-results h4, .device-service-editor h3 { margin: 0; font-size: 13px; }
+.device-service-results h4 { margin: 0; font-size: 13px; }
 .device-service-results table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
 .device-service-results :is(th, td) { text-align: start; vertical-align: top; overflow-wrap: anywhere; border-top: 1px solid var(--border); padding: 6px; }
 .device-service-results th:nth-child(2) { width: 27%; }
 .device-service-results th:nth-child(4) { width: 3em; }
 .device-service-results small { display: block; color: var(--muted); }
 .device-alert-off { color: var(--muted); }
-.device-service-editor, .device-service-row { display: grid; gap: 8px; }
-.device-service-row { padding: 10px; background: var(--subtle); }
-.device-service-inputs { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
-.device-service-options label { min-width: 0; }
-.device-dialog.workrail-dialog.device-named-editor { width: min(610px, calc(100vw - 32px)); }
-.device-widget .device-favorites-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; }
-.device-widget-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 460px) {
-  .device-service-inputs { grid-template-columns: minmax(0, 1fr); }
-}
 .device-observations .device-observation { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .device-observations .device-observation-state { margin: 0; }
 .device-observations .device-observation-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; }

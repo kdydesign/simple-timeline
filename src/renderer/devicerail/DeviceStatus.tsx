@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { deviceServices, type DeviceObservation, type DeviceHealth, type RailDevice } from '../../shared/device-rail'
+import './service-summary.css'
 
 const staleAfterMs = 90_000
 const stateLabels = { unknown: '미확인', ok: '가능', failed: '불가', unconfigured: '미설정' } as const
@@ -44,20 +45,26 @@ export function serviceObservation(health: DeviceHealth | undefined, id: string)
   return health?.services ? health.services[id] : id === 'legacy' ? health?.service : undefined
 }
 
+export function serviceState(result: DeviceObservation | undefined, now: number) {
+  if (result?.state === 'failed') return 'failed'
+  if (result?.state !== 'ok' || result.checkedAt === null) return 'unknown'
+  return now - result.checkedAt >= staleAfterMs ? 'stale' : 'ok'
+}
+
 export function ServiceSummary({device, health, now}: {device: RailDevice; health?: DeviceHealth; now: number}) {
   const services = deviceServices(device)
+  if (!services.length) return <span className="device-service-summary">서비스 미등록</span>
+
   const counts = { failed: 0, unknown: 0, stale: 0, ok: 0 }
-  for (const service of services) {
-    const result = serviceObservation(health, service.id)
-    if (result?.state === 'failed') counts.failed++
-    else if (!result || result.state !== 'ok' || result.checkedAt === null) counts.unknown++
-    else if (now - result.checkedAt >= staleAfterMs) counts.stale++
-    else counts.ok++
-  }
-  const total = services.length
-  const [label, count] = counts.failed ? ['장애', counts.failed] : counts.unknown ? ['미확인', counts.unknown] :
-    counts.stale ? ['오래됨', counts.stale] : ['정상', total]
-  return <span className="device-status" data-tone={counts.failed ? 'bad' : total && counts.ok === total ? 'ok' : 'unknown'}>
-    {total ? label + ' ' + count + ' / ' + total : '서비스 미등록'}
+  for (const service of services) counts[serviceState(serviceObservation(health, service.id), now)]++
+  return <span className="device-service-summary">
+    <span data-tone={counts.ok ? 'ok' : undefined}>정상 {counts.ok}</span>
+    {' / '}
+    <span data-tone={counts.failed ? 'bad' : undefined}>비정상 {counts.failed}</span>
+    {(counts.unknown > 0 || counts.stale > 0) && <small>
+      {counts.unknown > 0 && '미확인 ' + counts.unknown}
+      {counts.unknown > 0 && counts.stale > 0 && ' · '}
+      {counts.stale > 0 && '오래됨 ' + counts.stale}
+    </small>}
   </span>
 }

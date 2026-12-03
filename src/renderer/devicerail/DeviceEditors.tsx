@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Star } from 'lucide-react'
 import { deviceServices, type NamedDeviceService, type DeviceMacro, type DeviceStartupSelection, type RailDevice } from '../../shared/device-rail'
 import { deviceServiceUrlError } from '../../shared/device-validation'
 import { hostError, portError } from '../../shared/termrail-endpoint'
-import { Icon } from '../components/Icon'
+import { Icon, IconButton } from '../components/Icon'
 import { StartupFileField } from '../components/StartupFileField'
 import { Select } from '../components/Select'
 import { Switch } from '../components/ui/switch'
 import { DeviceDialog } from './DeviceDialog'
 import { endpoint } from './DeviceMacros'
 import { deviceError } from './useDeviceRail'
+import './device-editor.css'
 
 const blank: RailDevice = { id:'', name:'', host:'', port:22, location:'', description:'', favorite:false, service:{kind:'none'}, macros:[] }
 const serviceOptions = [
@@ -29,6 +30,29 @@ export function DeviceEditor({ device = blank, save, close }: {
     port: check.kind === 'tcp' ? String(check.port) : '', alertsEnabled,
   })))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const addButton = useRef<HTMLButtonElement>(null)
+  const focusRow = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const id = focusRow.current
+    if (!id) return
+    focusRow.current = null
+    const input = addButton.current?.form?.elements.namedItem(id + '-name')
+    if (input instanceof HTMLInputElement) {
+      input.focus()
+      input.closest('.device-service-row')?.scrollIntoView?.({block: 'nearest'})
+    }
+  }, [rows])
+
+  function addService() {
+    const id = crypto.randomUUID()
+    focusRow.current = id
+    setRows(current => [...current, {id, name: '', kind: 'tcp', port: '', url: '', alertsEnabled: false}])
+  }
+  function removeService(index: number) {
+    focusRow.current = (rows[index + 1] ?? rows[index - 1])?.id ?? null
+    if (!focusRow.current) addButton.current?.focus()
+    setRows(current => current.filter(row => row.id !== rows[index].id))
+  }
   function updateRow(id: string, patch: Partial<ServiceDraft>) {
     setRows(current => current.map(row => row.id === id ? {...row, ...patch} : row))
   }
@@ -78,52 +102,59 @@ export function DeviceEditor({ device = blank, save, close }: {
       location: device.location, macros: device.macros, service: {kind:'none'}, services})
   }
   return <DeviceDialog title={device.id ? '장비 수정' : '장비 등록'} confirm="저장" showCloseButton className="device-named-editor" keepOpenOnOutside={!device.id} validate={validate} onSubmit={submit} onClose={close}>
-    <div><label>장비 이름<input autoFocus maxLength={256} {...attrs('name', draft.name, name => update({name}))}/></label>{error('name')}</div>
-    <div className="device-input-pair">
+    <div className="device-editor-identity">
+      <div><label>장비 이름<input autoFocus maxLength={256} {...attrs('name', draft.name, name => update({name}))}/></label>{error('name')}</div>
       <div><label>SSH 주소<input autoCapitalize="none" spellCheck={false} maxLength={253} {...attrs('host', draft.host, host => update({host}))}/></label>{error('host')}</div>
       <div><label>SSH 포트<input inputMode="numeric" {...attrs('sshPort', sshPort, setSshPort)}/></label>{error('sshPort')}</div>
     </div>
-    <div className="reminder-options">
+    <div className="device-editor-switches reminder-options">
       <label htmlFor="device-alerts-enabled"><Icon name="bell"/>
         <Switch className="reminder-switch" id="device-alerts-enabled" checked={draft.alertsEnabled}
           onCheckedChange={alertsEnabled => update({ alertsEnabled })}/>SSH 이상 알림
       </label>
-    </div>
-    <label>설명<textarea rows={2} maxLength={16384} value={draft.description} onChange={e => update({description:e.target.value})}/></label>
-    <section className="device-service-editor" aria-label="제품 서비스">
-      <header><h3>제품 서비스</h3><button type="button" className="workrail-control" onClick={() => setRows(current => [...current,
-        {id: crypto.randomUUID(), name: '', kind: 'tcp', port: '', url: '', alertsEnabled: false}])}>서비스 추가</button></header>
-      {!rows.length && <small className="workrail-muted">등록한 서비스가 없습니다.</small>}
-      {rows.map((row, index) => <div key={row.id} className="device-service-row" role="group" aria-label={'서비스 ' + (index + 1)}>
-        <div className="device-service-inputs">
-          <div><label>서비스 이름<input maxLength={256} {...attrs(row.id + '-name', row.name, name => updateRow(row.id, {name}))}/></label>
-            {error(row.id + '-name')}</div>
-          <div><label htmlFor={row.id + '-kind'}>검사 방식</label>
-            <Select id={row.id + '-kind'} label="검사 방식" value={row.kind} options={serviceOptions}
-              onChange={kind => {
-                updateRow(row.id, {kind: kind as ServiceDraft['kind']})
-                setErrors(previous => ({...previous, [row.id + '-target']: ''}))
-              }}/></div>
-          <div>{row.kind === 'http' ? <label>상태 URL<input type="url" autoCapitalize="none" spellCheck={false} maxLength={8192}
-            {...attrs(row.id + '-target', row.url, url => updateRow(row.id, {url}))}/></label> :
-            <label>제품 포트<input inputMode="numeric" {...attrs(row.id + '-target', row.port, port => updateRow(row.id, {port}))}/></label>}
-            {error(row.id + '-target')}</div>
-        </div>
-        {row.kind === 'tcp' && draft.host && <small className="device-mono">TCP · {draft.host}</small>}
-        <div className="device-service-options reminder-options">
-          <label htmlFor={row.id + '-alerts'}><Icon name="bell"/><Switch className="reminder-switch" id={row.id + '-alerts'}
-            checked={row.alertsEnabled} onCheckedChange={alertsEnabled => updateRow(row.id, {alertsEnabled})}/>이 서비스 이상 알림</label>
-          <button type="button" className="workrail-control" aria-label={(row.name.trim() || '서비스 ' + (index + 1)) + ' 제거'}
-            onClick={() => setRows(current => current.filter(item => item.id !== row.id))}>제거</button>
-        </div>
-      </div>)}
-    </section>
-    <div className="reminder-options">
       <label htmlFor="device-favorite"><Star className="icon" aria-hidden="true" color={favoriteColor} fill={favoriteColor ?? 'none'}/>
         <Switch className="reminder-switch" id="device-favorite" checked={draft.favorite}
           onCheckedChange={favorite => update({ favorite })}/>즐겨찾기
       </label>
     </div>
+    <label>설명<textarea rows={2} maxLength={16384} value={draft.description} onChange={e => update({description:e.target.value})}/></label>
+    <section className="device-service-editor" aria-label="제품 서비스">
+      <div className="device-service-heading">
+        <h3>제품 서비스 <small>{rows.length}개</small></h3>
+        <button type="button" ref={addButton} className="workrail-control" onClick={addService}><Icon name="plus"/>서비스 추가</button>
+      </div>
+      {rows.length === 0 ? <small className="workrail-muted">등록한 서비스가 없습니다.</small> : <>
+        <div className="device-service-grid planrail-scroll">
+          <div className="device-service-headings" aria-hidden="true">
+            <span>서비스 이름</span><span>검사 방식</span><span>제품 포트 / 상태 URL</span><span>이상 알림</span><span>제거</span>
+          </div>
+          {rows.map((row, index) => <div key={row.id} className="device-service-row" role="group" aria-label={'서비스 ' + (index + 1)}>
+            <div><input aria-label="서비스 이름" placeholder="서비스 이름" maxLength={256}
+              {...attrs(row.id + '-name', row.name, name => updateRow(row.id, {name}))}/>
+              {error(row.id + '-name')}</div>
+            <Select id={row.id + '-kind'} label="검사 방식" value={row.kind} options={serviceOptions} escapeClipping
+              onChange={kind => {
+                updateRow(row.id, {kind: kind as ServiceDraft['kind']})
+                setErrors(previous => ({...previous, [row.id + '-target']: ''}))
+              }}/>
+            <div className="device-service-target">
+              {row.kind === 'http' ? <input type="url" aria-label="상태 URL" placeholder="https://" autoCapitalize="none" spellCheck={false} maxLength={8192}
+                {...attrs(row.id + '-target', row.url, url => updateRow(row.id, {url}))}/> :
+                <input aria-label="제품 포트" placeholder="포트" inputMode="numeric"
+                  {...attrs(row.id + '-target', row.port, port => updateRow(row.id, {port}))}/>}
+              {error(row.id + '-target')}
+            </div>
+            <div className="device-service-alert reminder-options">
+              <Switch className="reminder-switch" aria-label="이 서비스 이상 알림" checked={row.alertsEnabled}
+                onCheckedChange={alertsEnabled => updateRow(row.id, {alertsEnabled})}/>
+            </div>
+            <IconButton icon="trash" className="device-service-remove" label={(row.name.trim() || '서비스 ' + (index + 1)) + ' 제거'}
+              onClick={() => removeService(index)}/>
+          </div>)}
+        </div>
+        {draft.host && rows.some(row => row.kind === 'tcp') && <small className="workrail-muted">TCP 검사 호스트 <span className="device-mono">{draft.host}</span></small>}
+      </>}
+    </section>
   </DeviceDialog>
 }
 

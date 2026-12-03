@@ -64,6 +64,12 @@ test('registers a device, observes independent services, opens a favorite and an
     })
     await expect.poll(status).toEqual(['ok','failed','ok'])
     const serverRow=page.getByRole('table',{name:'등록 장비'}).getByRole('row',{name:new RegExp(name)})
+    await expect(serverRow).toContainText('정상 1 / 비정상 1')
+    const okColor = await serverRow.getByText('가능',{exact:true}).evaluate(element => getComputedStyle(element).color)
+    const failedColor = await page.getByRole('table',{name:'제품 서비스 검사'}).getByText('장애',{exact:true})
+      .evaluate(element => getComputedStyle(element).color)
+    await expect(serverRow.getByText('정상 1',{exact:true})).toHaveCSS('color', okColor)
+    await expect(serverRow.getByText('비정상 1',{exact:true})).toHaveCSS('color', failedColor)
     const star=serverRow.getByRole('button',{name:/즐겨찾기 해제/})
     await expect(star).toHaveAttribute('aria-pressed','true')
     const icon=star.locator('svg')
@@ -135,8 +141,18 @@ test('registers a device, observes independent services, opens a favorite and an
     const postLink = page.getByRole('button',{name:'PostRail 열기',exact:true})
     await expect(openLink).toHaveCSS('font-size', await postLink.evaluate(link => getComputedStyle(link).fontSize))
     const serverLink = (await widget.getByRole('button',{name,exact:true}).boundingBox())!
+    const summary = widget.getByRole('button',{name:/정상 2 \/ 비정상 0/})
+    const mutedColor = await widget.locator('.device-widget-total').evaluate(element => getComputedStyle(element).color)
+    await expect(summary.getByText('비정상 0',{exact:true})).toHaveCSS('color', mutedColor)
+    await summary.hover()
+    const tip = page.getByRole('tooltip')
+    await expect(tip).toBeInViewport({ratio:1})
+    await expect(tip.getByRole('listitem').first()).toContainText('HTTP 204')
+    await expect(tip.getByRole('listitem').last()).toContainText('제품 포트 연결')
+    await page.keyboard.press('Escape')
+    await expect(tip).toHaveCount(0)
     const statusesAndAction = [
-      widget.getByText('SSH 가능', {exact:true}), widget.getByText('정상 2 / 2', {exact:true}),
+      widget.getByText('SSH 가능', {exact:true}), summary,
       widget.getByRole('button', {name:name+' SSH 열기', exact:true}),
     ]
     for (const item of statusesAndAction) {
@@ -153,10 +169,40 @@ test('registers a device, observes independent services, opens a favorite and an
     await page.getByRole('button',{name:'다시 검사',exact:true}).click()
     await expect.poll(status).toEqual(['ok','failed','ok'])
     await dock.getByRole('button',{name:'Home',exact:true}).click()
+    await widget.getByRole('button',{name:/정상 1 \/ 비정상 1/}).focus()
+    await expect(tip).toContainText('HTTP 503')
+    await page.keyboard.press('Tab')
+    await expect(tip).toHaveCount(0)
     await widget.getByRole('button',{name:name+' SSH 열기',exact:true}).click()
     await expect(dock.getByRole('button',{name:'TermRail',exact:true})).toHaveAttribute('aria-current','page')
     await expect(page.getByRole('tab',{name:new RegExp(name)})).toBeVisible()
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('workrail.termrail.v1') ?? '{"profiles":[]}').profiles)).toHaveLength(0)
+
+    await page.evaluate(async name => {
+      const rail = window.deviceRail!
+      const device = (await rail.snapshot()).devices.find(item => item.name === name)!
+      const tcp = device.services!.find(service => service.check.kind === 'tcp')!
+      const extra = Array.from({length:8}, (_, index) => ({...tcp, id:crypto.randomUUID(), name:'추가 포트 ' + (index + 1)}))
+      await rail.save({...device, name:'검증 장비 ' + '긴 서버 이름 '.repeat(12).trim(), services:[...device.services!, ...extra]})
+    }, name)
+    await dock.getByRole('button',{name:'Home',exact:true}).click()
+    await page.reload()
+    const manyChecks = widget.getByRole('button',{name:/정상 \d+ \/ 비정상/})
+    const favoriteName = widget.getByRole('button',{name:/^검증 장비 긴 서버 이름/}).first()
+    await expect(favoriteName).toHaveCSS('text-overflow','ellipsis')
+    const nameBox = (await favoriteName.boundingBox())!
+    const countsBox = (await manyChecks.boundingBox())!
+    expect(nameBox.y).toBeLessThan(countsBox.y + countsBox.height)
+    expect(nameBox.y + nameBox.height).toBeGreaterThan(countsBox.y)
+    await manyChecks.focus()
+    const finalCheck = page.locator('.device-service-tip > ul > li').last()
+    await expect(finalCheck).toContainText('추가 포트 8')
+    await expect(finalCheck).not.toBeInViewport()
+    await manyChecks.press('End')
+    await expect(finalCheck).toBeInViewport({ratio:1})
+    await expect(manyChecks).toBeFocused()
+    await manyChecks.press('Escape')
+    await expect(tip).toHaveCount(0)
   } finally {
     for(const c of clients)c.end()
     http.closeAllConnections()

@@ -9,7 +9,7 @@ it('shows separate observations, stale times and unconfigured services and opens
   const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   const list = within(await screen.findByRole('table', { name: '등록 장비' }))
   expect(home.getByText('SSH 가능')).toBeVisible()
-  expect(home.getByText('장애 1 / 1')).toBeVisible()
+  expect(home.getByRole('button', {name:/정상 0 \/ 비정상 1/})).toBeVisible()
   expect(home.getByText('오래됨')).toBeVisible()
   expect(home.queryByText('대기 장비')).toBeNull()
   fireEvent.click(list.getByRole('button', { name: '대기 장비' }))
@@ -416,7 +416,10 @@ it('summarizes named services by device and shows each failing reason and alert 
   value.health.qa.services = {api:observation('ok'), queue:{...observation('failed'), message:'연결 거부'}}
   const {changed} = setup(value)
   const home = within(screen.getByRole('region', {name:'DeviceRail 즐겨찾기'}))
-  expect(await home.findByText('장애 1 / 2')).toBeVisible()
+  expect(await home.findByRole('button', {name:/정상 1 \/ 비정상 1/})).toBeVisible()
+  const list = within(screen.getByRole('table', {name:'등록 장비'}))
+  expect(list.getByRole('row', {name:/검증 API/})).toHaveTextContent('정상 1 / 비정상 1')
+  expect(screen.getByRole('region', {name:'제품 서비스 검사 결과'})).toHaveTextContent('정상 1 / 비정상 1')
   const detail = within(screen.getByRole('table', {name:'제품 서비스 검사'}))
   const api = within(detail.getByRole('row', {name:/제품 API/}))
   expect(api.getByText('정상')).toBeVisible()
@@ -426,8 +429,47 @@ it('summarizes named services by device and shows each failing reason and alert 
   expect(queue.getByRole('img', {name:'작업 큐 이상 알림 꺼짐'})).toBeVisible()
   value.health.qa.services.queue = observation('ok', Date.now() - 95_000)
   changed()
-  expect(await home.findByText('오래됨 1 / 2')).toBeVisible()
+  expect(await home.findByRole('button', {name:/정상 1 \/ 비정상 0.*오래됨 1/})).toBeVisible()
   value.health.qa.services.queue = observation('unknown', null)
   changed()
-  expect(await home.findByText('미확인 1 / 2')).toBeVisible()
+  expect(await home.findByRole('button', {name:/정상 1 \/ 비정상 0.*미확인 1/})).toBeVisible()
+})
+
+it('shows the configured checks in order from the favorite summary on hover and keyboard focus', async () => {
+  const value = snapshot()
+  value.devices[0].services = [
+    {id:'web', name:'웹 상태', check:{kind:'http', url:'https://qa.example/status'}, alertsEnabled:false},
+    {id:'api', name:'제품 API', check:{kind:'tcp', port:5000}, alertsEnabled:false},
+    {id:'old', name:'이전 결과', check:{kind:'tcp', port:5001}, alertsEnabled:false},
+    {id:'pending', name:'대기 포트', check:{kind:'tcp', port:5002}, alertsEnabled:false},
+  ]
+  value.health.qa.services = {api:observation('ok'), web:{...observation('failed'), message:'HTTP 503'},
+    old:observation('ok', Date.now() - 95_000)}
+  value.devices[1].favorite = true
+  setup(value)
+  const user = userEvent.setup()
+  const home = within(screen.getByRole('region', {name:'DeviceRail 즐겨찾기'}))
+  const trigger = await home.findByRole('button', {name:/정상 1 \/ 비정상 1.*미확인 1.*오래됨 1/})
+  expect(home.getByText('서비스 미등록')).toBeVisible()
+  expect(home.queryByRole('button', {name:/서비스 미등록/})).toBeNull()
+  await user.hover(trigger)
+  const tip = await screen.findByRole('tooltip')
+  expect(trigger).toHaveAttribute('aria-describedby', tip.id)
+  const rows = within(tip).getAllByRole('listitem')
+  expect(rows).toHaveLength(4)
+  expect(rows[0]).toHaveTextContent(/웹 상태.*https:\/\/qa.example\/status.*비정상.*HTTP 503/)
+  expect(rows[1]).toHaveTextContent(/제품 API.*TCP.*5000.*정상/)
+  expect(rows[2]).toHaveTextContent(/이전 결과.*오래됨/)
+  expect(rows[3]).toHaveTextContent(/대기 포트.*미확인/)
+  await user.unhover(trigger)
+  await user.tab()
+  expect(home.getByRole('button', {name:'검증 API'})).toHaveFocus()
+  await user.tab()
+  expect(trigger).toHaveFocus()
+  expect(await screen.findByRole('tooltip')).toBeVisible()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  expect(trigger).toHaveFocus()
+  await user.tab()
+  expect(home.getByRole('button', {name:'검증 API SSH 열기'})).toHaveFocus()
 })

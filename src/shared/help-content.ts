@@ -331,22 +331,22 @@ export const helpArticles:HelpArticle[]=[
   {title:'설치된 Node 버전을 확인합니다',text:'Node 작업에는 선택한 환경의 설치 버전이 다섯 개까지 보이며 현재 사용 중인 버전이 맨 위에 표시됩니다. 오른쪽 아래 NodeRail 열기를 누르세요. 같은 환경의 NodeRail 설치된 버전 목록으로 이동하며 목록 제목에 키보드 포커스가 놓입니다. 다른 버전으로 전환하려면 해당 행에서 사용을 누르세요.'},
   {title:'개발 환경 폴더와 작업 상태를 확인합니다',text:'내 개발 환경의 폴더 버튼을 누르면 선택한 Windows nvm의 버전 저장 위치 또는 실행 중인 WSL 기본 사용자의 nodenv 루트가 열립니다. 버전 전환 중에는 Node 작업 위젯에서 진행 상태와 결과를 확인하세요.'},
   {title:'PostRail 즐겨찾기를 실행합니다',text:'저장한 요청에 별을 켜면 그룹과 요청 순서로 최대 다섯 개가 보입니다. 위젯에서 환경을 확인하고 실행을 누르세요. 반복으로 저장한 POST는 반복 보내기를 켜고 횟수를 바꿀 수 있습니다. 결과 보기에서 PostRail의 응답을 엽니다.'},
-  {title:'즐겨찾는 서버를 확인합니다',text:'DeviceRail 즐겨찾기에서 서버 다섯 대까지 표시합니다. 한 줄에서 서버 이름, SSH 상태, 서비스 장애 수와 SSH 열기 버튼을 확인하세요. 서버 이름은 해당 서버 상세를 열고 SSH 열기는 TermRail에서 연결합니다. 오른쪽 아래의 DeviceRail 열기를 누르면 전체 목록으로 이동합니다.'},
+  {title:'즐겨찾는 서버를 확인합니다',text:'DeviceRail 즐겨찾기에서 서버 다섯 대까지 표시합니다. 한 줄에서 서버 이름, SSH 상태, 정상·비정상 서비스 수와 SSH 열기 버튼을 확인하세요. 서버 이름은 해당 서버 상세를 열고 SSH 열기는 TermRail에서 연결합니다. 오른쪽 아래의 DeviceRail 열기를 누르면 전체 목록으로 이동합니다.'},
  ],related:['home-today','home-node','home-requests','device-favorites','app-overview','node-management','workrail-start']},
  ...homeTasks,
  {
   id:'device-favorites', menu:'home', section:'기본 사용법', title:'Home에서 즐겨찾는 장비 보기',
-  image:{width:426,file:'device-favorites.png',alt:'DeviceRail 즐겨찾기에 검증 장비의 SSH 가능과 서비스 정상 2 / 2가 표시되고 오른쪽 아래에 DeviceRail 열기가 있는 모습',caption:'웹 상태와 제품 포트 연결이 모두 정상인 즐겨찾기',points:[]},
+  image:{width:426,file:'device-favorites.png',alt:'DeviceRail 즐겨찾기에 검증 장비의 SSH 가능과 서비스 정상 2 / 비정상 0이 표시되고 오른쪽 아래에 DeviceRail 열기가 있는 모습',caption:'웹 상태와 제품 포트 연결이 모두 정상인 즐겨찾기',points:[]},
   intro:'자주 확인하는 장비를 즐겨찾기에 추가하면 Home에서 서버별 SSH 상태와 서비스 요약을 볼 수 있습니다.',
   steps:[
    {title:'장비를 즐겨찾기에 추가합니다',text:'DeviceRail 서버 목록에서 이름 왼쪽의 별을 누르세요. 노란 별을 다시 누르면 즐겨찾기에서 빠집니다. 장비 등록·수정 창에서도 즐겨찾기 스위치를 바꿀 수 있습니다.'},
-   {title:'SSH 상태와 서비스 요약을 확인합니다',text:'Home의 DeviceRail 즐겨찾기는 목록 순서로 다섯 대까지 표시합니다. 장애가 있는 서버에서는 서비스 장애 수와 전체 서비스 수를 확인할 수 있습니다. 서비스가 없으면 미등록으로 표시됩니다. 한 서버에서 여러 검사가 실패해도 점검 필요 대수에는 한 대로 표시됩니다.'},
+   {title:'SSH 상태와 서비스 요약을 확인합니다',text:'Home의 DeviceRail 즐겨찾기는 목록 순서로 다섯 대까지 표시합니다. 정상·비정상 건수에 마우스를 올리거나 Tab 키로 이동하면 등록 순서대로 각 서비스의 검사 대상과 결과를 볼 수 있습니다. Esc 키로 툴팁을 닫을 수 있습니다. 서비스가 없으면 미등록으로 표시됩니다. 한 서버에서 여러 검사가 실패해도 점검 필요 대수에는 한 대로 표시됩니다.'},
    {title:'장비 상세를 엽니다',text:'서버 이름을 누르면 DeviceRail에서 해당 서버의 마지막 검사 시각과 결과를 볼 수 있습니다. SSH 열기는 해당 서버에 TermRail로 연결합니다. 위젯 하단의 DeviceRail 열기는 전체 목록을 엽니다.'},
   ], related:['device-status','workrail-home'],
  },
  {
   id:'device-status', menu:'devicerail', section:'시작하기', title:'장비 등록과 상태 확인',
-  image:{file:'device-status.png',alt:'등록 장비 표에 SSH 가능·장애 1 / 2가 표시되고 오른쪽 상세에 HTTP 503이 보이는 화면',caption:'제품 포트 연결은 정상이고 웹 상태가 HTTP 503을 반환한 장비',points:[]},
+  image:{file:'device-status.png',alt:'등록 장비 표에 SSH 가능·정상 1 / 비정상 1이 표시되고 오른쪽 상세에 HTTP 503이 보이는 화면',caption:'제품 포트 연결은 정상이고 웹 상태가 HTTP 503을 반환한 장비',points:[]},
   intro:'DeviceRail에서 이 PC로 확인할 장비를 직접 등록합니다. 왼쪽 표에서 SSH 상태와 서비스 요약을 보고, 장비를 선택해 오른쪽에서 서비스별 결과와 실패 이유를 확인하세요.',
   steps:[
    {title:'장비와 검사 대상을 등록합니다',text:'DeviceRail의 서버 목록에서 장비 등록을 눌러 장비 이름, SSH 주소와 SSH 포트를 저장하세요. 서비스 추가를 눌러 이름과 TCP 포트 또는 HTTP(S) 상태 URL을 입력하세요. 한 장비에 여러 서비스를 등록할 수 있습니다. 저장한 장비의 이름을 누르면 오른쪽에 장비 상세가 열립니다.'},

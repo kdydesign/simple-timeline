@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.8.1",
   "originalCaptureVersion": "1.2.0",
   "previousCaptures": [
     {
@@ -179,6 +179,16 @@
         "tests/e2e/node-presentation.spec.ts": ["home-widgets.png"],
         "tests/e2e/termrail-dialogs.spec.ts": ["termrail-server.png"]
       }
+    },
+    {
+      "version": "1.8.1",
+      "date": "2026-12-03",
+      "source": "1d58913270371092317ce1c7cc67f204636d329a",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "Independent TCP and HTTP results on DeviceRail and Home after HTTP recovery in an isolated Electron profile.",
+      "filesByTest": {"tests/e2e/devicerail.spec.ts": ["device-status.png", "device-favorites.png"]}
     }
   ]
 }

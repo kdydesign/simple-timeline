@@ -13,6 +13,19 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.8.1',
+    summary: '제품 서비스 편집 정렬·스크롤과 서비스별 상태 표시 개선',
+    menus: {
+      home: [
+        {type:'Usage',text:'DeviceRail 즐겨찾기의 정상·비정상 건수에 마우스를 올리거나 키보드로 포커스하면 등록 순서대로 각 서비스의 검사 결과를 확인할 수 있습니다.'},
+      ],
+      devicerail: [
+        {type:'Fix',text:'장비 편집에서 서비스 이름, 검사 방식, 대상, 알림과 제거 버튼을 행별로 정렬했습니다. 서비스 목록이 길면 아래로 스크롤해 다음 행을 편집할 수 있습니다.'},
+        {type:'Fix',text:'서버 목록에 제품 서비스의 정상·비정상 건수를 함께 표시합니다. 비정상 건수가 1 이상이면 해당 숫자를 강조합니다.'},
+      ],
+    },
+  },
+  {
     version: '1.8.0',
     summary: '장비별 다중 서비스 검사·개별 알림과 Home 위젯 배치 개선',
     menus: {
