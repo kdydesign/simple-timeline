@@ -1,0 +1,67 @@
+:is(.workrail-dialog.glass-popup, .glass-popup, .quick-reminder-popup) {
+  box-sizing: border-box;
+  border: 1px solid var(--rim);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--popup-glass);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--popup-shadow);
+}
+
+.glass-popup-heading {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rim);
+}
+
+.glass-popup .glass-popup-title { margin: 0; font-size: 16px; }
+.glass-popup-heading .icon-button { width: 28px; height: 28px; }
+
+.glass-popup-form { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+.glass-popup-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 16px;
+}
+
+.glass-popup-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--rim);
+}
+
+.glass-popup :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--control);
+  font: inherit;
+}
+.glass-popup :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger-border); }
+
+.glass-popup .glass-popup-footer button { min-height: 32px; padding: 5px 10px; font-size: 13px; }
+
+@media (forced-colors: active) {
+  :is(.workrail-dialog.glass-popup, .glass-popup, .quick-reminder-popup) {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}

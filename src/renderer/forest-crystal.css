@@ -1,81 +1,8 @@
+@import "./forest-crystal-tokens.css";
+@import "./components/glass-popup.css";
+
 /* Forest Crystal / Steel Blue. Material layer only: timeline geometry and interaction stay in
    the existing layout. Blur lives on pseudo-elements, never a fixed portal's ancestor. */
-:root {
-  --text: #082c23;
-  --muted: #506b61;
-  --page: #dcece6;
-  --surface: #edf6f1;
-  --subtle: #27765e0b;
-  --border: #326e5b26;
-  --hover: #ffffff73;
-  --accent: #075e54;
-  --accent-foreground: #123b32;
-  --glass: rgba(239, 249, 244, .56);
-  --popup-glass: rgba(232, 248, 239, .64);
-  --control: rgba(247, 255, 250, .3);
-  --control-border: #ffffffb3;
-  --selected-control: rgba(142, 215, 183, .56);
-  --selected-border: #348872;
-  --today: #14866d12;
-  --selected-date: #32b79228;
-  --date-hover: #075e5410;
-  --schedule-tint: 50%;
-  --rim: #ffffff80;
-  --window-glass: rgba(239, 249, 244, .42);
-  --window-border: #54776c80;
-  --glass-blur: 2px;
-  --node-header-surface: rgba(124, 163, 148, .23);
-  --control-sheen: linear-gradient(155deg, #ffffff35, transparent 65%);
-  --selected-sheen: var(--control-sheen);
-  --panel-shadow: 0 5px 12px #174b3820, inset 0 1px 0 #ffffffc9, inset 0 -1px 0 #237a5b24;
-  --control-shadow: 0 3px 5px #1a55432b, inset 0 1px 1px #ffffffe0, inset 0 -1px 1px #237a5b33;
-  --popup-shadow: 0 12px 30px #153e3438, inset 0 1px 0 #ffffffb3;
-  --sharing-badge-text: #844736;
-  --workrail-status-green: #276b45;
-  --workrail-favorite: #936e08;
-  --workrail-status-error: #a42d3b;
-  --danger: #a42d3b;
-  --danger-surface: #f8dfe2d9;
-  --danger-border: #c86d78;
-}
-:root[data-theme="dark"] {
-  --text: #f1f2f3;
-  --muted: #c0c5cb;
-  --page: #202225;
-  --surface: #2b2e31;
-  --subtle: #c6cbd10a;
-  --border: #b4bfc430;
-  --hover: #b4c8dc26;
-  --accent: #8bc1eb;
-  --accent-foreground: #f1f6fc;
-  --glass: rgba(43, 46, 49, .5);
-  --popup-glass: rgba(43, 46, 49, .5);
-  --control: rgba(110, 115, 120, .3);
-  --list-control: rgba(110, 115, 120, .6);
-  --node-header-surface: rgba(105, 128, 146, .23);
-  --control-border: #b4bfc449;
-  --selected-control: rgba(71, 127, 174, .3);
-  --selected-border: #8bc1eb;
-  --selected-sheen: linear-gradient(155deg, #5796cd55, #24507840 65%);
-  --control-sheen: linear-gradient(155deg, #ffffff18, transparent 65%);
-  --today: #8bc1eb18;
-  --selected-date: #5796cd38;
-  --date-hover: #b4c8dc1f;
-  --schedule-tint: 50%;
-  --rim: #b4bfc449;
-  --window-glass: rgba(32, 34, 37, .42);
-  --window-border: #c0c8d466;
-  --panel-shadow: 0 4px 12px #0002, inset 0 1px 0 #ffffff12;
-  --control-shadow: 0 1px 2px #0003, inset 0 1px 0 #ffffff20;
-  --popup-shadow: 0 12px 30px #0006, inset 0 1px 0 #ffffff20;
-  --sharing-badge-text: #f4d4c2;
-  --workrail-status-green: #9bd8ac;
-  --workrail-favorite: #f4ca50;
-  --workrail-status-error: #ee8b92;
-  --danger: #ffe3e7;
-  --danger-surface: #86454ddd;
-  --danger-border: #dc929b;
-}
 html, body { background: transparent; }
 #root {
   position: relative;
@@ -404,7 +331,7 @@ button:disabled { box-shadow: none; }
 .gantt-name-line .reminder-shortcut { flex: 0 0 auto; width: 20px; height: 20px; padding: 2px; background: transparent; border: 0; box-shadow: none; color: var(--accent); }
 .reminder-shortcut .icon { width: 15px; height: 15px; }
 .quick-reminder-backdrop { position: fixed; inset: 48px 0 0; z-index: 80; background: transparent; }
-.quick-reminder-popup { position: fixed; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 64px); overflow: auto; padding: 16px; border: 1px solid var(--rim); border-radius: 14px; background: var(--popup-glass); backdrop-filter: blur(10px); box-shadow: var(--popup-shadow); }
+.quick-reminder-popup { position: fixed; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 64px); overflow: auto; padding: 16px; }
 .quick-reminder-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .quick-reminder-heading h2 { font-size: 16px; margin: 0; }
 .quick-reminder-schedule { color: var(--muted); margin: 4px 0 12px; overflow-wrap: anywhere; }
@@ -414,7 +341,7 @@ button:disabled { box-shadow: none; }
 .quick-reminder-popup .editor-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .quick-reminder-popup .editor-actions button { min-width: 76px; }
 @media(prefers-reduced-motion: reduce) { .ui-switch, .ui-switch [data-slot="switch-thumb"] { transition: none; } }
-@media(forced-colors: active) { .sharing-badge, .quick-reminder-popup { background: Canvas; color: CanvasText; border-color: CanvasText; } }
+@media(forced-colors: active) { .sharing-badge { background: Canvas; color: CanvasText; border-color: CanvasText; } }
 
 /* LAN update controls share the existing titlebar and dark surface palette. */
 .titlebar .update-anchor { position:relative;display:inline-flex;align-items:center;-webkit-app-region:no-drag; }

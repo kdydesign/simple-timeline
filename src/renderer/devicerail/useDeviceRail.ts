@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { serviceObservation } from './DeviceStatus'
+import { deviceServices } from '../../shared/device-rail'
 import type { DeviceRailApi, DeviceSnapshot, DeviceSnapshotEntry, DeviceStartupSelection, RailDevice } from '../../shared/device-rail'
 
 const empty: DeviceSnapshot = { devices: [], health: {}, macroState: {} }
@@ -103,7 +105,7 @@ export function useDeviceRail(enabled = true) {
   }
   const needsAttention = snapshot.devices.filter(device => {
     const health = snapshot.health[device.id]
-    return health?.ssh.state === 'failed' || (device.service.kind !== 'none' && health?.service.state === 'failed')
+    return health?.ssh.state === 'failed' || deviceServices(device).some(service => serviceObservation(health, service.id)?.state === 'failed')
   }).length
   const selected = snapshot.devices.find(item => item.id === selectedId) ?? snapshot.devices[0]
   return { snapshot, selected, selectDevice, needsAttention, consoleSince, ready, available: !!api, error, reload, perform, save, remove,

@@ -1,5 +1,6 @@
-import type {DeviceHealth, DeviceObservation, RailDevice} from '../../shared/device-rail'
-import {probeAxes as axes, sameProbeTarget} from './probe-target'
+import {deviceServices} from '../../shared/device-rail'
+import type {DeviceHealth, DeviceObservation, DeviceProbeAxis as Axis, RailDevice} from '../../shared/device-rail'
+import {axisAlertsEnabled, probeAxes, sameProbeTarget, serviceForAxis} from './probe-target'
 import {get as getHttp} from 'node:http'
 import {get as getHttps} from 'node:https'
 import {createConnection} from 'node:net'
@@ -82,12 +83,11 @@ export function probeHttp(url: string, signal: AbortSignal): Promise<ProbeResult
   })
 }
 
-type Axis = keyof DeviceHealth
-
 function probeAxis(device: RailDevice, axis: Axis, signal: AbortSignal): Promise<ProbeResult> {
   if (axis === 'ssh') return probeSsh(device.host, device.port, signal)
-  if (device.service.kind === 'tcp') return probeTcp(device.host, device.service.port, signal)
-  if (device.service.kind === 'http') return probeHttp(device.service.url, signal)
+  const check = serviceForAxis(device, axis)?.check
+  if (check?.kind === 'tcp') return probeTcp(device.host, check.port, signal)
+  if (check?.kind === 'http') return probeHttp(check.url, signal)
   throw Error('제품 서비스 검사가 설정되지 않았습니다.')
 }
 
@@ -100,14 +100,15 @@ interface AxisCheck {done: Promise<void>; result?: ProbeResult}
 type RoundChecks = Partial<Record<Axis, AxisCheck>>
 interface MonitorEntry {
   device: RailDevice
-  health: DeviceHealth
+  observations: Map<Axis, DeviceObservation>
   round?: {checks: RoundChecks; done: Promise<void>}
 }
 
 export class DeviceMonitor {
   private readonly entries = new Map<string, MonitorEntry>()
   private readonly jobs = new Map<DeviceObservation, {controller:AbortController; finish:()=>void}>()
-  private readonly waiting = new Map<DeviceObservation, ()=>void>()
+  private readonly waiting = new Map<string, Map<DeviceObservation, ()=>void>>()
+  private pumpScheduled = false
   private active = 0
   private suspended = false
 
@@ -115,9 +116,10 @@ export class DeviceMonitor {
     private readonly completed?: (device:RailDevice, results:ProbeResults)=>void) {}
 
   set(device: RailDevice) {
+    const axes = probeAxes(device)
     let entry = this.entries.get(device.id)
     if (!entry) {
-      entry = {device, health:{ssh:initial(), service:initial(device.service.kind === 'none')}}
+      entry = {device, observations:new Map(axes.map(axis => [axis, initial()]))}
       this.entries.set(device.id, entry)
       void this.check(entry, axes)
       return
@@ -125,35 +127,38 @@ export class DeviceMonitor {
 
     const previous = entry.device
     entry.device = device
-    const replaced = axes.filter(axis => !sameProbeTarget(previous, device, axis))
-    const toggled = Boolean(previous.alertsEnabled) !== Boolean(device.alertsEnabled)
-    if (!replaced.length && !toggled) return
-
     const checks = {...entry.round?.checks}
-    for (const axis of axes) {
-      if (replaced.includes(axis)) {
-        this.cancel(entry.health[axis])
-        entry.health[axis] = initial(axis === 'service' && device.service.kind === 'none')
+    const requested: Axis[] = []
+    for (const [axis, observation] of entry.observations) {
+      if (!sameProbeTarget(previous, device, axis)) {
+        this.cancel(device.id, observation)
+        entry.observations.delete(axis)
         delete checks[axis]
-      } else if (toggled && checks[axis]) {
-        // Let an in-flight probe update the UI, but exclude its result after a settings change.
+      } else if (checks[axis] && axisAlertsEnabled(previous, axis) !== axisAlertsEnabled(device, axis)) {
         checks[axis] = {done:checks[axis].done}
       }
     }
-    void this.check(entry, replaced, checks)
+    for (const axis of axes) {
+      if (entry.observations.has(axis)) continue
+      entry.observations.set(axis, initial())
+      requested.push(axis)
+    }
+    void this.check(entry, requested, checks)
   }
 
   health(id: string): DeviceHealth {
     const entry = this.entries.get(id)
     if (!entry) throw Error('장비를 찾을 수 없습니다.')
-    return {ssh:{...entry.health.ssh}, service:{...entry.health.service}}
+    const configured = deviceServices(entry.device)
+    const services = Object.fromEntries(configured.map(({id}) => [id, {...entry.observations.get(`service:${id}`)!}]))
+    return {ssh:{...entry.observations.get('ssh')!}, services, service:configured.length ? services[configured[0].id] : initial(true)}
   }
 
   async refresh(id?: string) {
     const selected = id === undefined ? this.entries.values() : [this.entries.get(id)]
     const pending: Promise<void>[] = []
     for (const entry of selected) {
-      if (entry) pending.push(this.check(entry, axes))
+      if (entry) pending.push(this.check(entry, probeAxes(entry.device)))
     }
     await Promise.all(pending)
   }
@@ -161,20 +166,22 @@ export class DeviceMonitor {
   private check(entry: MonitorEntry, requested: readonly Axis[], checks: RoundChecks = {...entry.round?.checks}) {
     if (this.suspended) return Promise.resolve()
     for (const axis of requested) {
-      if (!checks[axis] && entry.health[axis].state !== 'unconfigured') {
-        checks[axis] = this.enqueue(entry.device, axis, entry.health[axis])
+      if (!checks[axis]) {
+        checks[axis] = this.enqueue(entry.device, axis, entry.observations.get(axis)!)
       }
     }
     const previous = entry.round
-    if (previous && axes.every(axis => previous.checks[axis] === checks[axis])) return previous.done
-    if (!checks.ssh && !checks.service) {
+    const axes = Object.keys(checks) as Axis[]
+    if (previous && Object.keys(previous.checks).length === axes.length &&
+        axes.every(axis => previous.checks[axis] === checks[axis])) return previous.done
+    if (!axes.length) {
       entry.round = undefined
       return Promise.resolve()
     }
 
     // Keep even a finished check in this round until its peer settles. Refreshes
     // can join the round and endpoint edits can replace just the affected check.
-    const done = Promise.all([checks.ssh?.done, checks.service?.done]).then(() => this.complete(entry, checks))
+    const done = Promise.all(axes.map(axis => checks[axis]!.done)).then(() => this.complete(entry, checks))
     entry.round = {checks, done}
     return done
   }
@@ -183,11 +190,11 @@ export class DeviceMonitor {
     if (entry.round?.checks !== checks) return
     entry.round = undefined
     const results: ProbeResults = {}
-    for (const axis of axes) {
+    for (const axis of probeAxes(entry.device)) {
       const result = checks[axis]?.result
       if (result) results[axis] = result
     }
-    if (results.ssh || results.service) this.completed?.(entry.device, results)
+    if (Object.keys(results).length) this.completed?.(entry.device, results)
   }
 
   private enqueue(device: RailDevice, axis: Axis, observation: DeviceObservation) {
@@ -196,7 +203,12 @@ export class DeviceMonitor {
     const check: AxisCheck = {done:new Promise<void>(resolve => {finish = resolve})}
     this.jobs.set(observation, {controller, finish})
     observation.checking = true
-    this.waiting.set(observation, async () => {
+    let queue = this.waiting.get(device.id)
+    if (!queue) {
+      queue = new Map()
+      this.waiting.set(device.id, queue)
+    }
+    queue.set(observation, async () => {
       this.active++
       try {
         await this.observe(device, axis, observation, controller, check)
@@ -208,14 +220,24 @@ export class DeviceMonitor {
       }
     })
     this.changed()
-    this.pump()
+    if (!this.pumpScheduled) {
+      this.pumpScheduled = true
+      // Batch synchronous registrations and refreshes before taking the first eight slots.
+      queueMicrotask(() => {
+        this.pumpScheduled = false
+        this.pump()
+      })
+    }
     return check
   }
 
   private pump() {
     while (this.active < 8 && this.waiting.size) {
-      const [observation, start] = this.waiting.entries().next().value!
-      this.waiting.delete(observation)
+      const [id, queue] = this.waiting.entries().next().value!
+      this.waiting.delete(id)
+      const [observation, start] = queue.entries().next().value!
+      queue.delete(observation)
+      if (queue.size) this.waiting.set(id, queue)
       start()
     }
   }
@@ -239,11 +261,13 @@ export class DeviceMonitor {
     this.changed()
   }
 
-  private cancel(observation: DeviceObservation) {
+  private cancel(id:string, observation: DeviceObservation) {
     const job = this.jobs.get(observation)
     if (!job) return
     this.jobs.delete(observation)
-    this.waiting.delete(observation)
+    const queue = this.waiting.get(id)
+    queue?.delete(observation)
+    if (!queue?.size) this.waiting.delete(id)
     observation.checking = false
     job.controller.abort()
     job.finish()
@@ -255,7 +279,9 @@ export class DeviceMonitor {
       if (entry.round) this.complete(entry, entry.round.checks)
     }
     if (!this.jobs.size) return
-    for (const observation of this.jobs.keys()) this.cancel(observation)
+    for (const [id,entry] of this.entries) {
+      for (const observation of entry.observations.values()) this.cancel(id, observation)
+    }
     this.changed()
   }
 
@@ -271,7 +297,7 @@ export class DeviceMonitor {
     if (!entry) return
     this.entries.delete(id)
     entry.round = undefined
-    for (const axis of axes) this.cancel(entry.health[axis])
+    for (const observation of entry.observations.values()) this.cancel(id, observation)
   }
 
   close() {

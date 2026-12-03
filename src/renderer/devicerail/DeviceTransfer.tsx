@@ -56,7 +56,8 @@ export function DeviceTransfer({rail, reportError}:{rail:DeviceRailController; r
     </button>
     {exporting && api && <DeviceDialog title="장비 JSON 내보내기" confirm="내보내기" disabled={!checked.length}
       onClose={() => setExporting(false)} onSubmit={() => api.exportDevices(checked)}>
-      <p>내보낼 장비를 선택하세요. 매크로 본문은 그대로 파일에 포함됩니다. 본문에 민감한 정보가 있는지 확인하세요.</p>
+      <p>내보낼 장비를 선택하세요. 이 파일을 가져올 PC에는 WorkRail 1.8.0 이상이 필요합니다.</p>
+      <p>매크로 본문은 그대로 파일에 포함됩니다. 본문에 민감한 정보가 있는지 확인하세요.</p>
       <div className="device-transfer-list">{rail.snapshot.devices.map(device =>
         <label key={device.id}><input type="checkbox" checked={checked.includes(device.id)} onChange={() => toggle(device.id)}/>
           <span>{device.name} · {endpoint(device.host,device.port)}</span>
@@ -70,9 +71,11 @@ export function DeviceTransfer({rail, reportError}:{rail:DeviceRailController; r
         await rail.reload()
       }}>
       <p>추가 {additions}대 · 중복 {preview.rows.length - additions}대 · 오류 {preview.errors.length}건</p>
+      {preview.rows.length > additions && <p>중복 장비는 기본으로 건너뜁니다. 교체할 장비를 선택하세요.</p>}
       {!!preview.errors.length && <div role="alert" className="device-error">{preview.errors.map((error,index) => <p key={index}>{error}</p>)}</div>}
       <div className="device-transfer-list">{preview.rows.map((row,index) => <section key={index}>
-        <p><strong>{row.name}</strong> · {endpoint(row.host,row.port)} · 매크로 {row.macroCount}개</p>
+        <p><strong>{row.name}</strong> · {endpoint(row.host,row.port)} · 서비스 {row.serviceCount}개 · 매크로 {row.macroCount}개</p>
+        <p>SSH 알림 {row.sshAlertsEnabled ? '켜짐' : '꺼짐'} · 서비스 알림 {row.enabledServices.length ? row.enabledServices.join(', ') : '꺼짐'}</p>
         {row.matches.length ? row.matches.map(match => {
           const selected = replacements.find(choice => choice.deviceId === match.id)
           return <div key={match.id}>
@@ -81,6 +84,10 @@ export function DeviceTransfer({rail, reportError}:{rail:DeviceRailController; r
                 selected ? current.filter(choice => choice.deviceId !== match.id) : [...current,{row:index,deviceId:match.id}])}/>
               <span>‘{match.name}’ 장비 설정과 매크로 교체</span></label>
             {!!match.removedMacros.length && <p>교체 시 제거 · {match.removedMacros.join(', ')}</p>}
+            <p>교체 시 서비스 {match.serviceCount}개 → {row.serviceCount}개
+              {match.sshAlertsEnabled !== row.sshAlertsEnabled && (` · SSH 알림 ${match.sshAlertsEnabled ? '켜짐 → 꺼짐' : '꺼짐 → 켜짐'}`)}</p>
+            {!!match.serviceAlertChanges.length && <p>서비스 알림 변경 · {match.serviceAlertChanges.map(change =>
+              `${change.name} ${change.alertsEnabled ? '켜짐' : '꺼짐'}`).join(', ')}</p>}
           </div>
         }) : <p>새 장비로 추가</p>}
       </section>)}</div>

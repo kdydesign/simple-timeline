@@ -13,10 +13,10 @@ it('toggles a row favorite by keyboard without changing the selected server and 
   const home = within(screen.getByRole('region', { name: 'DeviceRail 즐겨찾기' }))
   expect(screen.getByRole('heading', { name: '서버 목록' })).toBeVisible()
   const selected = within(list.getByRole('row', { name: /검증 API/ }))
-  expect(selected.getByRole('img', { name: '장비 이상 알림 켜짐' })).toBeVisible()
-  expect(detail.getByRole('img', { name: '장비 이상 알림 켜짐' })).toBeVisible()
+  expect(selected.getByRole('img', { name: 'SSH 이상 알림 켜짐' })).toBeVisible()
+  expect(detail.getByRole('img', { name: 'SSH 이상 알림 켜짐' })).toBeVisible()
   const other = within(list.getByRole('row', { name: /대기 장비/ }))
-  expect(other.queryByRole('img', { name: '장비 이상 알림 켜짐' })).toBeNull()
+  expect(other.queryByRole('img', { name: 'SSH 이상 알림 켜짐' })).toBeNull()
   const add = other.getByRole('button', { name: '대기 장비 즐겨찾기 추가', pressed: false })
   expect(other.getAllByRole('button')).toEqual([
     add, other.getByRole('button', { name: '대기 장비' }),
@@ -215,7 +215,7 @@ it('falls back to the first remaining server and then to the empty list when del
   const list = within(await screen.findByRole('table', { name: '등록 장비' }))
   const user = userEvent.setup()
   const second = within(list.getByRole('row', { name: /대기 장비/ }))
-  await user.click(second.getByText('미설정'))
+  await user.click(second.getByText('서비스 미등록'))
   expect(screen.getByRole('heading', { name: '대기 장비' })).toBeVisible()
   await user.click(second.getByRole('button', { name: '대기 장비 삭제' }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }))

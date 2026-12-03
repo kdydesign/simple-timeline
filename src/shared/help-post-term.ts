@@ -151,7 +151,7 @@ export const postTermHelpArticles: HelpArticle[] = [
   },
   {
     id: 'ssh-startup-file', menu: 'termrail', section: '기본 사용법', title: '서버에 시작 파일 등록하기',
-    image: {width:460,file:'termrail-server.png',alt:'서버 추가 창의 시작 파일 가져오기와 서버 저장 버튼',caption:'새 서버에서 이름과 호스트를 입력하기 전의 화면',points:[{step:1,x:72,y:72},{step:2,x:91,y:84}]},
+    image: {width:460,file:'termrail-server.png',alt:'서버 추가 창의 시작 파일 가져오기와 서버 저장 버튼',caption:'새 서버에서 이름과 호스트를 입력하기 전',points:[{step:1,x:87,y:50},{step:2,x:91,y:95}]},
     intro: '계정과 로그인 후 실행할 명령을 UTF-8 텍스트 파일로 준비하세요. TermRail 서버 추가 창에서 이름·호스트를 입력하기 전에도 파일을 선택할 수 있습니다.',
     steps: [
       {title: '시작 파일 가져오기', text: '서버 추가 또는 서버 수정 창의 시작 파일 → 가져오기를 누르세요. 아래 예시의 꺾쇠 부분을 실제 계정 정보로 바꿉니다. 셋째 줄부터는 기본 셸에서 실행할 명령을 한 줄에 하나씩 적습니다. 로그인 후 직접 입력하려면 첫 두 줄만 두세요. 선택한 파일 이름이 창에 나타납니다.', code: '# workrail-user: <아이디>\n# workrail-password: <비밀번호>\npwd'},

@@ -2,13 +2,13 @@ import {randomUUID} from 'node:crypto'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import type {DeviceCheck, DeviceHealth, DeviceMacro, RailDevice} from '../../shared/device-rail'
+import type {DeviceCheck, DeviceProbeAxis, NamedDeviceService, DeviceMacro, RailDevice} from '../../shared/device-rail'
 import {deviceServiceUrlError} from '../../shared/device-validation'
 import {hostError} from '../../shared/termrail-endpoint'
 import type {ProbeResult} from './monitor'
-import {probeAxes, sameProbeTarget} from './probe-target'
+import {axisAlertsEnabled, probeAxes, sameProbeTarget} from './probe-target'
 
-type Axis = keyof DeviceHealth
+type Axis = DeviceProbeAxis
 
 export class DeviceInputError extends Error {}
 
@@ -44,7 +44,30 @@ function check(input: unknown): DeviceCheck {
   throw new DeviceInputError('제품 서비스 검사 방식을 확인하세요.')
 }
 
-export function definition(input: unknown, creatingMacroIds: boolean): RailDevice {
+function namedServices(value: Record<string, unknown>, creatingIds: boolean): NamedDeviceService[] {
+  if (value.services === undefined) {
+    const previous = check(value.service)
+    return previous.kind === 'none' ? [] : [{id:'legacy', name:'제품 서비스', check:previous, alertsEnabled:value.alertsEnabled === true}]
+  }
+  if (!Array.isArray(value.services)) throw new DeviceInputError('제품 서비스 목록을 확인하세요.')
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  return value.services.map(input => {
+    const item = object(input)
+    const id = text(item.id === undefined ? '' : item.id, '서비스 ID', 128, !creatingIds) || randomUUID()
+    if (!id.trim()) throw new DeviceInputError('서비스 ID를 확인하세요.')
+    const name = text(item.name, '서비스 이름', 256, true).trim()
+    if (ids.has(id) || names.has(name)) throw new DeviceInputError('동일한 제품 서비스가 중복되어 있습니다.')
+    ids.add(id)
+    names.add(name)
+    const target = check(item.check)
+    if (target.kind === 'none') throw new DeviceInputError('제품 서비스 검사 방식을 확인하세요.')
+    if (item.alertsEnabled !== undefined && typeof item.alertsEnabled !== 'boolean') throw new DeviceInputError('서비스 알림 설정을 확인하세요.')
+    return {id, name, check:target, alertsEnabled:item.alertsEnabled === true}
+  })
+}
+
+export function definition(input: unknown, creatingIds: boolean): RailDevice {
   const value = object(input)
   const host = text(value.host, '호스트', 253, true).trim()
   const invalid = hostError(host)
@@ -54,7 +77,7 @@ export function definition(input: unknown, creatingMacroIds: boolean): RailDevic
   const ids = new Set<string>()
   const macros: DeviceMacro[] = value.macros.map(input => {
     const macro = object(input)
-    let id = text(macro.id, '매크로 ID', 128, !creatingMacroIds)
+    let id = text(macro.id, '매크로 ID', 128, !creatingIds)
     if (!id) id = randomUUID()
     if (ids.has(id)) throw new DeviceInputError('동일한 매크로가 중복되어 있습니다.')
     ids.add(id)
@@ -73,9 +96,10 @@ export function definition(input: unknown, creatingMacroIds: boolean): RailDevic
       commands:text(macro.commands, '명령', 65536, !startup && !macro.requiresStartup),
       ...(startup ? {startup} : macro.requiresStartup ? {requiresStartup:true} : {})}
   })
+  const services = namedServices(value, creatingIds)
   return {
     id:text(value.id, '장비 ID', 128), name:text(value.name, '장비 이름', 256, true).trim(),
-    host, port:port(value.port), service:check(value.service), favorite:value.favorite, alertsEnabled:value.alertsEnabled ?? false,
+    host, port:port(value.port), services, service:services[0]?.check ?? {kind:'none'}, favorite:value.favorite, alertsEnabled:value.alertsEnabled ?? false,
     location:text(value.location, '위치', 512).trim(), description:text(value.description, '설명', 16384), macros,
   }
 }
@@ -92,15 +116,24 @@ export class DeviceStore {
       if (version === 0) {
         this.db.exec('CREATE TABLE devices (id TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT')
       }
-      if (version === 0 || version === 1) {
+      if (version === 0 || version === 1 || version === 2) {
+        if (version === 2) this.db.exec('ALTER TABLE device_alerts RENAME TO old_device_alerts')
         this.db.exec(`CREATE TABLE device_alerts (
           device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-          axis TEXT NOT NULL CHECK (axis IN ('ssh','service')),
+          axis TEXT NOT NULL CHECK (axis = 'ssh' OR axis GLOB 'service:?*'),
           failures INTEGER NOT NULL CHECK (failures IN (1,2)), claim_id TEXT,
           PRIMARY KEY (device_id, axis)
-        ) STRICT;
-        PRAGMA user_version = 2`)
-      } else if (version !== 2) throw Error('지원하지 않는 DeviceRail 저장 형식입니다.')
+        ) STRICT`)
+        const update = this.db.prepare('UPDATE devices SET definition = ? WHERE id = ?')
+        for (const device of this.read()) update.run(JSON.stringify(device), device.id)
+        if (version === 2) {
+          this.db.exec(`INSERT INTO device_alerts (device_id, axis, failures, claim_id)
+            SELECT device_id, CASE axis WHEN 'service' THEN 'service:legacy' ELSE axis END, failures, claim_id
+            FROM old_device_alerts;
+            DROP TABLE old_device_alerts`)
+        }
+        this.db.exec('PRAGMA user_version = 3')
+      } else if (version !== 3) throw Error('지원하지 않는 DeviceRail 저장 형식입니다.')
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.close()
@@ -131,8 +164,8 @@ export class DeviceStore {
       if (typeof old?.definition !== 'string') throw new DeviceInputError('수정할 장비를 찾을 수 없습니다.')
       const previous = definition(JSON.parse(old.definition), false)
       this.db.prepare('UPDATE devices SET definition = ? WHERE id = ?').run(JSON.stringify(device), device.id)
-      for (const axis of probeAxes) {
-        if (!device.alertsEnabled || !sameProbeTarget(previous, device, axis)) this.clearIncident(device.id, axis)
+      for (const axis of probeAxes(previous)) {
+        if (!axisAlertsEnabled(device, axis) || !sameProbeTarget(previous, device, axis)) this.clearIncident(device.id, axis)
       }
     } else {
       device.id = randomUUID()
@@ -149,13 +182,13 @@ export class DeviceStore {
 
   recordObservations(deviceId: string, results: Partial<Record<Axis, ProbeResult>>, canNotify: boolean, claimId: string = randomUUID()): Axis[] {
     return this.transaction(() => {
-      const device = this.db.prepare(`SELECT json_extract(definition, '$.service.kind') AS service
-        FROM devices WHERE id = ? AND json_type(definition, '$.alertsEnabled') = 'true'`).get(deviceId)
+      const row = this.db.prepare('SELECT definition FROM devices WHERE id = ?').get(deviceId)
       const claimed: Axis[] = []
-      if (!device) return claimed
-      for (const axis of probeAxes) {
+      if (typeof row?.definition !== 'string') return claimed
+      const device = definition(JSON.parse(row.definition), false)
+      for (const axis of probeAxes(device)) {
         const result = results[axis]
-        if (!result || (axis === 'service' && device.service === 'none')) continue
+        if (!result || !axisAlertsEnabled(device, axis)) continue
         if (result.ok) {
           this.clearIncident(deviceId, axis)
           continue

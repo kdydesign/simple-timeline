@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "originalCaptureVersion": "1.2.0",
   "previousCaptures": [
     {
@@ -165,6 +165,20 @@
       "synthetic": true,
       "scope": "DeviceRail macro editor, local test device, shared startup file example and command editor.",
       "filesByTest": {"tests/e2e/devicerail.spec.ts": ["device-macro-editor.png"]}
+    },
+    {
+      "version": "1.8.0",
+      "date": "2026-12-03",
+      "source": "0d9d6444b443772639f4b97899c6f5223cd8b36b",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "Isolated Electron renderer with four Home widgets, loopback SSH and named TCP/HTTP services, and glass server and macro editors.",
+      "filesByTest": {
+        "tests/e2e/devicerail.spec.ts": ["device-status.png", "device-favorites.png", "device-macro-editor.png"],
+        "tests/e2e/node-presentation.spec.ts": ["home-widgets.png"],
+        "tests/e2e/termrail-dialogs.spec.ts": ["termrail-server.png"]
+      }
     }
   ]
 }

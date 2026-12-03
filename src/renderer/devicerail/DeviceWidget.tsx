@@ -1,7 +1,7 @@
 import { Terminal } from 'lucide-react'
 import type { RailDevice } from '../../shared/device-rail'
 import { HomeWidgetFooter, HomeWidgetHeading } from '../workrail/HomeWidget'
-import { DeviceStatus, useObservationClock } from './DeviceStatus'
+import { DeviceStatus, ServiceSummary, useObservationClock } from './DeviceStatus'
 import type { DeviceRailController } from './useDeviceRail'
 import './devicerail.css'
 
@@ -18,7 +18,7 @@ export function DeviceWidget({ rail, onOpen, onOpenSsh }: {
         return <li key={device.id}>
           <button type="button" className="device-widget-name" onClick={() => { rail.selectDevice(device.id); onOpen() }}>{device.name}</button>
           <DeviceStatus observation={health?.ssh} prefix="SSH" now={now}/>
-          <DeviceStatus observation={health?.service} configured={device.service.kind !== 'none'} prefix="서비스" now={now}/>
+          <ServiceSummary device={device} health={health} now={now}/>
           <button type="button" className="workrail-control device-widget-ssh" aria-label={device.name + ' SSH 열기'}
             onClick={() => onOpenSsh(device)}><Terminal size={15} aria-hidden="true"/>SSH 열기</button>
         </li>

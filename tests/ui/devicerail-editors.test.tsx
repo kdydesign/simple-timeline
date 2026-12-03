@@ -61,10 +61,12 @@ it('closes the service options before the dialog and saves the selected check in
   render(<DeviceLauncher save={save}/>)
   await user.click(screen.getByRole('button', { name: '열기' }))
   const form = within(screen.getByRole('dialog', { name: '장비 등록' }))
-  const trigger = form.getByRole('combobox', { name: '제품 서비스 검사' })
+  await user.click(form.getByRole('button', {name: '서비스 추가'}))
+  await user.type(form.getByLabelText('서비스 이름'), 'API')
+  const trigger = form.getByRole('combobox', { name: '검사 방식' })
   trigger.focus()
   await user.keyboard('{ArrowDown}')
-  expect(screen.getByRole('listbox', { name: '제품 서비스 검사' })).toBeVisible()
+  expect(screen.getByRole('listbox', { name: '검사 방식' })).toBeVisible()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('listbox')).toBeNull()
   await waitFor(() => expect(trigger).toHaveFocus())
@@ -81,7 +83,7 @@ it('closes the service options before the dialog and saves the selected check in
   await user.click(form.getByRole('button', { name: '저장' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(save).toHaveBeenCalledWith(expect.objectContaining({
-    port: 22, service: { kind: 'tcp', port: 8443 }, location: '', alertsEnabled: false, favorite: false,
+    port: 22, services: [expect.objectContaining({name: 'API', check: { kind: 'tcp', port: 8443 }, alertsEnabled: false})], location: '', alertsEnabled: false, favorite: false,
   }))
 })
 
@@ -99,7 +101,7 @@ it('discards a cancelled favorite switch change and preserves hidden settings wh
   await user.keyboard('[Space]')
   expect(favorite).not.toBeChecked()
   expect(star).toHaveAttribute('fill', 'none')
-  expect(screen.getByRole('switch', { name: '장비 이상 알림' })).toBeChecked()
+  expect(screen.getByRole('switch', { name: 'SSH 이상 알림' })).toBeChecked()
   await user.click(screen.getByRole('button', { name: '취소' }))
   expect(save).not.toHaveBeenCalled()
   await user.click(opener)
@@ -110,7 +112,7 @@ it('discards a cancelled favorite switch change and preserves hidden settings wh
   await user.type(name, 'QA-04')
   await user.click(screen.getByRole('button', { name: '저장' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(save).toHaveBeenCalledWith({ ...device, name: 'QA-04' })
+  expect(save).toHaveBeenCalledWith({ ...device, name: 'QA-04', service: {kind:'none'}, services: [expect.objectContaining({id:'legacy', name:'제품 서비스', check:device.service})] })
 })
 
 it.each([
@@ -218,4 +220,36 @@ it.each([undefined, device.macros[0]])('keeps a macro draft through backdrop ges
   await user.click(form.getByRole('button', {name:'취소'}))
   expect(close).toHaveBeenCalledOnce()
   expect(screen.queryByRole('alertdialog')).toBeNull()
+})
+
+it('validates named service rows, preserves identity and order, and saves independent alerts', async () => {
+  const user = userEvent.setup()
+  const save = vi.fn().mockResolvedValue(undefined)
+  render(<DeviceEditor device={device} save={save} close={vi.fn()}/>)
+  const form = within(screen.getByRole('dialog'))
+  const first = within(form.getByRole('group', {name:'서비스 1'}))
+  await user.clear(first.getByLabelText('서비스 이름'))
+  await user.type(first.getByLabelText('서비스 이름'), 'API')
+  await user.click(form.getByRole('button', {name:'서비스 추가'}))
+  const second = within(form.getByRole('group', {name:'서비스 2'}))
+  await user.click(form.getByRole('button', {name:'저장'}))
+  expect(second.getByLabelText('서비스 이름')).toHaveFocus()
+  expect(second.getByLabelText('서비스 이름')).toHaveAccessibleDescription(/이름을 입력/)
+  await user.type(second.getByLabelText('서비스 이름'), ' API ')
+  await user.type(second.getByLabelText('제품 포트'), '65536')
+  await user.click(form.getByRole('button', {name:'저장'}))
+  expect(second.getByLabelText('서비스 이름')).toHaveAccessibleDescription(/같은 이름/)
+  expect(second.getByLabelText('제품 포트')).toHaveAccessibleDescription(/65535/)
+  expect(save).not.toHaveBeenCalled()
+  await user.clear(second.getByLabelText('서비스 이름'))
+  await user.type(second.getByLabelText('서비스 이름'), '작업 큐')
+  await user.clear(second.getByLabelText('제품 포트'))
+  await user.type(second.getByLabelText('제품 포트'), '5001')
+  await user.click(form.getByRole('button', {name:'서비스 추가'}))
+  await user.click(form.getByRole('button', {name:'서비스 3 제거'}))
+  await user.click(form.getByRole('button', {name:'저장'}))
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({alertsEnabled:true, services:[
+    {id:'legacy', name:'API', check:device.service, alertsEnabled:true},
+    {id:expect.any(String), name:'작업 큐', check:{kind:'tcp',port:5001}, alertsEnabled:false},
+  ]}))
 })

@@ -31,26 +31,38 @@ test('registers a device, observes independent services, opens a favorite and an
     await dialog.getByLabel('SSH 주소',{exact:true}).fill('127.0.0.1')
     await dialog.getByLabel('SSH 포트',{exact:true}).fill(String((ssh.address() as AddressInfo).port))
     await expect(dialog.getByLabel('위치',{exact:true})).toHaveCount(0)
-    const services=dialog.getByRole('combobox',{name:'제품 서비스 검사'})
-    await services.click()
-    await expect(page.getByRole('listbox',{name:'제품 서비스 검사'})).toBeVisible()
+    const addService = dialog.getByRole('button',{name:'서비스 추가'})
+    await addService.click()
+    const web = dialog.getByRole('group',{name:'서비스 1', exact:true})
+    await web.getByLabel('서비스 이름',{exact:true}).fill('웹 상태')
+    const kind = web.getByRole('combobox',{name:'검사 방식'})
+    await kind.click()
+    await expect(page.getByRole('listbox',{name:'검사 방식'})).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(services).toBeFocused()
-    await services.click()
+    await expect(kind).toBeFocused()
+    await kind.click()
     await page.getByRole('option',{name:'HTTP(S) 상태 URL'}).click()
-    await dialog.getByLabel(/^상태 URL/).fill('http://127.0.0.1:'+(http.address() as AddressInfo).port+'/health')
-    const alerts = dialog.getByRole('switch',{name:'장비 이상 알림'})
+    await web.getByLabel('상태 URL',{exact:true}).fill('http://127.0.0.1:'+(http.address() as AddressInfo).port+'/health')
+    const alerts = web.getByRole('switch',{name:'이 서비스 이상 알림'})
     await expect(alerts).not.toBeChecked()
     await alerts.click()
+    await addService.click()
+    const tcp = dialog.getByRole('group',{name:'서비스 2', exact:true})
+    await tcp.getByLabel('서비스 이름',{exact:true}).fill('제품 포트 연결')
+    await tcp.getByLabel('제품 포트',{exact:true}).fill(String((http.address() as AddressInfo).port))
+    await expect(tcp.getByRole('switch',{name:'이 서비스 이상 알림'})).not.toBeChecked()
+    await dialog.getByRole('switch',{name:'SSH 이상 알림'}).click()
     await dialog.getByRole('switch',{name:'즐겨찾기',exact:true}).click()
     await dialog.getByRole('button',{name:'저장',exact:true}).click()
     await expect(dialog).toHaveCount(0)
     const status=()=>page.evaluate(async()=>{
       const state=await window.deviceRail!.snapshot()
       const device=state.devices.find(d=>d.name==='검증 장비')
-      return device && [state.health[device.id]?.ssh.state,state.health[device.id]?.service.state]
+      if (!device) return
+      const health = state.health[device.id]
+      return [health?.ssh.state, ...device.services!.map(check => health?.services?.[check.id]?.state)]
     })
-    await expect.poll(status).toEqual(['ok','failed'])
+    await expect.poll(status).toEqual(['ok','failed','ok'])
     const serverRow=page.getByRole('table',{name:'등록 장비'}).getByRole('row',{name:new RegExp(name)})
     const star=serverRow.getByRole('button',{name:/즐겨찾기 해제/})
     await expect(star).toHaveAttribute('aria-pressed','true')
@@ -61,7 +73,7 @@ test('registers a device, observes independent services, opens a favorite and an
     await expect(serverRow.getByRole('button',{name:/즐겨찾기/})).toHaveCount(1)
     await expect(serverRow.getByRole('button',{name:name+' 수정'})).toBeVisible()
     await expect(serverRow.getByRole('button',{name:name+' 삭제'})).toBeVisible()
-    await expect(serverRow.getByRole('img',{name:'장비 이상 알림 켜짐'})).toBeVisible()
+    await expect(serverRow.getByRole('img',{name:'SSH 이상 알림 켜짐'})).toBeVisible()
     await star.click()
     const addFavorite = serverRow.getByRole('button',{name:/즐겨찾기 추가/})
     await expect(addFavorite).toHaveAttribute('aria-pressed','false')
@@ -72,7 +84,7 @@ test('registers a device, observes independent services, opens a favorite and an
     }).reminderMessages ?? [])
     expect(await messages()).toEqual([])
     await page.getByRole('button',{name:'다시 검사',exact:true}).click()
-    await expect.poll(messages).toEqual([{title:name+' · 장비 이상',body:'제품 서비스 · HTTP 503'}])
+    await expect.poll(messages).toEqual([{title:name+' · 장비 이상',body:'웹 상태 · HTTP 503'}])
     await page.getByRole('button',{name:'매크로 추가',exact:true}).click()
     await dialog.getByLabel('매크로 이름',{exact:true}).fill('작업 경로')
     await dialog.getByRole('textbox',{name:'셸 명령',exact:true}).fill('pwd')
@@ -93,27 +105,38 @@ test('registers a device, observes independent services, opens a favorite and an
     await expect(dialog).toHaveCount(0)
     await page.setViewportSize({width:1280,height:800})
     await page.screenshot({path:info.outputPath('device-status.png')})
-    const cards = page.locator('.device-observations > section')
-    const bounds = () => Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()])
-    const [wideSsh, wideService] = await bounds()
-    expect(wideService!.y).toBe(wideSsh!.y)
+    const results = page.getByRole('table',{name:'제품 서비스 검사', exact:true})
+    await expect(results.getByRole('row',{name:/웹 상태/})).toContainText('HTTP 503')
+    await expect(results.getByRole('row',{name:/제품 포트 연결/})).toBeVisible()
     await page.setViewportSize({width:1024,height:800})
-    const [narrowSsh, narrowService] = await bounds()
-    expect(narrowService!.x).toBe(narrowSsh!.x)
-    expect(narrowService!.y).toBeGreaterThanOrEqual(narrowSsh!.y + narrowSsh!.height)
+    await expect(results).toBeInViewport()
     await page.setViewportSize({width:1280,height:800})
     code=204
     await page.getByRole('button',{name:'다시 검사',exact:true}).click()
-    await expect.poll(status).toEqual(['ok','ok'])
+    await expect.poll(status).toEqual(['ok','ok','ok'])
     await dock.getByRole('button',{name:'Home',exact:true}).click()
     const widget=page.getByRole('region',{name:'DeviceRail 즐겨찾기',exact:true})
     await expect(widget.getByRole('button',{name,exact:true})).toBeVisible()
+    const summaries = page.locator('.workrail-home-summaries')
+    for (const [width, columns] of [[1440,4],[1160,4],[1159,2],[620,2],[619,1],[1280,4]]) {
+      await page.setViewportSize({width,height:800})
+      const bounds = await summaries.evaluate(grid => {
+        const children = Array.from(grid.children, item=>item.getBoundingClientRect())
+        const box = grid.getBoundingClientRect()
+        return {columns:children.filter(c=>c.y===children[0].y).length,
+          end:box.right-children[children.length-1].right,
+          shares:children.map(c=>c.width/(box.width-3*parseFloat(getComputedStyle(grid).columnGap)))}
+      })
+      expect(bounds.columns).toBe(columns)
+      expect(Math.abs(bounds.end)).toBeLessThan(1)
+      if (columns===4) [0.2,0.2,0.25,0.35].forEach((share,i)=>expect(bounds.shares[i]).toBeCloseTo(share,3))
+    }
     const openLink = widget.getByRole('button',{name:'DeviceRail 열기'})
     const postLink = page.getByRole('button',{name:'PostRail 열기',exact:true})
     await expect(openLink).toHaveCSS('font-size', await postLink.evaluate(link => getComputedStyle(link).fontSize))
     const serverLink = (await widget.getByRole('button',{name,exact:true}).boundingBox())!
     const statusesAndAction = [
-      widget.getByText('SSH 가능', {exact:true}), widget.getByText('서비스 가능', {exact:true}),
+      widget.getByText('SSH 가능', {exact:true}), widget.getByText('정상 2 / 2', {exact:true}),
       widget.getByRole('button', {name:name+' SSH 열기', exact:true}),
     ]
     for (const item of statusesAndAction) {
@@ -128,7 +151,7 @@ test('registers a device, observes independent services, opens a favorite and an
     await expect(dock.getByRole('button',{name:'DeviceRail',exact:true})).toHaveAttribute('aria-current','page')
     code=503
     await page.getByRole('button',{name:'다시 검사',exact:true}).click()
-    await expect.poll(status).toEqual(['ok','failed'])
+    await expect.poll(status).toEqual(['ok','failed','ok'])
     await dock.getByRole('button',{name:'Home',exact:true}).click()
     await widget.getByRole('button',{name:name+' SSH 열기',exact:true}).click()
     await expect(dock.getByRole('button',{name:'TermRail',exact:true})).toHaveAttribute('aria-current','page')

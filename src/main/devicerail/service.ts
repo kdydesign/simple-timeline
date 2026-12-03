@@ -1,7 +1,8 @@
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import type {ReminderSender} from '../reminders/engine'
-import type {DeviceMacroInputAction, DeviceHealth, DeviceSnapshot, DeviceSnapshotEntry, RailDevice} from '../../shared/device-rail'
+import type {DeviceMacroInputAction, DeviceProbeAxis, DeviceSnapshot, DeviceSnapshotEntry, RailDevice} from '../../shared/device-rail'
+import {serviceForAxis} from './probe-target'
 import {DeviceMacros} from './macros'
 import {DeviceMonitor, type ProbeResult} from './monitor'
 import {definition, DeviceInputError, DeviceStore} from './store'
@@ -41,8 +42,8 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     })
   }
   const macros = new DeviceMacros(join(profile, 'termrail-known-hosts.json'), changed)
-  function completed(device: RailDevice, results: Partial<Record<keyof DeviceHealth, ProbeResult>>) {
-    if (!notifications || !device.alertsEnabled) return
+  function completed(device: RailDevice, results: Partial<Record<DeviceProbeAxis, ProbeResult>>) {
+    if (!notifications) return
     const claimId = randomUUID()
     const release = () => {
       if (closed) return
@@ -55,7 +56,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     try {
       const claimed = store.recordObservations(device.id, results, canNotify, claimId)
       if (!claimed.length) return
-      const body = claimed.map(axis => (axis === 'ssh' ? 'SSH' : '제품 서비스') + ' · ' + results[axis]!.detail).join('\n')
+      const body = claimed.map(axis => (axis === 'ssh' ? 'SSH' : serviceForAxis(device, axis)!.name) + ' · ' + results[axis]!.detail).join('\n')
       const message = {title:device.name + ' · 장비 이상', body}
       // An indeterminate delivery remains claimed: Windows may already have shown it.
       void notifications.send(message, notifications.open, release).then(outcome => {

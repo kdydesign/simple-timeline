@@ -1,18 +1,16 @@
 import {randomUUID} from 'node:crypto'
-import type {DeviceCheck, DeviceMacro, RailDevice} from '../../shared/device-rail'
+import {deviceServices, type DeviceMacro, type NamedDeviceService, type RailDevice} from '../../shared/device-rail'
 import type {DeviceImportPreview} from '../../shared/device-transfer'
 import {definition, DeviceInputError} from './store'
 
 export const maxTransferBytes = 8 * 1024 * 1024
 const maxPreviewItems = 4096
 const maxComparisonCharacters = 16 * 1024 * 1024
-const previewLimitError = '한 번에 표시할 장비와 매크로 비교 항목이 너무 많습니다. 파일을 나누어 가져오세요. 단일 장비의 중복 후보가 너무 많으면 장비 수정에서 변경하세요.'
+const previewLimitError = '한 번에 표시할 장비, 서비스 또는 매크로 비교 항목이 너무 많습니다. 파일을 나누어 가져오세요. 단일 장비의 중복 후보가 너무 많으면 장비 수정에서 변경하세요.'
 const byteLimitError = '장비 JSON 파일은 8 MiB까지 지원합니다.'
 
-function portableCheck(service:DeviceCheck):DeviceCheck {
-  if (service.kind === 'http') return {kind:'http', url:service.url}
-  if (service.kind === 'tcp') return {kind:'tcp', port:service.port}
-  return {kind:'none'}
+function portableCheck(check:NamedDeviceService['check']):NamedDeviceService['check'] {
+  return check.kind === 'http' ? {kind:'http',url:check.url} : {kind:'tcp',port:check.port}
 }
 
 function endpoint(device:RailDevice) {
@@ -26,11 +24,12 @@ function endpoint(device:RailDevice) {
 
 export function encodeDevices(devices:RailDevice[]):string {
   const portable = devices.map(device => ({
-    name:device.name, host:device.host, port:device.port, service:portableCheck(device.service),
+    name:device.name, host:device.host, port:device.port,
+    services:deviceServices(device).map(({name,check,alertsEnabled}) => ({name,check:portableCheck(check),alertsEnabled})),
     description:device.description, location:device.location, favorite:device.favorite, alertsEnabled:!!device.alertsEnabled,
     macros:device.macros.map(macro => ({name:macro.name, commands:macro.commands, requiresStartup:!!(macro.startup || macro.requiresStartup)})),
   }))
-  const json = JSON.stringify({version:1, devices:portable}, null, 2) + '\n'
+  const json = JSON.stringify({version:2, devices:portable}, null, 2) + '\n'
   if (Buffer.byteLength(json) > maxTransferBytes) throw new DeviceInputError(byteLimitError)
   return json
 }
@@ -41,17 +40,36 @@ function fields(input:unknown, keys:string[]) {
   return input as Record<string,unknown>
 }
 
-function portableDevice(input:unknown):RailDevice {
-  const item = fields(input, ['name','host','port','service','description','location','favorite','alertsEnabled','macros'])
-  const service = item.service as Record<string,unknown> | null
-  fields(service, service?.kind === 'http' ? ['kind','url'] : service?.kind === 'tcp' ? ['kind','port'] : ['kind'])
+function readCheck(input:unknown) {
+  const kind = (input as {kind?:unknown} | null)?.kind
+  return fields(input, kind === 'http' ? ['kind','url'] : kind === 'tcp' ? ['kind','port'] : ['kind'])
+}
+
+function readServices(item:Record<string,unknown>, version:1|2) {
+  if (version === 1) {
+    const check = readCheck(item.service)
+    if (check.kind === 'none') return []
+    return [{id:'',name:'제품 서비스',check,alertsEnabled:item.alertsEnabled}]
+  }
+  if (!Array.isArray(item.services)) throw new DeviceInputError('제품 서비스 목록을 확인하세요.')
+  return item.services.map(input => {
+    const {name,check,alertsEnabled} = fields(input, ['name','check','alertsEnabled'])
+    if (typeof alertsEnabled !== 'boolean') throw new DeviceInputError('서비스 알림 설정을 확인하세요.')
+    return {id:'',name,check:readCheck(check),alertsEnabled}
+  })
+}
+
+function portableDevice(input:unknown, version:1|2):RailDevice {
+  const item = fields(input, ['name','host','port',version === 1 ? 'service' : 'services',
+    'description','location','favorite','alertsEnabled','macros'])
+  if (typeof item.alertsEnabled !== 'boolean') throw new DeviceInputError('장비 알림 설정을 확인하세요.')
   if (!Array.isArray(item.macros)) throw new DeviceInputError('매크로 목록을 확인하세요.')
   const macros = item.macros.map(input => {
     const {name,commands,requiresStartup} = fields(input, ['name','commands','requiresStartup'])
     if (typeof requiresStartup !== 'boolean') throw new DeviceInputError('시작 파일 필요 여부를 확인하세요.')
     return {id:'',name,commands,...(requiresStartup ? {requiresStartup} : {})}
   })
-  return definition({...item,id:'',macros},true)
+  return definition({...item,id:'',macros,services:readServices(item,version)},true)
 }
 
 interface ImportPlan {
@@ -59,7 +77,7 @@ interface ImportPlan {
   candidates:{device:RailDevice; existing:RailDevice[]}[]
 }
 
-// Charge the complete comparison before constructing match lists or copying macro names into IPC output.
+// Bound the comparisons and the names returned to the renderer.
 function checkPreviewSize(candidates:ImportPlan['candidates'], rows:number) {
   let remainingItems = maxPreviewItems - rows
   let remainingCharacters = maxComparisonCharacters
@@ -71,12 +89,42 @@ function checkPreviewSize(candidates:ImportPlan['candidates'], rows:number) {
       if (remainingCharacters < 0) throw new DeviceInputError(previewLimitError)
     }
   }
+  function chargeServices(services:NamedDeviceService[], repetitions:number) {
+    remainingItems -= services.length * repetitions
+    if (remainingItems < 0) throw new DeviceInputError(previewLimitError)
+    for (const service of services) {
+      remainingCharacters -= repetitions * service.name.length
+      if (remainingCharacters < 0) throw new DeviceInputError(previewLimitError)
+    }
+  }
   for (const {device,existing} of candidates) {
+    chargeServices(deviceServices(device), 1 + existing.length)
     if (!existing.length) continue
     remainingItems -= existing.length
     chargeMacros(device.macros, existing.length)
-    for (const local of existing) chargeMacros(local.macros, 1)
+    for (const local of existing) {
+      chargeMacros(local.macros, 1)
+      chargeServices(deviceServices(local), 1)
+    }
   }
+}
+
+function checkSummary(device:RailDevice) {
+  const services = deviceServices(device)
+  return {
+    serviceCount:services.length,
+    sshAlertsEnabled:!!device.alertsEnabled,
+    enabledServices:services.filter(service => service.alertsEnabled).map(service => service.name),
+  }
+}
+
+function serviceAlertChanges(previous:string[], next:string[]) {
+  const before = new Set(previous)
+  const after = new Set(next)
+  return [
+    ...next.filter(name => !before.has(name)).map(name => ({name,alertsEnabled:true})),
+    ...previous.filter(name => !after.has(name)).map(name => ({name,alertsEnabled:false})),
+  ]
 }
 
 function disappearing(local:RailDevice, incoming:RailDevice) {
@@ -113,13 +161,14 @@ export function previewImport(json:string, devices:RailDevice[]):ImportPlan {
   try {
     if (Buffer.byteLength(json) > maxTransferBytes) throw new DeviceInputError(byteLimitError)
     const document = fields(JSON.parse(json.replace(/^\uFEFF/,'')), ['version','devices'])
-    if (document.version !== 1) throw new DeviceInputError('지원하지 않는 장비 JSON 버전입니다.')
+    const version = document.version
+    if (version !== 1 && version !== 2) throw new DeviceInputError('지원하지 않는 장비 JSON 버전입니다.')
     if (!Array.isArray(document.devices) || !document.devices.length) throw new DeviceInputError('가져올 장비 목록을 확인하세요.')
     if (document.devices.length > maxPreviewItems) throw new DeviceInputError(previewLimitError)
     const registered = byEndpoint(devices)
     document.devices.forEach((input, i) => {
       try {
-        const device = portableDevice(input)
+        const device = portableDevice(input, version)
         const key = endpoint(device)
         const existing = registered.get(key) ?? []
         plan.candidates.push({device,existing})
@@ -128,10 +177,18 @@ export function previewImport(json:string, devices:RailDevice[]):ImportPlan {
       }
     })
     checkPreviewSize(plan.candidates,document.devices.length)
-    preview.rows = plan.candidates.map(({device,existing}) => ({
-      name:device.name, host:device.host, port:device.port, macroCount:device.macros.length,
-      matches:existing.map(local => ({id:local.id, name:local.name, removedMacros:disappearing(local,device)})),
-    }))
+    preview.rows = plan.candidates.map(({device,existing}) => {
+      const incoming = checkSummary(device)
+      return {
+        name:device.name, host:device.host, port:device.port, macroCount:device.macros.length,
+        ...incoming,
+        matches:existing.map(local => {
+          const previous = checkSummary(local)
+          return {id:local.id, name:local.name, removedMacros:disappearing(local,device), ...previous,
+            serviceAlertChanges:serviceAlertChanges(previous.enabledServices,incoming.enabledServices)}
+        }),
+      }
+    })
   } catch (error) {
     plan.candidates = []
     preview.errors = [error instanceof DeviceInputError ? error.message : '올바른 JSON 파일을 선택하세요.']

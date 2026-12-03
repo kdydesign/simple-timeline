@@ -148,14 +148,16 @@ it('sends only confirmed device incidents, combining results per device, honorin
   let service = createDeviceService(profile, () => {}, notifications)
   try {
     service.save({id:'', name:'검증 장비', host:'127.0.0.1', port, location:'', description:'', favorite:false,
-      service:{kind:'http', url:'http://127.0.0.1:' + servicePort}, alertsEnabled:true, macros:[]})
+      services:['제품 API','작업 큐','무음'].map((name,index) => ({id:'svc-' + index,name,
+        check:{kind:'http',url:'http://127.0.0.1:' + servicePort},alertsEnabled:index < 2})),
+      alertsEnabled:true, macros:[]})
     await service.refresh() // join registration
     await service.refresh()
     expect(send).not.toHaveBeenCalled()
     muted = false
     await service.refresh()
     expect(send).toHaveBeenCalledTimes(1)
-    expect(send.mock.calls[0][0]).toMatchObject({title:'검증 장비 · 장비 이상',body:expect.stringMatching(/SSH.*\n제품 서비스 · HTTP 503/)})
+    expect(send.mock.calls[0][0]).toMatchObject({title:'검증 장비 · 장비 이상',body:expect.stringMatching(/^SSH.*\n제품 API · HTTP 503\n작업 큐 · HTTP 503$/)})
     service.close()
     service = createDeviceService(profile, () => {}, notifications)
     await service.refresh()
@@ -168,7 +170,7 @@ it('sends only confirmed device incidents, combining results per device, honorin
     expect(send).toHaveBeenCalledTimes(1)
     await service.refresh()
     expect(send).toHaveBeenCalledTimes(2)
-    expect(send.mock.calls[1][0].body).toBe('제품 서비스 · HTTP 503')
+    expect(send.mock.calls[1][0].body).toBe('제품 API · HTTP 503\n작업 큐 · HTTP 503')
     sshOk = true
     await service.refresh()
   } finally {

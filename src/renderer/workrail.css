@@ -272,10 +272,9 @@
 
 .workrail-home-summaries {
   grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: inherit;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 2fr)) minmax(0, 2.5fr) minmax(0, 3.5fr);
+  gap: 12px;
 }
 
 .workrail-screen .workrail-note, .workrail-screen .workrail-message {
@@ -528,8 +527,22 @@
   overflow-wrap: anywhere;
   border-radius: 10px;
 }
-.workrail-sharing-widget { flex: 0 1 400px; }
-.workrail-node-widget { flex: 0 1 360px; }
+.workrail-home-summaries > .workrail-widget {
+  display: flex;
+  flex-direction: column;
+  width: auto;
+}
+.workrail-home-summaries .workrail-widget-meta { margin-top: auto; }
+.workrail-home-summaries .workrail-node-widget-body { flex: 1; display: flex; flex-direction: column; }
+@media (min-width: 1160px) {
+  .workrail-home-summaries .workrail-node-widget { padding-inline: 8px; }
+}
+@media (max-width: 1159px) {
+  .workrail-home-summaries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 619px) {
+  .workrail-home-summaries { grid-template-columns: minmax(0, 1fr); }
+}
 .workrail-widget-heading {
   display: flex;
   justify-content: space-between;
@@ -755,10 +768,6 @@
 @media (max-width: 620px) {
   .workrail-home-grid { grid-template-columns: minmax(0, 1fr); }
   .workrail-home-grid > .workrail-surface { min-height: 0; }
-  .workrail-home-summaries { flex-direction: column; }
-  .workrail-widget { flex: none; }
-  .workrail-sharing-widget { width: min(100%, 400px); }
-  .workrail-node-widget { width: min(100%, 360px); }
   .workrail-node-table :is(th, td) { padding-inline: 5px; }
   .workrail-node-lists { flex: none; }
   .workrail-node-grid { display: flex; flex-direction: column; flex: none; gap: 14px; }

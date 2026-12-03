@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {hostError, portError} from '../../shared/termrail-endpoint'
+import { IconButton } from '../components/Icon'
 import { StartupFileField } from '../components/StartupFileField'
 import type {Profile} from './layout'
 import {useStartupFile} from './useStartupFile'
@@ -36,7 +37,11 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
   useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    dialog.querySelector('input')?.select()
+    const firstInput = dialog.querySelector('input')
+    if (firstInput) {
+      firstInput.focus()
+      firstInput.select()
+    } else dialog.querySelector<HTMLButtonElement>('.glass-popup-footer button')?.focus()
     return () => dialog.close()
   }, [])
 
@@ -95,36 +100,41 @@ export function WorkspaceDialog({editor, profiles, temporaryProfiles = [], close
       dismiss()
     } catch (cause) {setError(cause instanceof Error ? cause.message : '저장할 수 없습니다.')}
   }
-  return <dialog ref={ref} aria-label={heading} className="termrail-dialog termrail-workspace-dialog"
+  return <dialog ref={ref} aria-label={heading} className="glass-popup termrail-dialog termrail-workspace-dialog"
     data-standard-dialog={editor.kind === 'add' || editor.kind === 'edit' || layout || undefined}
     onCancel={e => {e.preventDefault(); dismiss()}}>
-    <form noValidate onSubmit={submit}>
-      <h3>{heading}</h3>
-      {editor.kind === 'delete' ? <p>‘{editor.profile.name}’ 서버를 삭제할까요? 이 서버를 사용하는 저장된 레이아웃은 열 수 없게 됩니다.</p>
-        : input('name', layout ? '레이아웃 이름' : '서버 이름', name, setName, layout ? 40 : 60)}
-      {layout && <p className="termrail-layout-description">모든 작업 탭, 분할 비율, 별도 창 배치를 함께 저장합니다.</p>}
-      {layout && temporaryProfiles.length > 0 && <fieldset className="termrail-registrations">
-        <legend>레이아웃에 포함할 임시 서버 등록</legend>
-        {temporaryProfiles.map(profile => <div className="termrail-field" key={profile.id}>
-          <label htmlFor={'register-' + profile.id}>{profile.name} 등록 이름</label>
-          <small>{profile.host} · 포트 {profile.port}</small>
-          <input id={'register-' + profile.id} required maxLength={60} value={registrationName(profile)}
-            onChange={e => setRegistrationNames({...registrationNames, [profile.id]:e.target.value})}/>
-        </div>)}
-      </fieldset>}
-      {server && <>
-        <div className="termrail-endpoint">
-          {input('host', '호스트', host, setHost)}
-          {input('port', '포트', port, setPort)}
-        </div>
-        <StartupFileField fileName={startup.name} disabled={startup.busy}
-          onPick={startup.pick} onRemove={startup.remove}/>
-        {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
-        {startup.pickError && <p role="alert">{startup.pickError}</p>}
-      </>}
-      {error && <p role="alert">{error}</p>}
-      <div className="termrail-actions"><button type="button" onClick={dismiss}>취소</button>
-        <button type="submit" disabled={startup.busy}>{editor.kind === 'connect' ? '저장하고 연결' : editor.kind === 'delete' ? '삭제'
+    <div className="glass-popup-heading">
+      <h2 className="glass-popup-title">{heading}</h2>
+      <IconButton icon="close" label={heading + ' 닫기'} onClick={dismiss}/>
+    </div>
+    <form className="glass-popup-form" noValidate onSubmit={submit}>
+      <div className="glass-popup-body">
+        {editor.kind === 'delete' ? <p>‘{editor.profile.name}’ 서버를 삭제할까요? 이 서버를 사용하는 저장된 레이아웃은 열 수 없게 됩니다.</p>
+          : input('name', layout ? '레이아웃 이름' : '서버 이름', name, setName, layout ? 40 : 60)}
+        {layout && <p className="termrail-layout-description">모든 작업 탭, 분할 비율, 별도 창 배치를 함께 저장합니다.</p>}
+        {layout && temporaryProfiles.length > 0 && <fieldset className="termrail-registrations">
+          <legend>레이아웃에 포함할 임시 서버 등록</legend>
+          {temporaryProfiles.map(profile => <div className="termrail-field" key={profile.id}>
+            <label htmlFor={'register-' + profile.id}>{profile.name} 등록 이름</label>
+            <small>{profile.host} · 포트 {profile.port}</small>
+            <input id={'register-' + profile.id} required maxLength={60} value={registrationName(profile)}
+              onChange={e => setRegistrationNames({...registrationNames, [profile.id]:e.target.value})}/>
+          </div>)}
+        </fieldset>}
+        {server && <>
+          <div className="termrail-endpoint">
+            {input('host', '호스트', host, setHost)}
+            {input('port', '포트', port, setPort)}
+          </div>
+          <StartupFileField fileName={startup.name} disabled={startup.busy}
+            onPick={startup.pick} onRemove={startup.remove}/>
+          {startup.endpointChanged && <p role="status">주소나 포트가 바뀌었습니다. 시작 파일을 사용하려면 다시 가져오세요.</p>}
+          {startup.pickError && <p role="alert">{startup.pickError}</p>}
+        </>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <div className="glass-popup-footer"><button className="workrail-control" type="button" onClick={dismiss}>취소</button>
+        <button className="workrail-control workrail-primary" type="submit" disabled={startup.busy}>{editor.kind === 'connect' ? '저장하고 연결' : editor.kind === 'delete' ? '삭제'
           : layout && temporaryProfiles.length ? '서버 등록 및 레이아웃 저장' : '저장'}</button></div>
     </form>
   </dialog>

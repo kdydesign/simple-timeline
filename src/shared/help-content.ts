@@ -325,33 +325,33 @@ export const helpArticles:HelpArticle[]=[
   {title:'메뉴 사이를 이동합니다',text:'상단의 도구 이름을 누르세요. 키보드로는 F6을 눌러 현재 도구의 메뉴 버튼으로 이동한 뒤 Tab과 Enter로 다른 도구를 열 수 있습니다. 메뉴를 옮겨도 PlanRail의 편집 입력과 날짜·화면 위치가 유지됩니다.'},
   {title:'설정과 도움말을 엽니다',text:'제목 표시줄 오른쪽의 톱니바퀴로 업데이트 배포와 휴일을 관리합니다. 일정 공유는 PlanRail 하단의 공유 설정에서 관리합니다. 물음표나 F1은 현재 화면의 도움말을 엽니다. 문서 아이콘을 누르면 버전별 릴리즈노트를 읽을 수 있습니다.'},
  ],related:['workrail-home','settings','window-tray','notifications-mute','help-reading']},
- {id:'workrail-home',menu:'home',section:'시작하기',title:'WorkRail 홈과 도구 전환',image:{file:'home-widgets.png',alt:'오늘의 일정과 내 개발 환경 아래의 PlanRail 상태 및 Node 작업 위젯',caption:'연결된 멤버와 설치 버전이 각각 여섯 개인 예시 화면',points:[{step:1,x:44,y:37},{step:2,x:8,y:73},{step:3,x:41,y:74},{step:4,x:94,y:9}]},intro:'Home에서 오늘의 일정, PlanRail의 연결 상태와 선택한 Node 환경을 확인하고 PostRail 즐겨찾기를 실행합니다.',steps:[
+ {id:'workrail-home',menu:'home',section:'시작하기',title:'WorkRail 홈과 도구 전환',image:{file:'home-widgets.png',alt:'오늘의 일정과 내 개발 환경 아래에 한 줄로 배치한 네 위젯',caption:'연결된 멤버와 설치 버전이 각각 여섯 개인 Home',points:[{step:1,x:44,y:37},{step:2,x:8,y:73},{step:3,x:30,y:61},{step:4,x:94,y:9}]},intro:'Home에서 오늘의 일정과 내 개발 환경을 확인합니다. 넓은 창에서는 PlanRail 상태, Node 작업, PostRail 즐겨찾기, DeviceRail 즐겨찾기가 한 줄에 표시됩니다.',steps:[
   {title:'오늘의 일정을 엽니다',text:'오늘이 기간에 포함된 개인·공유 일정이 마감일이 가까운 순으로 표시됩니다. 오늘 끝나는 일정에는 오늘 마감이 표시됩니다. PlanRail에서 전체 일정 보기를 누르면 간트와 달력에서 다른 날짜도 볼 수 있습니다.'},
   {title:'접속 멤버 전체를 확인합니다',text:'호스트의 PlanRail 상태에는 연결된 참여자가 다섯 명까지 보입니다. 여섯 명 이상이면 외 N명을 눌러 전체 이름·버전·연결 상태를 봅니다. 닫기나 Esc를 누르면 외 N명 버튼으로 돌아갑니다. 멤버는 내 WorkRail 버전과 최근 정상 동기화에서 받은 호스트 버전을 확인할 수 있습니다. 호스트 버전이 확인 불가이면 해당 버전 정보를 받지 못한 상태입니다.'},
   {title:'설치된 Node 버전을 확인합니다',text:'Node 작업에는 선택한 환경의 설치 버전이 다섯 개까지 보이며 현재 사용 중인 버전이 맨 위에 표시됩니다. 오른쪽 아래 NodeRail 열기를 누르세요. 같은 환경의 NodeRail 설치된 버전 목록으로 이동하며 목록 제목에 키보드 포커스가 놓입니다. 다른 버전으로 전환하려면 해당 행에서 사용을 누르세요.'},
   {title:'개발 환경 폴더와 작업 상태를 확인합니다',text:'내 개발 환경의 폴더 버튼을 누르면 선택한 Windows nvm의 버전 저장 위치 또는 실행 중인 WSL 기본 사용자의 nodenv 루트가 열립니다. 버전 전환 중에는 Node 작업 위젯에서 진행 상태와 결과를 확인하세요.'},
   {title:'PostRail 즐겨찾기를 실행합니다',text:'저장한 요청에 별을 켜면 그룹과 요청 순서로 최대 다섯 개가 보입니다. 위젯에서 환경을 확인하고 실행을 누르세요. 반복으로 저장한 POST는 반복 보내기를 켜고 횟수를 바꿀 수 있습니다. 결과 보기에서 PostRail의 응답을 엽니다.'},
-  {title:'즐겨찾는 서버를 확인합니다',text:'DeviceRail 즐겨찾기에서 서버 다섯 대까지 표시합니다. 한 줄에서 서버 이름, SSH 상태, 제품 서비스 상태와 SSH 열기 버튼을 확인하세요. 서버 이름은 해당 서버 상세를 열고 SSH 열기는 TermRail에서 연결합니다. 오른쪽 아래의 DeviceRail 열기를 누르면 전체 목록으로 이동합니다.'},
+  {title:'즐겨찾는 서버를 확인합니다',text:'DeviceRail 즐겨찾기에서 서버 다섯 대까지 표시합니다. 한 줄에서 서버 이름, SSH 상태, 서비스 장애 수와 SSH 열기 버튼을 확인하세요. 서버 이름은 해당 서버 상세를 열고 SSH 열기는 TermRail에서 연결합니다. 오른쪽 아래의 DeviceRail 열기를 누르면 전체 목록으로 이동합니다.'},
  ],related:['home-today','home-node','home-requests','device-favorites','app-overview','node-management','workrail-start']},
  ...homeTasks,
  {
   id:'device-favorites', menu:'home', section:'기본 사용법', title:'Home에서 즐겨찾는 장비 보기',
-  image:{width:303,file:'device-favorites.png',alt:'DeviceRail 즐겨찾기에 검증 장비의 SSH와 서비스가 가능으로 표시되고 오른쪽 아래에 DeviceRail 열기가 있는 모습',caption:'제품 서비스가 HTTP 204로 응답한 뒤의 즐겨찾기',points:[]},
-  intro:'자주 확인하는 장비를 즐겨찾기에 추가하면 Home에서 SSH와 제품 서비스의 상태를 한눈에 볼 수 있습니다.',
+  image:{width:426,file:'device-favorites.png',alt:'DeviceRail 즐겨찾기에 검증 장비의 SSH 가능과 서비스 정상 2 / 2가 표시되고 오른쪽 아래에 DeviceRail 열기가 있는 모습',caption:'웹 상태와 제품 포트 연결이 모두 정상인 즐겨찾기',points:[]},
+  intro:'자주 확인하는 장비를 즐겨찾기에 추가하면 Home에서 서버별 SSH 상태와 서비스 요약을 볼 수 있습니다.',
   steps:[
    {title:'장비를 즐겨찾기에 추가합니다',text:'DeviceRail 서버 목록에서 이름 왼쪽의 별을 누르세요. 노란 별을 다시 누르면 즐겨찾기에서 빠집니다. 장비 등록·수정 창에서도 즐겨찾기 스위치를 바꿀 수 있습니다.'},
-   {title:'두 상태를 확인합니다',text:'Home의 DeviceRail 즐겨찾기는 목록 순서로 다섯 대까지 표시합니다. 서버별로 SSH와 제품 서비스 상태를 따로 확인하세요. 제품 서비스 검사를 설정하지 않은 서버에는 미설정이 표시됩니다.'},
+   {title:'SSH 상태와 서비스 요약을 확인합니다',text:'Home의 DeviceRail 즐겨찾기는 목록 순서로 다섯 대까지 표시합니다. 장애가 있는 서버에서는 서비스 장애 수와 전체 서비스 수를 확인할 수 있습니다. 서비스가 없으면 미등록으로 표시됩니다. 한 서버에서 여러 검사가 실패해도 점검 필요 대수에는 한 대로 표시됩니다.'},
    {title:'장비 상세를 엽니다',text:'서버 이름을 누르면 DeviceRail에서 해당 서버의 마지막 검사 시각과 결과를 볼 수 있습니다. SSH 열기는 해당 서버에 TermRail로 연결합니다. 위젯 하단의 DeviceRail 열기는 전체 목록을 엽니다.'},
   ], related:['device-status','workrail-home'],
  },
  {
   id:'device-status', menu:'devicerail', section:'시작하기', title:'장비 등록과 상태 확인',
-  image:{file:'device-status.png',alt:'등록 장비 표에 SSH 가능·제품 서비스 불가가 표시되고 오른쪽 상세에 HTTP 503이 보이는 화면',caption:'검증 장비에서 SSH는 응답했고 제품 서비스는 HTTP 503을 반환한 예시',points:[]},
-  intro:'DeviceRail에서 이 PC로 확인할 장비를 직접 등록합니다. 왼쪽 표에서 SSH와 제품 서비스 상태를 각각 보고, 장비를 선택해 오른쪽에서 검사 시각과 결과를 확인하세요.',
+  image:{file:'device-status.png',alt:'등록 장비 표에 SSH 가능·장애 1 / 2가 표시되고 오른쪽 상세에 HTTP 503이 보이는 화면',caption:'제품 포트 연결은 정상이고 웹 상태가 HTTP 503을 반환한 장비',points:[]},
+  intro:'DeviceRail에서 이 PC로 확인할 장비를 직접 등록합니다. 왼쪽 표에서 SSH 상태와 서비스 요약을 보고, 장비를 선택해 오른쪽에서 서비스별 결과와 실패 이유를 확인하세요.',
   steps:[
-   {title:'장비와 검사 대상을 등록합니다',text:'DeviceRail의 서버 목록에서 장비 등록을 눌러 장비 이름, SSH 주소와 SSH 포트를 저장하세요. 제품 서비스 검사는 HTTP(S) 상태 URL, TCP 포트, 미설정 중 하나를 선택합니다. 저장한 장비의 이름을 누르면 오른쪽에 장비 상세가 열립니다.'},
-   {title:'두 검사 결과를 따로 읽습니다',text:'SSH의 가능은 로그인 전에 SSH 프로토콜 응답을 확인했다는 뜻입니다. HTTP(S)는 본문 없는 204를 포함해 200~299이면 가능으로 표시합니다. 401·403이면 서비스의 인증·권한을, TLS 오류라면 인증서를 확인하세요. TCP의 가능은 지정한 포트에 연결됐다는 뜻입니다.'},
-   {title:'관측 시각을 확인합니다',text:'SSH와 제품 서비스 카드에는 각각 마지막 검사와 마지막 성공 시각이 있습니다. WorkRail은 다른 메뉴나 트레이에서도 30초마다 검사합니다. 검사 중에는 직전 결과를 볼 수 있습니다. 마지막 검사 후 90초 이상 지나면 오래됨이 표시됩니다. 서버 목록에서 다시 검사를 누른 뒤 마지막 검사 시각과 상세 결과를 확인하세요.'},
+   {title:'장비와 검사 대상을 등록합니다',text:'DeviceRail의 서버 목록에서 장비 등록을 눌러 장비 이름, SSH 주소와 SSH 포트를 저장하세요. 서비스 추가를 눌러 이름과 TCP 포트 또는 HTTP(S) 상태 URL을 입력하세요. 한 장비에 여러 서비스를 등록할 수 있습니다. 저장한 장비의 이름을 누르면 오른쪽에 장비 상세가 열립니다.'},
+   {title:'SSH와 각 서비스의 결과를 읽습니다',text:'SSH의 가능은 로그인 전에 SSH 프로토콜 응답을 확인했다는 뜻입니다. HTTP(S)는 본문 없는 204를 포함해 200~299이면 가능으로 표시합니다. 401·403이면 서비스의 인증·권한을, TLS 오류라면 인증서를 확인하세요. TCP의 가능은 지정한 포트에 연결됐다는 뜻입니다.'},
+   {title:'관측 시각을 확인합니다',text:'SSH와 각 서비스의 마지막 검사 시각을 확인할 수 있습니다. WorkRail은 다른 메뉴나 트레이에서도 30초마다 검사합니다. 검사 중에는 직전 결과를 볼 수 있습니다. 마지막 검사 후 90초 이상 지나면 오래됨이 표시됩니다. 서버 목록에서 다시 검사를 누른 뒤 마지막 검사 시각과 상세 결과를 확인하세요.'},
   ], related:['device-register','device-alerts','device-favorites','device-ssh','device-macros','device-transfer'],
  },
  ...deviceTasks,
@@ -366,7 +366,7 @@ export const helpArticles:HelpArticle[]=[
  },
  {
   id:'device-macros', menu:'devicerail', section:'기본 사용법', title:'장비별 Linux 매크로 실행과 결과',
-  image:{width:509,file:'device-macro-editor.png',alt:'대상 서버 이름과 주소·포트 아래에 작업 경로 매크로와 셸 명령을 입력한 매크로 추가 창',caption:'저장하기 전에 실행할 서버와 명령을 확인합니다.',points:[]},
+  image:{width:508,file:'device-macro-editor.png',alt:'대상 서버 이름과 주소·포트 아래에 작업 경로 매크로와 셸 명령을 입력한 매크로 추가 창',caption:'저장하기 전에 실행할 서버와 명령 확인',points:[]},
   intro:'장비 상세에서 반복해서 쓰는 Linux 셸 명령에 이름을 붙여 저장합니다. 매크로는 직접 실행할 때만 선택한 장비 한 대에서 동작합니다.',
   steps:[
    {title:'명령을 작성하고 대상을 확인합니다',text:'매크로 추가를 눌러 대상 서버 이름과 주소·포트를 확인하세요. 매크로 이름에 ‘작업 경로’, 셸 명령에 pwd를 입력해 저장하세요. 이 예시는 장비의 현재 작업 폴더를 출력합니다. 셸 명령 위에는 TermRail과 같은 시작 파일 작성 예시가 있습니다. 입력 중 배경을 눌러도 편집창은 유지됩니다. 취소하거나 Esc를 누르면 변경한 경우에만 편집을 계속할지 묻습니다. 상세에서 실행을 누른 뒤 앱 안의 확인창에서 서버 이름·주소와 매크로를 확인하고 실행하세요. 같은 장비에서 한 매크로가 실행 중이면 그 실행이 끝날 때까지 기다리세요.'},
@@ -384,7 +384,7 @@ export const helpArticles:HelpArticle[]=[
   intro:'회의 중처럼 이 PC에서 WorkRail의 Windows 배너를 잠시 멈추려면 Windows 알림 영역에서 WorkRail 아이콘을 우클릭하세요.',
   steps:[
    {title:'무음 상태를 확인합니다',text:'트레이 메뉴의 전체 알림 끄기를 눌러 체크합니다. 일정, 공유 변경·종료, 승인 요청, 업데이트와 장비 이상 알림이 중지됩니다. PlanRail 하단의 종 아이콘에 포인터를 올리거나 키보드로 초점을 옮겨 전체 알림 무음을 확인할 수 있습니다.'},
-   {title:'알림 수신을 재개합니다',text:'같은 메뉴에서 전체 알림 끄기를 다시 눌러 체크를 해제합니다. 이 선택은 앱을 다시 열어도 유지됩니다. 무음 중에도 공유 동기화, 업데이트 확인과 장비 상태 검사는 계속됩니다. 개별 알림은 일정의 시작일·종료일 스위치나 장비 수정의 장비 이상 알림에서 설정하세요.'},
+   {title:'알림 수신을 재개합니다',text:'같은 메뉴에서 전체 알림 끄기를 다시 눌러 체크를 해제합니다. 이 선택은 앱을 다시 열어도 유지됩니다. 무음 중에도 공유 동기화, 업데이트 확인과 장비 상태 검사는 계속됩니다. 개별 알림은 일정의 시작일·종료일 스위치나 장비 수정의 SSH 이상 알림과 서비스별 알림에서 설정하세요.'},
   ],related:['window-tray','personal-reminders','device-alerts','troubleshoot-notifications'],
  },
  {id:'settings',menu:'settings',section:'기본 사용법',title:'공통 설정과 PlanRail 공유 설정',intro:'제목 표시줄의 톱니바퀴를 누르면 공통 설정의 업데이트 배포 탭이 열립니다. 일정 공유를 시작하려면 PlanRail 하단에서 공유 설정을 누르세요.',image:{file:'settings-personal.png',width:880,alt:'공통 설정의 휴일 관리 탭과 개인 휴일 입력',caption:'가상 개인 휴일을 등록한 공통 설정 화면',points:[{step:1,x:18,y:19}]},steps:[
@@ -456,7 +456,7 @@ export const helpArticles:HelpArticle[]=[
  {id:'troubleshoot-notifications',menu:'settings',section:'문제 해결',title:'Windows 알림이 보이지 않을 때',intro:'Windows의 배너 표시 여부와 앱의 알림 설정을 함께 확인합니다.',steps:[
   {title:'Windows 알림을 확인합니다',text:'Windows 설정의 알림·WorkRail 허용·방해 금지 상태를 확인합니다. 여러 알림이 전달되어도 모든 배너가 차례로 보이는 것은 보장되지 않습니다.'},
   {title:'앱 실행과 개별 설정을 확인합니다',text:'트레이의 전체 알림 끄기가 해제되어 있는지, WorkRail이 실행 중 또는 트레이인지, 해당 일정의 시작/종료 스위치와 시각이 맞는지 확인합니다. 공유 변경 알림은 공유 설정에서 따로 켭니다.'},
-  {title:'공유 연결과 오류 안내를 확인합니다',text:'공유 날짜 알림은 최신 권한 확인이 필요합니다. 재연결 후 오늘 놓친 미처리 알림만 제공합니다. 저장 실패·결과 불명 안내가 있으면 그 안내의 재조회/재시도 절차를 따릅니다.'}],note:'일정 전송 실패가 표시되면 오늘의 실패한 알림 재시도를 누릅니다. 전송 결과가 불명확한 항목은 중복 배너를 피하기 위해 다시 보내지 않습니다. 장비 이상 알림은 DeviceRail에서 장비별로 켭니다.',related:['notifications-mute','device-alerts','member-reminders','member-updates']},
+  {title:'공유 연결과 오류 안내를 확인합니다',text:'공유 날짜 알림은 최신 권한 확인이 필요합니다. 재연결 후 오늘 놓친 미처리 알림만 제공합니다. 저장 실패·결과 불명 안내가 있으면 그 안내의 재조회/재시도 절차를 따릅니다.'}],note:'일정 전송 실패가 표시되면 오늘의 실패한 알림 재시도를 누릅니다. 전송 결과가 불명확한 항목은 중복 배너를 피하기 위해 다시 보내지 않습니다. 장비 이상 알림은 DeviceRail에서 SSH와 각 서비스에 따로 켭니다.',related:['notifications-mute','device-alerts','member-reminders','member-updates']},
 ]
 export function searchHelp(query:string){
  const q=query.trim().toLocaleLowerCase()

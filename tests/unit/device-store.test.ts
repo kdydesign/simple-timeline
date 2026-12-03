@@ -49,7 +49,7 @@ it('leaves an unreadable local device database intact', () => {
 
 const failed = {ok:false, detail:'연결에 실패했습니다.'}
 const healthy = {ok:true, detail:'연결 성공'}
-const bothFailed = {ssh:failed, service:failed}
+const bothFailed = {ssh:failed, 'service:legacy':failed}
 
 it('migrates existing registrations to alerts off without losing macros', () => {
   store.close()
@@ -62,27 +62,27 @@ it('migrates existing registrations to alerts off without losing macros', () => 
   legacy.close()
 
   store = new DeviceStore(profile)
-  expect(store.read()).toEqual([{...previous, alertsEnabled:false}])
+  expect(store.read()).toEqual([{...previous, alertsEnabled:false, services:[{id:'legacy', name:'제품 서비스', check:device.service, alertsEnabled:false}]}])
   expect(store.recordObservations(previous.id, bothFailed, true)).toEqual([])
   expect(store.recordObservations(previous.id, bothFailed, true)).toEqual([])
   expect(store.save(device).alertsEnabled).toBe(false)
   store.save({...previous, alertsEnabled:true})
   expect(store.recordObservations(previous.id, bothFailed, true)).toEqual([])
-  expect(store.recordObservations(previous.id, bothFailed, true)).toEqual(['ssh','service'])
+  expect(store.recordObservations(previous.id, bothFailed, true)).toEqual(['ssh','service:legacy'])
 })
 
 it('persists each axis streak and claim through restart until that axis recovers', () => {
   const {id} = store.save({...device, alertsEnabled:true})
-  expect(store.recordObservations(id, {ssh:failed, service:healthy}, true)).toEqual([])
-  expect(store.recordObservations(id, {ssh:healthy, service:failed}, true)).toEqual([])
-  expect(store.recordObservations(id, bothFailed, true)).toEqual(['service'])
+  expect(store.recordObservations(id, {ssh:failed, 'service:legacy':healthy}, true)).toEqual([])
+  expect(store.recordObservations(id, {ssh:healthy, 'service:legacy':failed}, true)).toEqual([])
+  expect(store.recordObservations(id, bothFailed, true)).toEqual(['service:legacy'])
   store.close()
   store = new DeviceStore(profile)
   expect(store.recordObservations(id, bothFailed, true)).toEqual(['ssh'])
   expect(store.recordObservations(id, bothFailed, true)).toEqual([])
-  expect(store.recordObservations(id, {service:healthy}, true)).toEqual([])
+  expect(store.recordObservations(id, {'service:legacy':healthy}, true)).toEqual([])
   expect(store.recordObservations(id, bothFailed, true)).toEqual([])
-  expect(store.recordObservations(id, bothFailed, true)).toEqual(['service'])
+  expect(store.recordObservations(id, bothFailed, true)).toEqual(['service:legacy'])
 })
 
 it('claims only observed ongoing failures after global mute ends', () => {
@@ -91,17 +91,17 @@ it('claims only observed ongoing failures after global mute ends', () => {
   expect(store.recordObservations(id, bothFailed, false)).toEqual([])
   expect(store.recordObservations(id, {ssh:healthy}, false)).toEqual([])
   expect(store.recordObservations(id, {ssh:failed}, true)).toEqual([])
-  expect(store.recordObservations(id, {service:failed}, true)).toEqual(['service'])
+  expect(store.recordObservations(id, {'service:legacy':failed}, true)).toEqual(['service:legacy'])
 })
 
 it('starts fresh when enabling after an opt-out and ignores observations after deletion', () => {
   const saved = store.save({...device, alertsEnabled:true})
   expect(store.recordObservations(saved.id, bothFailed, true)).toEqual([])
-  store.save({...saved, alertsEnabled:false})
+  store.save({...saved, alertsEnabled:false, services:saved.services!.map(item => ({...item, alertsEnabled:false}))})
   expect(store.recordObservations(saved.id, bothFailed, true)).toEqual([])
   store.save(saved)
   expect(store.recordObservations(saved.id, bothFailed, true)).toEqual([])
-  expect(store.recordObservations(saved.id, bothFailed, true)).toEqual(['ssh','service'])
+  expect(store.recordObservations(saved.id, bothFailed, true)).toEqual(['ssh','service:legacy'])
   store.remove(saved.id)
   expect(store.recordObservations(saved.id, bothFailed, true)).toEqual([])
 })
@@ -110,16 +110,16 @@ it('preserves claims across metadata edits and resets only the changed probe tar
   const saved = store.save({...device, alertsEnabled:true})
   const check = () => store.recordObservations(saved.id, bothFailed, true)
   expect(check()).toEqual([])
-  expect(check()).toEqual(['ssh','service'])
+  expect(check()).toEqual(['ssh','service:legacy'])
   store.save({...saved, name:'수정', favorite:false})
   expect(check()).toEqual([])
-  const http = store.save({...saved, service:{kind:'http', url:'https://localhost/status'}})
+  const http = store.save({...saved, services:[{...saved.services![0], check:{kind:'http', url:'https://localhost/status'}}]})
   expect(check()).toEqual([])
-  expect(check()).toEqual(['service'])
+  expect(check()).toEqual(['service:legacy'])
   store.save({...http, host:'example.org'})
   expect(check()).toEqual([])
   expect(check()).toEqual(['ssh'])
-  store.save({...http, service:{kind:'none'}})
+  store.save({...http, services:[]})
   expect(check()).toEqual([])
   expect(check()).toEqual(['ssh'])
   expect(check()).toEqual([])
@@ -132,7 +132,7 @@ it('updates only the favorite field and preserves storage order, edited settings
   const check = () => store.recordObservations(first.id, bothFailed, true)
   expect(check()).toEqual([])
   store.setFavorite(first.id, false)
-  expect(check()).toEqual(['ssh','service'])
+  expect(check()).toEqual(['ssh','service:legacy'])
   store.setFavorite(first.id, true)
   expect(check()).toEqual([])
   store.setFavorite(first.id, false)
@@ -148,7 +148,7 @@ it('resets the TCP service on a host change but preserves it on an SSH port chan
   expect(check()).toEqual([])
   store.save({...saved, host:'example.org'})
   expect(check()).toEqual([])
-  expect(check()).toEqual(['ssh','service'])
+  expect(check()).toEqual(['ssh','service:legacy'])
   store.save({...saved, host:'example.org', port:23})
   expect(check()).toEqual([])
   expect(check()).toEqual(['ssh'])
@@ -157,12 +157,78 @@ it('resets the TCP service on a host change but preserves it on an SSH port chan
 it('retries definite send failures without releasing claims for newer incidents', () => {
   const {id} = store.save({...device, alertsEnabled:true})
   expect(store.recordObservations(id, bothFailed, true)).toEqual([])
-  expect(store.recordObservations(id, bothFailed, true, 'first')).toEqual(['ssh','service'])
+  expect(store.recordObservations(id, bothFailed, true, 'first')).toEqual(['ssh','service:legacy'])
   expect(store.recordObservations(id, {ssh:healthy}, true)).toEqual([])
   expect(store.recordObservations(id, {ssh:failed}, true)).toEqual([])
   expect(store.recordObservations(id, {ssh:failed}, true, 'second')).toEqual(['ssh'])
   store.releaseAlertClaim(id, 'first')
-  expect(store.recordObservations(id, bothFailed, true, 'third')).toEqual(['service'])
+  expect(store.recordObservations(id, bothFailed, true, 'third')).toEqual(['service:legacy'])
   store.releaseAlertClaim(id, 'first')
   expect(store.recordObservations(id, bothFailed, true)).toEqual([])
+})
+
+it('migrates v2 alert streaks and existing claims to the named service identity', () => {
+  store.close()
+  const file = join(profile, 'devicerail.sqlite')
+  rmSync(file)
+  const previous = {...device, id:'previous', alertsEnabled:true}
+  const db = new DatabaseSync(file)
+  db.exec(`CREATE TABLE devices (id TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT;
+    CREATE TABLE device_alerts (device_id TEXT, axis TEXT, failures INTEGER, claim_id TEXT);
+    PRAGMA user_version = 2`)
+  db.prepare('INSERT INTO devices VALUES (?, ?)').run(previous.id, JSON.stringify(previous))
+  db.exec("INSERT INTO device_alerts VALUES ('previous','ssh',1,NULL), ('previous','service',2,'delivered')")
+  db.close()
+  store = new DeviceStore(profile)
+  const [migrated] = store.read()
+  expect(migrated).toMatchObject({...previous, services:[{id:'legacy', name:'제품 서비스', check:previous.service, alertsEnabled:true}]})
+  expect(store.recordObservations(previous.id, bothFailed, true)).toEqual(['ssh'])
+  store.save({...migrated, services:[{...migrated.services![0], name:'API'}]})
+  expect(store.recordObservations(previous.id, bothFailed, true)).toEqual([])
+})
+
+it('keeps the v2 schema and definitions when conversion fails', () => {
+  store.close()
+  const file = join(profile, 'devicerail.sqlite')
+  rmSync(file)
+  const db = new DatabaseSync(file)
+  db.exec(`CREATE TABLE devices (id TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT;
+    CREATE TABLE device_alerts (device_id TEXT, axis TEXT, failures INTEGER, claim_id TEXT);
+    INSERT INTO devices VALUES ('broken','{}');
+    PRAGMA user_version = 2`)
+  db.close()
+  expect(() => new DeviceStore(profile)).toThrow()
+  const restored = new DatabaseSync(file)
+  expect(restored.prepare('PRAGMA user_version').get()?.user_version).toBe(2)
+  expect(restored.prepare('SELECT definition FROM devices').get()?.definition).toBe('{}')
+  expect(restored.prepare('SELECT * FROM device_alerts').all()).toEqual([])
+  restored.close()
+})
+
+it('assigns identities and validates trimmed names per device without partially saving a batch', () => {
+  const first = {name:' API ', check:{kind:'tcp', port:5000}}
+  const second = {name:'Queue', check:{kind:'tcp', port:5001}, alertsEnabled:true}
+  const saved = store.save({...device, services:[first, second]})
+  expect(saved.services?.map(item => [item.name,item.alertsEnabled])).toEqual([['API',false],['Queue',true]])
+  expect(new Set(saved.services?.map(item => item.id)).size).toBe(2)
+  expect(() => store.saveBatch([{...device, services:[first]}, {...device, services:[first, {...second, name:'API'}]}])).toThrow()
+  expect(store.read()).toEqual([saved])
+  expect(() => store.save({...device, services:[{...first, name:' '}]})).toThrow()
+  expect(() => store.save({...device, services:[{...first, check:{kind:'none'}}]})).toThrow()
+  expect(() => store.save({...device, services:[{...first, id:'a'}, {...second,id:'a'}]})).toThrow()
+})
+
+it('keeps streaks during rename and reorder and resets only a disabled or removed service', () => {
+  const api = {id:'api', name:'API', check:{kind:'tcp',port:5000}, alertsEnabled:true}
+  const queue = {id:'queue', name:'Queue', check:{kind:'tcp',port:5001}, alertsEnabled:true}
+  const saved = store.save({...device, services:[api,queue]})
+  const observe = () => store.recordObservations(saved.id, {ssh:failed,'service:api':failed,'service:queue':failed}, true)
+  expect(observe()).toEqual([])
+  store.save({...saved, services:[{...queue,name:'New Queue'}, {...api, alertsEnabled:false}]})
+  expect(observe()).toEqual(['service:queue'])
+  store.save({...saved, services:[api]})
+  expect(observe()).toEqual([])
+  store.save(saved)
+  expect(observe()).toEqual(['service:api'])
+  expect(observe()).toEqual(['service:queue'])
 })

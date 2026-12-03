@@ -13,6 +13,25 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.8.0',
+    summary: '장비별 다중 서비스 검사·개별 알림과 Home 위젯 배치 개선',
+    menus: {
+      home: [
+        {type:'Feat',text:'넓은 창에서 PlanRail 상태, Node 작업, PostRail 즐겨찾기, DeviceRail 즐겨찾기를 한 줄에 표시합니다. DeviceRail 즐겨찾기에서는 서버별 SSH 상태와 서비스 장애 수를 보고 이름을 눌러 상세로 이동할 수 있습니다.'},
+      ],
+      termrail: [
+        {type:'Feat',text:'서버·새 터미널·레이아웃 편집과 작업 탭 대화상자에 공통 팝업 스타일을 적용했습니다.'},
+      ],
+      devicerail: [
+        {type:'Feat',text:'장비마다 이름으로 구분하는 TCP·HTTP(S) 검사를 여러 개 추가할 수 있습니다. 장비 상세에서 검사 대상, 상태, 실패 이유, 마지막 검사 시각과 알림 설정을 확인합니다.'},
+        {type:'Feat',text:'SSH와 각 서비스의 Windows 알림을 따로 켤 수 있습니다. 같은 검사에서 두 번 연속 실패하면 알리고, 같은 장비의 같은 회차에 조건을 충족한 항목은 이름과 사유를 한 알림에 표시합니다.'},
+        {type:'Feat',text:'장비와 매크로 편집, 이전, 실행 확인에 공통 팝업 스타일을 적용했습니다. 긴 편집기에서는 본문을 스크롤하면서 아래쪽 버튼을 사용할 수 있습니다.'},
+        {type:'Usage',text:'기존 단일 검사는 ‘제품 서비스’라는 이름으로 이전되며 기존 SSH·제품 서비스 알림 선택을 유지합니다. 새 서비스의 알림은 기본으로 꺼져 있습니다.'},
+        {type:'Usage',text:'JSON 내보내기는 형식 버전 2를 사용하며 가져오기는 형식 버전 1과 2를 지원합니다. 장비를 옮기기 전에 받는 PC를 1.8.0 이상으로 업데이트하세요.'},
+      ],
+    },
+  },
+  {
     version: '1.7.0',
     summary: '팀 업데이트 배포 PC 지정과 TermRail·DeviceRail 시작 파일 줄별 전송',
     menus: {

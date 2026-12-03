@@ -3,6 +3,13 @@ import type {TermRailStartupRef} from './termrail-ssh'
 
 // DeviceRail persists only explicitly registered equipment and its named macros.
 export type DeviceCheck = {kind:'none'} | {kind:'tcp'; port:number} | {kind:'http'; url:string}
+export interface NamedDeviceService {
+  id:string
+  name:string
+  check:Exclude<DeviceCheck, {kind:'none'}>
+  alertsEnabled:boolean
+}
+export type DeviceProbeAxis = 'ssh' | `service:${string}`
 export interface DeviceMacro {
   id:string; name:string; commands:string
   startup?:TermRailStartupRef
@@ -11,13 +18,21 @@ export interface DeviceMacro {
 export interface DeviceStartupSelection {macroId:string; editorId:string}
 export interface RailDevice {
   id:string; name:string; host:string; port:number; location:string; description:string
-  favorite:boolean; alertsEnabled?:boolean; service:DeviceCheck; macros:DeviceMacro[]
+  favorite:boolean; alertsEnabled?:boolean; service:DeviceCheck; services?:NamedDeviceService[]; macros:DeviceMacro[]
 }
+// Profiles from 1.7 contain at most one service and one shared notification setting.
+export function deviceServices(device:RailDevice):NamedDeviceService[] {
+  if (device.services) return device.services
+  return device.service.kind === 'none' ? [] : [
+    {id:'legacy', name:'제품 서비스', check:device.service, alertsEnabled:!!device.alertsEnabled},
+  ]
+}
+
 export interface DeviceObservation {
   state:'unknown'|'ok'|'failed'|'unconfigured'
   checking:boolean; checkedAt:number|null; lastSuccessAt:number|null; message:string
 }
-export interface DeviceHealth {ssh:DeviceObservation; service:DeviceObservation}
+export interface DeviceHealth {ssh:DeviceObservation; service:DeviceObservation; services?:Record<string,DeviceObservation>}
 export interface DeviceMacroRun {
   id:string; deviceId:string; macroId:string; deviceName:string; host:string; port:number; macroName:string
   startedAt:number; finishedAt?:number; phase:'connecting'|'host-key'|'login'|'running'|'input'|'debug-password'|'succeeded'|'failed'|'uncertain'|'cancelled'

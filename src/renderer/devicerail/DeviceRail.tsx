@@ -1,5 +1,6 @@
-import { Pencil, Plus, RefreshCw, Star, Terminal, Trash2 } from 'lucide-react'
+import { BellOff, Pencil, Plus, RefreshCw, Star, Terminal, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { deviceServices } from '../../shared/device-rail'
 import type { DeviceMacro, DeviceObservation, RailDevice } from '../../shared/device-rail'
 import { Icon } from '../components/Icon'
 import { DeviceConsole } from './DeviceConsole'
@@ -7,9 +8,10 @@ import { DeviceTransfer } from './DeviceTransfer'
 import { DeviceDialog } from './DeviceDialog'
 import { DeviceEditor, MacroEditor } from './DeviceEditors'
 import { DeviceMacros, endpoint } from './DeviceMacros'
-import { DeviceStatus, DeviceTime, useObservationClock } from './DeviceStatus'
+import { DeviceStatus, DeviceTime, ServiceSummary, serviceObservation, useObservationClock } from './DeviceStatus'
 import { deviceError, type DeviceRailController } from './useDeviceRail'
 import './devicerail.css'
+import './device-services.css'
 
 type ManageAction = 'edit' | 'delete'
 type DeviceAction = { kind: 'create' } | { kind: ManageAction; deviceId: string }
@@ -30,7 +32,7 @@ function ServerIdentity({ device, rail, children }: {
       <Star size={18} fill={device.favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
     </button>
     {children}
-    {device.alertsEnabled && <span className="device-alert-bell" role="img" title="장비 이상 알림 켜짐" aria-label="장비 이상 알림 켜짐">
+    {device.alertsEnabled && <span className="device-alert-bell" role="img" title="SSH 이상 알림 켜짐" aria-label="SSH 이상 알림 켜짐">
       <Icon name="bell"/>
     </span>}
   </div>
@@ -83,8 +85,7 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
   const addMacroButton = useRef<HTMLButtonElement>(null)
   const health = rail.snapshot.health[device.id]
   const sshTarget = endpoint(device.host, device.port)
-  const serviceTarget = device.service.kind === 'http' ? device.service.url :
-    device.service.kind === 'tcp' ? 'TCP ' + endpoint(device.host, device.service.port) : undefined
+  const services = deviceServices(device)
   async function openSsh() {
     if (openingSsh) return
     setOpeningSsh(true)
@@ -110,7 +111,28 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
     {error && <p className="device-error" role="alert">{error}</p>}
     <div className="device-observations">
       <Observation label="SSH" target={sshTarget} now={now} observation={health?.ssh}/>
-      <Observation label="제품 서비스" target={serviceTarget} now={now} observation={health?.service}/>
+      <section className="device-service-results" aria-label="제품 서비스 검사 결과">
+        <header><h4>제품 서비스</h4><ServiceSummary device={device} health={health} now={now}/></header>
+        {services.length > 0 && <table aria-label="제품 서비스 검사">
+          <thead><tr><th>서비스 이름</th><th>검사 대상</th><th>상태</th><th>알림</th><th>마지막 검사</th></tr></thead>
+          <tbody>{services.map(({id, name, check, alertsEnabled}) => {
+            const result = serviceObservation(health, id)
+            const target = check.kind === 'tcp' ? endpoint(device.host, check.port) : check.url
+            const alertLabel = name + ' 이상 알림 ' + (alertsEnabled ? '켜짐' : '꺼짐')
+            return <tr key={id}>
+              <th scope="row">{name}</th>
+              <td><small>{check.kind === 'tcp' ? 'TCP' : 'HTTP(S)'}</small><span className="device-mono">{target}</span></td>
+              <td><DeviceStatus observation={result} statusText={result?.state === 'ok' ? '정상' : result?.state === 'failed' ? '장애' : '미확인'} now={now}/>
+                {result?.checking && <small>검사 중…</small>}
+                {result?.message && <small>{result.message}</small>}</td>
+              <td><span role="img" title={alertLabel} aria-label={alertLabel} className={alertsEnabled ? 'device-alert-bell' : 'device-alert-off'}>
+                {alertsEnabled ? <Icon name="bell"/> : <BellOff size={14} aria-hidden="true"/>}</span></td>
+              <td><DeviceTime at={result?.checkedAt ?? null}/>
+                {result?.lastSuccessAt != null && result.state !== 'ok' && <small>마지막 성공 <DeviceTime at={result.lastSuccessAt}/></small>}</td>
+            </tr>
+          })}</tbody>
+        </table>}
+      </section>
     </div>
     <DeviceMacros device={device} rail={rail} addButtonRef={addMacroButton} edit={macro => setAction({ kind: 'edit', macro })}
       remove={macro => setAction({ kind: 'delete', macro })}/>
@@ -134,7 +156,10 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
   const selected = rail.selected
   const actionDevice = action && action.kind !== 'create' ? devices.find(device => device.id === action.deviceId) : undefined
   const close = () => setAction(null)
-  const times = Object.values(rail.snapshot.health).flatMap(health => [health.ssh.checkedAt ?? 0, health.service.checkedAt ?? 0])
+  const times = devices.flatMap(device => {
+    const health = rail.snapshot.health[device.id]
+    return [health?.ssh.checkedAt ?? 0, ...deviceServices(device).map(service => serviceObservation(health, service.id)?.checkedAt ?? 0)]
+  })
   const lastCheck = times.reduce((latest, time) => Math.max(latest, time), 0)
   async function refresh() {
     setRefreshing(true)
@@ -169,7 +194,7 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
                       data-device-id={device.id} aria-pressed={isSelected}>{device.name}</button>
                   </ServerIdentity></td>
                   <td><DeviceStatus observation={health?.ssh} now={now}/></td>
-                  <td><DeviceStatus observation={health?.service} now={now} configured={device.service.kind !== 'none'}/></td>
+                  <td><ServiceSummary device={device} health={health} now={now}/></td>
                   <td><DeviceTools label={device.name} disabled={rail.pendingFavorites.has(device.id)}
                     onAction={kind => setAction({ kind, deviceId: device.id })}/></td>
                 </tr>

@@ -1,11 +1,3 @@
-@media (min-width: 621px) {
-  .workrail-home-summaries:has(.postrail-home-widget) > .workrail-widget {
-    flex: 1 1 265px;
-    max-width: 400px;
-  }
-  .workrail-home-summaries:has(.postrail-home-widget) > .workrail-node-widget { max-width: 360px; }
-}
-.postrail-home-widget { width: min(100%, 400px); }
 .postrail-home-list li {
   display: flex;
   align-items: center;

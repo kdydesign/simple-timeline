@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,13 +9,13 @@
   </head>
   <body>
     <main id="overlay">
-      <section role="alertdialog" aria-modal="true" aria-labelledby="title" aria-describedby="question address" hidden>
-        <h1 id="title">매크로 실행</h1>
-        <div class="content">
+      <section class="glass-popup" role="alertdialog" aria-modal="true" aria-labelledby="title" aria-describedby="question address" hidden>
+        <header class="glass-popup-heading"><h1 id="title" class="glass-popup-title">매크로 실행</h1></header>
+        <div class="glass-popup-body">
           <p id="question"><strong><bdi id="target"></bdi></strong>에서 ‘<strong><bdi id="macro"></bdi></strong>’ 매크로를 실행할까요?</p>
           <p id="address"></p>
         </div>
-        <footer>
+        <footer class="glass-popup-footer">
           <button type="button" id="cancel">취소</button>
           <button type="button" id="run">실행</button>
         </footer>
