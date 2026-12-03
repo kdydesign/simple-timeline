@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorkRail 1.8 · 장비 및 서버 팝업 시안</title>
+<style>
+:root {
+  color-scheme:light;
+  --text:#082c23; --muted:#506b61; --page:#dcece6; --surface:#edf6f1;
+  --accent:#075e54; --border:#326e5b26; --rim:#ffffff80; --popup-glass:rgba(232,248,239,.64);
+  --control:rgba(247,255,250,.3); --control-border:#ffffffb3; --selected-control:rgba(142,215,183,.56);
+  --selected-border:#348872; --popup-shadow:0 12px 30px #153e3438,inset 0 1px 0 #ffffffb3;
+  --control-shadow:0 3px 5px #1a55432b,inset 0 1px 1px #ffffffe0,inset 0 -1px 1px #237a5b33;
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --text:#f1f2f3; --muted:#c0c5cb; --page:#202225; --surface:#2b2e31;
+  --accent:#8bc1eb; --border:#b4bfc430; --rim:#b4bfc449; --popup-glass:rgba(43,46,49,.5);
+  --control:rgba(110,115,120,.3); --control-border:#b4bfc449; --selected-control:rgba(71,127,174,.3);
+  --selected-border:#8bc1eb; --popup-shadow:0 12px 30px #0006,inset 0 1px 0 #ffffff20;
+  --control-shadow:0 1px 2px #0003,inset 0 1px 0 #ffffff20;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--page); color:var(--text); font:13px/1.45 "Segoe UI","Malgun Gothic","Noto Sans CJK KR",sans-serif }
+button,input,textarea,select { font:inherit; color:inherit }
+button { cursor:pointer; background:var(--control); border:1px solid var(--control-border); border-radius:8px; padding:5px 10px; box-shadow:var(--control-shadow) }
+button:hover { background:var(--surface) }
+button.primary,button[aria-pressed="true"] { background:var(--selected-control); border-color:var(--selected-border) }
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+[hidden] { display:none !important }
+.toolbar { min-height:54px; display:flex; gap:12px; align-items:center; padding:8px clamp(12px,3vw,42px); border-bottom:1px solid var(--border); background:var(--surface); flex-wrap:wrap }
+.toolbar strong { margin-right:auto; font-size:15px }
+.view-buttons { display:flex; gap:4px }
+.toolbar button { min-height:30px; font-size:12px }
+main { margin:22px auto; width:min(1080px,calc(100% - 32px)); display:grid; justify-content:center; gap:30px; grid-template-columns:minmax(0,610px) }
+main[data-view="term"] { grid-template-columns:minmax(0,398px) }
+main[data-view="compare"] { grid-template-columns:minmax(0,610px) minmax(0,398px) }
+.stage { min-width:0 }
+.stage-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px }
+.stage-head h2 { margin:0 auto 0 0; font-size:17px; letter-spacing:-.02em }
+.stage-head button { font-size:12px }
+.panel { display:flex; flex-direction:column; width:100%; max-height:calc(100dvh - 148px); padding:16px; border:1px solid var(--rim); border-radius:14px; background:var(--popup-glass); backdrop-filter:blur(10px); box-shadow:var(--popup-shadow) }
+.heading,.actions,.section-head,.switch-line,.attach,.row-actions { display:flex; align-items:center }
+.heading { justify-content:space-between; gap:12px; margin-bottom:12px }
+.heading h3 { margin:0; font-size:16px }
+.close,.remove { display:grid; place-items:center; padding:0; width:28px; height:28px; flex:none }
+.close { box-shadow:none; background:transparent; border-color:transparent }
+.close svg,.remove svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round }
+form { display:flex; flex-direction:column; min-height:0 }
+.body { display:grid; gap:10px; overflow-y:auto; overscroll-behavior:contain; padding:2px 3px 3px; margin:-2px -3px -3px }
+.field { display:grid; align-content:start; gap:4px; min-width:0; font-weight:600 }
+input:not([type=checkbox]),textarea,select { width:100%; min-width:0; min-height:36px; padding:6px 10px; border:1px solid var(--control-border); border-radius:8px; background:var(--control); font-weight:400 }
+textarea { resize:vertical; height:42px }
+select option { background:var(--surface); color:var(--text) }
+.pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(72px,100px); gap:8px }
+.switch-line { gap:7px; min-height:28px; cursor:pointer; font-size:12px }
+.switch-line input { appearance:none; display:inline-grid; align-items:center; flex:none; width:28px; height:16px; margin:0; padding:1px; border:1px solid var(--muted); border-radius:10px; background:var(--surface); cursor:pointer }
+.switch-line input::before { content:""; width:10px; height:10px; border-radius:50%; background:var(--muted) }
+.switch-line input:checked { background:var(--accent); border-color:var(--accent) }
+.switch-line input:checked::before { transform:translateX(13px); background:var(--page) }
+.services { border-block:1px solid var(--border); padding:10px 0 8px }
+.section-head { justify-content:space-between; gap:8px }
+.section-head h4 { margin:0; font-size:13px }
+.service { display:grid; grid-template-columns:minmax(0,1fr) minmax(95px,.7fr) minmax(0,1.6fr); gap:4px 8px; padding-top:10px; min-width:0 }
+.service + .service { border-top:1px solid var(--border); margin-top:4px }
+.row-actions { grid-column:1 / -1; gap:8px; justify-content:space-between }
+.remove { background:none; border-color:transparent; box-shadow:none; color:var(--muted) }
+.empty,.note,.file-name,.optional { color:var(--muted); font-size:12px; font-weight:400 }
+.empty { margin:10px 0 0 }
+.attach { gap:6px; flex-wrap:wrap }
+.file-name { flex:1; min-width:0; overflow-wrap:anywhere }
+.guide { background:var(--control); border-radius:8px; padding:10px }
+.guide strong { font-size:12px }
+.guide pre { margin:5px 0; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 Consolas,"Liberation Mono","Noto Sans CJK KR",monospace }
+.note { margin:0 }
+.actions { justify-content:flex-end; gap:10px; flex:none; padding-top:16px }
+.actions button { min-height:32px; min-width:76px }
+@media (max-width:800px) {
+  main[data-view="compare"] { grid-template-columns:minmax(0,610px) }
+  main[data-view="compare"] .panel { max-height:none }
+}
+@media (max-width:520px) {
+  .toolbar { gap:7px } .toolbar strong { width:100% }
+  main { width:calc(100% - 16px); margin:12px auto }
+  .panel { max-height:calc(100dvh - 138px) }
+  .service { grid-template-columns:minmax(0,1fr) minmax(94px,.65fr) }
+  .service .target { grid-column:1 / -1 }
+}
+</style>
+</head>
+<body>
+<header class="toolbar">
+  <strong>WorkRail 1.8 팝업 시안</strong>
+  <nav class="view-buttons" aria-label="시안 보기">
+    <button type="button" data-view="device">장비</button><button type="button" data-view="term">서버</button><button type="button" data-view="compare">나란히 보기</button>
+  </nav>
+  <button type="button" id="theme" aria-pressed="false">다크 테마</button>
+</header>
+<main id="stage">
+  <section class="stage" id="device">
+    <div class="stage-head"><h2>DeviceRail</h2><button type="button" id="new-device">장비 등록</button><button type="button" id="edit-device">장비 수정</button></div>
+    <section class="panel" role="dialog" aria-labelledby="device-title">
+      <div class="heading"><h3 id="device-title">장비 수정</h3><button class="close" type="button" aria-label="장비 창 닫기"></button></div>
+      <form><div class="body">
+        <label class="field">장비 이름<input name="name" required maxlength="256"></label>
+        <label class="field">설명<textarea name="description" rows="2"></textarea></label>
+        <div class="pair"><label class="field">SSH 주소<input name="host" required spellcheck="false"></label><label class="field">SSH 포트<input name="port" type="number" min="1" max="65535" required></label></div>
+        <label class="switch-line"><input type="checkbox" name="sshAlert" role="switch">SSH 이상 알림</label>
+        <section class="services" aria-labelledby="services-title">
+          <div class="section-head"><h4 id="services-title">제품 서비스 검사</h4><button id="add-service" type="button">+ 서비스 추가</button></div>
+          <div id="rows"></div><p class="empty" id="empty">등록한 서비스가 없습니다.</p>
+        </section>
+        <label class="switch-line"><input type="checkbox" name="favorite" role="switch">즐겨찾기</label>
+      </div><div class="actions"><button type="button" data-dismiss>취소</button><button class="primary">저장</button></div></form>
+    </section>
+  </section>
+  <section class="stage" id="term">
+    <div class="stage-head"><h2>TermRail</h2><button type="button" id="new-term">서버 추가</button></div>
+    <section class="panel" role="dialog" aria-labelledby="term-title">
+      <div class="heading"><h3 id="term-title">서버 추가</h3><button class="close" type="button" aria-label="서버 창 닫기"></button></div>
+      <form><div class="body">
+        <label class="field">서버 이름<input name="name" required maxlength="60" value="배포 서버"></label>
+        <div class="pair"><label class="field">호스트<input name="host" required value="deploy.example.test" spellcheck="false"></label><label class="field">포트<input name="port" type="number" min="1" max="65535" required value="22"></label></div>
+        <div class="field"><span>시작 파일 <span class="optional">(선택)</span></span>
+          <div class="attach"><span id="file-name" class="file-name">선택한 파일 없음</span><button type="button" id="pick-file">가져오기</button><button type="button" id="clear-file" aria-label="시작 파일 제거" hidden>×</button><input type="file" id="file" hidden></div>
+        </div>
+        <div class="guide"><strong>시작 파일 작성 예시</strong><pre># workrail-user: &lt;아이디&gt;
+# workrail-password: &lt;비밀번호&gt;
+키워드1
+sleep 2
+키워드2</pre><p class="note">UTF-8로 저장하세요. SSH 로그인 후 셋째 줄부터 한 줄씩 Enter로 전송합니다. <code>sleep 2</code>는 다음 줄을 보내기 전에 2초 기다립니다.</p></div>
+      </div><div class="actions"><button type="button" data-dismiss>취소</button><button class="primary">저장</button></div></form>
+    </section>
+  </section>
+</main>
+<template id="service-template">
+  <div class="service" role="group" aria-label="제품 서비스">
+    <label class="field">서비스 이름<input class="service-name" required></label>
+    <label class="field">검사 방식<select><option value="tcp">TCP 포트</option><option value="url">HTTP(S) URL</option></select></label>
+    <label class="field target"><span>포트</span><input required spellcheck="false"></label>
+    <div class="row-actions"><label class="switch-line"><input type="checkbox" role="switch">서비스 이상 알림</label><button type="button" class="remove" aria-label="서비스 삭제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg></button></div>
+  </div>
+</template>
+<script>
+const byId = id => document.getElementById(id);
+const rows = byId('rows');
+const deviceForm = document.querySelector('#device form');
+const termForm = document.querySelector('#term form');
+const openers = {device:byId('edit-device'), term:byId('new-term')};
+function showView(view) {
+  const current = ['device','term','compare'].includes(view) ? view : 'device';
+  byId('stage').dataset.view = current;
+  for (const name of ['device','term']) byId(name).hidden = current !== 'compare' && name !== current;
+  document.querySelectorAll('button[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === current)));
+}
+document.querySelectorAll('button[data-view]').forEach(button => button.onclick = () => {location.hash = button.dataset.view;});
+window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+byId('theme').onclick = event => {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  event.currentTarget.setAttribute('aria-pressed', String(dark));
+};
+function addService(name='', kind='tcp', address='', alert=false) {
+  const row = byId('service-template').content.firstElementChild.cloneNode(true);
+  const serviceName = row.querySelector('.service-name');
+  const select = row.querySelector('select');
+  const target = row.querySelector('.target input');
+  const remove = row.querySelector('.remove');
+  function labelRow() {
+    const label = serviceName.value.trim() || '이름 없는 서비스';
+    row.setAttribute('aria-label',label);
+    remove.setAttribute('aria-label',label + ' 삭제');
+  }
+  function updateTarget() {
+    const tcp = select.value === 'tcp';
+    row.querySelector('.target span').textContent = tcp ? '포트' : '상태 URL';
+    target.type = tcp ? 'number' : 'url';
+    if (tcp) {target.min = 1; target.max = 65535; target.removeAttribute('pattern');}
+    else {target.removeAttribute('min'); target.removeAttribute('max'); target.pattern = 'https?://.+';}
+  }
+  serviceName.value = name;
+  serviceName.oninput = labelRow;
+  select.value = kind;
+  select.onchange = () => {target.value = ''; updateTarget();};
+  labelRow(); updateTarget(); target.value = address;
+  row.querySelector('input[type=checkbox]').checked = alert;
+  remove.onclick = () => {
+    const focus = row.nextElementSibling?.querySelector('.service-name') || row.previousElementSibling?.querySelector('.service-name') || byId('add-service');
+    row.remove(); byId('empty').hidden = !!rows.children.length; focus.focus();
+  };
+  rows.append(row); byId('empty').hidden = true;
+  return serviceName;
+}
+let savedDevice = {name:'품질 검사 서버', description:'검증 환경의 메시지 브로커와 상태 API', host:'qa-03.example.test', port:22, sshAlert:true, favorite:false,
+  services:[['메시지 브로커','tcp','5672',false],['상태 API','url','https://qa-03.example.test/health',false]]};
+function loadDevice(data, title) {
+  const fields = deviceForm.elements;
+  for (const name of ['name','description','host','port']) fields[name].value = data[name];
+  for (const name of ['sshAlert','favorite']) fields[name].checked = data[name];
+  rows.replaceChildren(); byId('empty').hidden = false;
+  data.services.forEach(values => addService(...values));
+  byId('device-title').textContent = title;
+}
+function openPanel(id, opener) {
+  openers[id] = opener;
+  const panel = byId(id).querySelector('.panel');
+  panel.hidden = false; panel.querySelector('input').focus();
+}
+function closePanel(panel) {
+  const id = panel.closest('.stage').id;
+  panel.hidden = true; openers[id].focus();
+}
+byId('new-device').onclick = event => {
+  loadDevice({name:'',description:'',host:'',port:22,sshAlert:false,favorite:false,services:[]},'장비 등록');
+  openPanel('device',event.currentTarget);
+};
+byId('edit-device').onclick = event => {loadDevice(savedDevice,'장비 수정'); openPanel('device',event.currentTarget);};
+byId('add-service').onclick = () => addService().focus();
+function updateFile() {
+  const file = byId('file').files[0];
+  byId('file-name').textContent = file?.name || '선택한 파일 없음';
+  byId('clear-file').hidden = !file;
+}
+byId('new-term').onclick = event => {
+  termForm.reset(); termForm.elements.name.value = ''; termForm.elements.host.value = ''; updateFile();
+  openPanel('term',event.currentTarget);
+};
+byId('pick-file').onclick = () => byId('file').click();
+byId('file').onchange = updateFile;
+byId('clear-file').onclick = () => {byId('file').value = ''; updateFile(); byId('pick-file').focus();};
+document.querySelectorAll('.panel').forEach(panel => {
+  const close = panel.querySelector('.close');
+  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  close.onclick = panel.querySelector('[data-dismiss]').onclick = () => closePanel(panel);
+  panel.addEventListener('keydown', event => {if (event.key === 'Escape') closePanel(panel);});
+  panel.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    if (event.target === deviceForm) {
+      const fields = deviceForm.elements;
+      savedDevice = {name:fields.name.value,description:fields.description.value,host:fields.host.value,port:fields.port.value,
+        favorite:fields.favorite.checked,sshAlert:fields.sshAlert.checked,
+        services:[...rows.children].map(row => [row.querySelector('.service-name').value,row.querySelector('select').value,
+          row.querySelector('.target input').value,row.querySelector('input[type=checkbox]').checked])};
+    }
+    closePanel(panel);
+  };
+});
+loadDevice(savedDevice,'장비 수정'); showView(location.hash.slice(1));
+</script>
+</body>
+</html>
