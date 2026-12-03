@@ -36,12 +36,14 @@ const save = () =>
     JSON.stringify(report, null, 2) + "\n",
   );
 save();
+// Three sequential timezones, plus time for npm startup and reporting.
+const stepTimeouts = { "test:tz": 390000, "test:native": 360000, "test:e2e": 600000 };
 for (const step of steps) {
   // 0.8.4: expanded help/prewarm suite reached84 passing cases at the360s aggregate cap.
   // Keep each case deadline; allow the complete serial Windows/Electron suite to finish.
   // Native Windows first 50/70 cases took 92.8s; budget the remaining real DB/network work.
   // Keep individual test/request deadlines; only whole-suite allocations differ.
-  const timeoutMs = step === "test:native" ? 360000 : step === "test:e2e" ? 600000 : 180000;
+  const timeoutMs = stepTimeouts[step] ?? 180000;
   const result = spawnSync(process.execPath, [npm, "run", step], {
     env: process.env,
     encoding: "utf8",

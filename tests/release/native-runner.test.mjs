@@ -100,7 +100,7 @@ test('native aggregate timeout retains last phase, logs, failure and isolated pr
   assert.ok(removed.includes(options.env.SIMPLE_TIMELINE_NATIVE_PROFILE))
 })
 
-test('application runner allocates 360 seconds to native and 600 seconds to the expanded Electron suite', () => {
+test('application runner budgets include all three timezone suites and the native and Electron suites', () => {
   const source = readFileSync('scripts/testing/verify-app.mjs', 'utf8').replace(/^import .*\n/gm, '')
   const budgets = {}
   runInNewContext(source, {
@@ -111,5 +111,17 @@ test('application runner allocates 360 seconds to native and 600 seconds to the 
       return { status: 0, stdout: '', stderr: '' }
     },
   })
-  assert.deepEqual(budgets, { typecheck: 180000, 'test:release': 180000, 'test:tz': 180000, 'test:ui': 180000, build: 180000, 'test:native': 360000, 'test:e2e': 600000 })
+  const zones = []
+  const timezoneRunner = readFileSync('scripts/testing/run-unit-tz.mjs', 'utf8').replace(/^import .*\n/gm, '')
+  runInNewContext(timezoneRunner, {
+    process: { env: {}, execPath: 'node-fixture' }, console: { log() {} },
+    spawnSync(_command, _args, options) {
+      zones.push({ tz: options.env.TZ, timeout: options.timeout })
+      return { status: 0 }
+    },
+  })
+  assert.deepEqual(zones.map(zone => zone.tz), ['UTC', 'America/New_York', 'Asia/Seoul'])
+  assert.ok(zones.every(zone => zone.timeout === 120000))
+  assert.ok(budgets['test:tz'] > zones.reduce((total, zone) => total + zone.timeout, 0))
+  assert.deepEqual(budgets, { typecheck: 180000, 'test:release': 180000, 'test:tz': 390000, 'test:ui': 180000, build: 180000, 'test:native': 360000, 'test:e2e': 600000 })
 })
