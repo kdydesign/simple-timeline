@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { SharingState } from '../../shared/sharing'
 import { sharingDescription } from '../../shared/sharing-status'
 import { Icon } from '../components/Icon'
@@ -11,7 +12,7 @@ const policies = {
   loading: { label: '알림 상태 확인 중', tip: '알림 설정을 확인하고 있습니다.' },
 }
 
-export function PlanRailStatus({ sharing, muted, loading, onSettings }: { onSettings?:()=>void; sharing: SharingState | null; muted: boolean | null; loading: boolean }) {
+export function PlanRailStatus({ sharing, muted, loading, onSettings, transfer }: { transfer?:ReactNode; onSettings?:()=>void; sharing: SharingState | null; muted: boolean | null; loading: boolean }) {
   const connected = sharing?.status === 'connected' && (sharing.role === 'host' || sharing.role === 'member')
   const policy = loading ? 'loading' : muted === null ? 'unknown' : muted ? 'muted' : 'on'
   const { label, tip } = policies[policy]
@@ -33,6 +34,7 @@ export function PlanRailStatus({ sharing, muted, loading, onSettings }: { onSett
         </span>{label}
       </span>
     </TooltipTrigger><TooltipContent className="app-tooltip">{tip}</TooltipContent></Tooltip>
+    {transfer}
     {onSettings&&<button type="button" className="workrail-control planrail-sharing-settings" onClick={onSettings}>공유 설정</button>}
   </footer></TooltipProvider>
 }
