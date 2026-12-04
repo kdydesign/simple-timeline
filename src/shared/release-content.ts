@@ -13,6 +13,13 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.8.2',
+    summary: 'PlanRail 프로젝트와 일정 JSON 가져오기·내보내기',
+    menus: {planrail:[
+      {type:'Feat',text:'전체 일정 툴바에서 프로젝트를 선택해 일정과 알림 설정을 JSON으로 옮길 수 있습니다. 가져오기 전에 프로젝트별 일정 수를 확인하고 기존 프로젝트의 갱신 여부를 선택하세요.'},
+    ]},
+  },
+  {
     version: '1.8.1',
     summary: '제품 서비스 편집 정렬·스크롤과 서비스별 상태 표시 개선',
     menus: {

@@ -1,5 +1,5 @@
 {
-  "version": "1.8.1",
+  "version": "1.8.2",
   "originalCaptureVersion": "1.2.0",
   "previousCaptures": [
     {
@@ -189,6 +189,16 @@
       "synthetic": true,
       "scope": "Independent TCP and HTTP results on DeviceRail and Home after HTTP recovery in an isolated Electron profile.",
       "filesByTest": {"tests/e2e/devicerail.spec.ts": ["device-status.png", "device-favorites.png"]}
+    },
+    {
+      "version": "1.8.2",
+      "date": "2026-12-04",
+      "source": "7fd7a4001a9c39d5d4fe1ebc9142cb29247fec86",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "PlanRail toolbar with project JSON import and export in the isolated Electron renderer.",
+      "filesByTest": {"tests/e2e/help-assets.spec.ts": ["app-overview.png"]}
     }
   ]
 }

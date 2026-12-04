@@ -1,3 +1,4 @@
+import {registerPlanTransfer} from './plan-transfer-ipc'
 import { ipcMain, type BrowserWindow } from 'electron'
 import type { StorageState } from './db/lifecycle'
 import { channels } from '../shared/api'
@@ -30,7 +31,11 @@ export function registerTimelineIpc(
         current = { state: 'blocked', error: result.error }
       return afterDispatch ? afterDispatch(method, result) : result
     }))
+  const unregisterTransfer = registerPlanTransfer(window,allowedUrl,()=>current,async ()=>{
+    await afterDispatch?.("importProjects",{ok:true,data:null})
+  })
   return () => {
+    unregisterTransfer()
     for (const channel of Object.values(channels))
       ipcMain.removeHandler(channel)
   }

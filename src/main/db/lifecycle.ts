@@ -144,6 +144,15 @@ export async function initializeStorage(
     if(target>=6){try{checkNotificationSchema(db)}catch(error){if(['DB_BUSY','STORAGE_IO','STORAGE_FULL'].includes(toPublicError(error).code))throw error;throw failure('DB_CORRUPT')}}
     if(target>=7){try{checkSharingExtras(db);if(target>=8)createPersonalHolidays(db).read()}catch(error){if(['DB_BUSY','STORAGE_IO','STORAGE_FULL'].includes(toPublicError(error).code))throw error;throw failure('DB_CORRUPT')}}
     if(target>=9){try{checkSharingRoles(db)}catch(error){if(['DB_BUSY','STORAGE_IO','STORAGE_FULL'].includes(toPublicError(error).code))throw error;throw failure('DB_CORRUPT')}}
+    if (target >= 10) {
+      try {
+        for (const table of ['plan_transfer_projects','plan_transfer_schedules'])
+          db.prepare(`SELECT local_id,file_id FROM ${table} LIMIT 0`).all()
+      } catch (error) {
+        if (['DB_BUSY','STORAGE_IO','STORAGE_FULL'].includes(toPublicError(error).code)) throw error
+        throw failure('DB_CORRUPT')
+      }
+    }
     return { state: 'ready', db, repository: createRepository(db) }
   } catch (error) {
     if (db?.open) db.close()

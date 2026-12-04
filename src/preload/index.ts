@@ -1,3 +1,4 @@
+import './plan-transfer'
 import './postrail'
 import './device-rail'
 import './term-window'

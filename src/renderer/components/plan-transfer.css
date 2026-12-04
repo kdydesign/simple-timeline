@@ -1,0 +1,11 @@
+.plan-transfer-tools {display:flex;gap:6px;align-items:center}
+.plan-transfer-tools button {display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.workrail-dialog.plan-transfer-dialog {padding:0;overflow:hidden;width:min(460px,94vw);max-height:82vh;display:flex;flex-direction:column}
+.plan-transfer-dialog .glass-popup-body {overflow:auto;min-height:0}
+.plan-transfer-dialog .glass-popup-body > p {margin:0 0 10px;color:var(--muted)}
+.plan-transfer-dialog .plan-transfer-row {display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--border)}
+.plan-transfer-row span {min-width:0;overflow-wrap:anywhere}
+.plan-transfer-row small {margin-left:auto;white-space:nowrap;color:var(--muted)}
+.plan-transfer-dialog .glass-popup-footer small {margin-right:auto;color:var(--muted)}
+.plan-transfer-dialog [role=alert] {color:var(--danger)}
+@media(max-width:1060px){.plan-transfer-tools button span{display:none}.plan-transfer-tools button{padding:6px}}

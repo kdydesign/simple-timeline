@@ -1,5 +1,8 @@
 # 진행 상태
 
+2026-12-04 **WorkRail 1.8.2 · PlanRail 프로젝트 JSON 이전.** 전체 일정 툴바에서 프로젝트 단위로 가져오기·내보내기를 실행합니다. [사용 범위와 중복 처리](../release/user-guide.md#planrail-프로젝트-json-이전)
+Linux 격리 프로필에서 DB 간 식별자 충돌·롤백과 실제 툴바의 JSON 왕복을 확인했습니다. 전체 화면 검사 144건 중 툴팁 검사 1건에서 발견된 기본 title을 제거한 뒤 제품을 다시 빌드하고 PlanRail 관련 화면 검사 7건을 통과했습니다.
+
 2026-12-03 **WorkRail 1.8.1 · 제품 서비스 편집과 상태 표시.** 장비 편집기는 서비스별 입력·알림·제거를 같은 행에 배치한다. DeviceRail과 Home은 정상·비정상 건수를 함께 표시하고 Home에서 서비스별 결과를 확인할 수 있다. [작업 범위와 인수 기준](../superpowers/plans/2026-12-03-devicerail-service-presentation.md) · [사용 안내](../release/user-guide.md#devicerail에서-장비-확인하기)
 
 2026-12-03 **WorkRail 1.8.0 · DeviceRail 다중 서비스 구현.** 장비별로 이름 있는 TCP·HTTP(S) 검사와 개별 알림을 등록할 수 있다. DeviceRail과 Home 모두 A 요약표를 사용하고 Home은 PlanRail·Node·PostRail·DeviceRail 순서로 한 줄의 가로 폭을 2:2:2.5:3.5로 나눈다. 1.7.0 장비 알림은 SSH와 기존 서비스에 이어받는다. DeviceRail과 TermRail 창은 PostRail의 팝업 스타일을 사용한다. [설계·이전 규칙](../superpowers/specs/2026-12-03-devicerail-named-services.md) · [Home 네 위젯](../design/mockups/home-1.8-widgets.png) · [구현·검증](../implementation/2026-12-03-devicerail-services.md)

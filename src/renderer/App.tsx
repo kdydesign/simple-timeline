@@ -1,3 +1,4 @@
+import {PlanTransfer} from "./components/PlanTransfer";
 import {localHolidaySources} from './state/holidaySources'
 import {effectiveHolidayCalendar} from '../domain/holidays'
 import {holidayStatusDescription} from "./components/HolidaySettings";
@@ -680,6 +681,9 @@ export function App({
         inert={settingsVisible || !!quickReminder || !!confirmation || dayModalOpen || (narrow && !!model)}
       >
         <Toolbar
+          transfer={<PlanTransfer snapshot={timeline.snapshot} disabled={!canEdit||!!model||!!sharing.state?.roleTransition}
+            notice={setNotice} report={message=>setWarning({message})}
+            apply={(token,ids)=>timeline.mutateExternal(()=>window.planTransfer!.applyImport(token,ids))}/>}
           filter={filter} onFilter={value=>request(()=>setFilter(value))}
           sharingSync={sharing.state&&showMemberSharingControls(sharing.state)?<IconButton tooltip icon="refresh" label="수동 동기화" description={sharing.state.pendingPair||!sharing.state.address?'설정과 연결 승인이 필요합니다.':'호스트의 전체 공유 자료를 다시 받습니다.'} aria-busy={sharing.busy} className={sharing.busy?'sync-busy':''} disabled={sharing.busy||!!sharing.state.pendingPair||!sharing.state.address||['pairing','revoked'].includes(sharing.state.status)} onClick={()=>{setNotice('');void sharing.sync().then(ok=>{if(ok)setNotice('동기화했습니다.')})}}/>:null}
           selectedDate={selectedDate}
