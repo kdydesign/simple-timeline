@@ -95,7 +95,7 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
     finally { setOpeningSsh(false) }
   }
   const close = () => setAction(null)
-  return <section className="workrail-surface device-detail" aria-label="장비 상세">
+  return <section className="workrail-surface device-detail planrail-scroll" aria-label="장비 상세">
     <header className="device-detail-head">
       <ServerIdentity device={device} rail={rail}><h3>{device.name}</h3></ServerIdentity>
       <button type="button" className="workrail-control workrail-primary" disabled={openingSsh} onClick={() => void openSsh()}>
@@ -182,7 +182,7 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
       {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
       {rail.ready && devices.length > 0 ? <div className="device-panels">
         <div className="workrail-surface device-list">
-          <div className="device-table-scroll">
+          <div className="device-table-scroll planrail-scroll">
             <table className="device-table" aria-label="등록 장비">
               <thead><tr><th scope="col">서버 이름</th><th scope="col">SSH</th><th scope="col">제품 서비스</th><th scope="col" aria-label="행 도구"/></tr></thead>
               <tbody>{devices.map(device => {

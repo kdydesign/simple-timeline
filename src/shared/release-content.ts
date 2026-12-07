@@ -13,6 +13,13 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.8.3',
+    summary: 'DeviceRail 서버 상세 스크롤 개선',
+    menus: {devicerail:[
+      {type:'Fix',text:'매크로 실행 결과를 여러 개 펼쳐도 서버 상세 안에서 스크롤할 수 있습니다. 서버 목록과 하단 콘솔은 제자리에 유지됩니다.'},
+    ]},
+  },
+  {
     version: '1.8.2',
     summary: 'PlanRail 프로젝트와 일정 JSON 가져오기·내보내기',
     menus: {planrail:[
