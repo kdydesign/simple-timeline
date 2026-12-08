@@ -12,13 +12,13 @@
 
 WorkRail 1.2.0의 신규 설치는 Windows 사용자별 프로그램 폴더 아래 `Workrail`을 기본으로 사용한다. 일반 경로는 `%LOCALAPPDATA%\Programs\Workrail`이다. 수동·LAN 업데이트는 등록된 기존 설치 경로를 이어 쓰며 앱 ID와 `Planrail.exe`를 보존한다. [확정한 설치·아이콘 기준](../superpowers/specs/2026-11-28-workrail-ui-install-design.md)
 
-사용자는 이번 채팅 Q1~Q3에 다음을 선택했다. 기존 도메인·저장·화면 승인을 변경하지 않는다.
+현재 설치·배포 기준은 다음과 같다.
 
 - 대상: Windows 11 x64. Windows Server CI는 자동 검증 환경이며 Windows 11 실기 확인을 대신하지 않는다.
 - 설치: 현재 사용자용 NSIS. 관리자 권한을 요구하지 않는다. 고정 appId는 `com.kdydesign.simpletimeline`이다.
 - 데이터: 사용자 AppData의 `SimpleTimeline/data/timeline.sqlite3`. 업데이트·재설치와 제거 후에도 보존한다.
-- 서명·배포: 서명 없이 비공개 GitHub Actions 산출물로 제공한다. 공개 GitHub Release를 만들지 않는다.
-  알 수 없는 게시자/SmartScreen 경고 가능성을 안내했다. MVP 당시 자동 업데이트·원격 업데이트 확인은 범위 밖이었으며, 아래0.8.0 승인으로 LAN 업데이트 범위를 추가했다.
+- 누구나 설치할 수 있다. 공개 저장소의 GitHub Actions가 서명 없는 정식 설치본을 제공하며, 서명이 없어 Windows가 알 수 없는 게시자 또는 SmartScreen 경고를 표시할 수 있다. 공개 GitHub Release는 만들지 않는다.
+- Actions 산출물을 다운로드하려면 GitHub 로그인과 저장소 읽기 권한이 필요하다. 설치 파일을 이미 받은 사용자는 GitHub 로그인 없이 설치한다. 앱에서 LAN 업데이트를 받으려면 별도로 팀의 연결 승인이 필요하다. [GitHub 다운로드 기준](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts) · [팀 업데이트 안내](user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
 
 MVP 구현 당시 에이전트의 구체화: one-click의 사용자별 설치를 사용해 전체 사용자 선택 화면을 만들지 않는다.
 설치 직후 자동 실행은 끈다. 기본 설치 위치는 사용자 로컬 AppData의 Programs 아래이며,
@@ -32,7 +32,7 @@ MVP 구현 당시 에이전트의 구체화: one-click의 사용자별 설치를
 사용자별 설치·DB 보존·서명·배포 정책은 유지한다.
 
 CI의 방화벽 검증은 격리된 VM의 관리자 권한을 쓴다. 사용자 앱/설치본의 관리자 권한 요구와 구분한다.
-Windows 11 수동 업데이트 확인에는 UPDATE-TEST-ONLY 비공개 fixture를 별도로 제공할 수 있다. 정식 배포본과 혼동하지 않도록 이름·manifest에 표시한다.
+Windows 11 수동 업데이트 확인에는 UPDATE-TEST-ONLY 검증용 fixture를 별도로 제공할 수 있다. 정식 배포본과 혼동하지 않도록 이름·manifest에 표시한다.
 
 2026-11-04 사용자는 기본 설치·실행·업데이트·제거·재설치 및 데이터 보존을 확인하고,
 상세 개선·오류 검증은 별도 후속 작업으로 분리했다. 이번 MVP는 이 인수 범위로 마무리한다.
@@ -54,7 +54,7 @@ CI는 고정된 실제0.2.1 소스를 별도 worktree에서 빌드해 이름 변
 ## LAN 공유 후속 (0.6.0)
 
 선택적인 [사내 LAN 공유](../design/lan-project-sharing.md)를 추가한다. 외부 서버·클라우드 로그인·자동 실행은 제공하지 않는다.
-개인 일정의 오프라인 사용·설치 정체성·서명/비공개 배포·데이터 보존 정책은 유지한다.
+0.6.0 당시에는 개인 일정의 오프라인 사용, 설치 정체성, 서명 없는 비공개 배포와 데이터 보존 정책을 유지했다.
 X/Alt+F4는0.5.0부터 숨김/완전 종료/취소를 선택하며, 설치/제거 전 트레이의 현재 문구 `Exit`로 완전히 종료한다.
 0.6.0 schema v3로 업그레이드한 DB를 구버전 앱으로 여는 것은 지원하지 않는다.
 [사용 안내](user-guide.md)는 선택 포트/회사 방화벽 설정과 실제 Windows·LAN 인수 한계를 설명한다.

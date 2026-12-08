@@ -11,12 +11,11 @@ WorkRail 1.0.0에 기존 nvm의 기능별 연동, WSL2 nodenv 환경 선택, com
 
 ## 설치·사용
 
-Windows 11 x64용 서명 없는 사용자별 NSIS 설치본을 비공개 GitHub Actions 산출물로 제공한다.
-설치 방법은 [사용 안내](docs/release/user-guide.md), 정확한 다운로드·소스 SHA·해시는
-[Windows 검증 기록](docs/release/windows-validation.md)을 확인한다.
+WorkRail은 누구나 Windows 11 x64에 설치할 수 있다. 설치본은 서명 없는 사용자별 NSIS 패키지다.
+공개 저장소의 GitHub Actions에서 내려받으려면 GitHub에 로그인한다. [1.8.3 설치본·소스 SHA·해시](docs/release/windows-validation.md#workrail-183) · [설치 방법](docs/release/user-guide.md#내려받기와-확인)
 `UPDATE-TEST-ONLY`는 같은 소스의 가상 다음 버전 fixture이며 일반 배포본이 아니다.
 이전 Planrail 0.8.8 변경과 검증 근거는 [설정·개인 휴일·워킹데이 구현 기록](docs/implementation/2026-11-18-settings-working-days.md)을 따른다.
-업데이트·제거 후에도 DB를 보존한다. 0.8.0은 승인된 LAN 멤버의 UPDATE 업데이트를 제공한다. 호스트는 수동 설치하며 수동 백업/복원 기능은 없다. [업데이트 구현·검증](docs/implementation/2026-11-11-lan-app-updates.md)을 따른다.
+팀에서 LAN 업데이트를 사용하면 지정된 배포 PC에 새 버전을 먼저 설치한다. 승인된 수신 PC는 앱의 **UPDATE**로 받는다. 배포 PC는 기본적으로 일정 공유 호스트이며 **공통 설정 → 업데이트 배포**에서 변경할 수 있다. 업데이트·제거 후에도 일정 DB는 보존된다. [팀 업데이트 안내](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
 
 ## 개발 시작
 
@@ -34,7 +33,7 @@ prebuilt가 없으면 대상 플랫폼의 C++ 빌드 도구가 필요하다. 제
 
 설치된 호스트와 같은 PC에서 멤버를 개발하려면 `npm run dev:member`를 사용한다.
 Windows의 `%APPDATA%\PlanrailDev\member`에 별도 DB·접속 자격·업데이트 캐시를 유지한다.
-제목 표시줄 **설정 → 공유 설정 → 멤버로 연결**에서 실제 호스트 주소를 입력하고,
+**PlanRail 하단 → 공유 설정 → 멤버로 연결**에서 실제 호스트 주소를 입력하고,
 호스트에 멤버 IP를 등록한 뒤 양쪽 지문 확인과 연결 승인을 완료한다. 기존 호스트 역할을 변경하지 않는다.
 개발 멤버는 실제 업데이트 설치와 Windows 자동 실행 등록을 제공하지 않는다.
 일반 dev와 개발 멤버 개발 서버를 동시에 띄우는 구성은 지원하지 않는다.

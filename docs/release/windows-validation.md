@@ -1,7 +1,17 @@
 # Windows 설치 검증
 
-현재 이 문서에 고정한 전달 기준은 Planrail 0.8.8이다. 이전 버전 검증·스테이지 7 사용자 인수는 뒤의 과거 기록으로 보존한다.
-정책은 [배포 정책](policy.md), 사용법은 [설치 안내](user-guide.md)를 따른다.
+## WorkRail 1.8.3
+
+2026-12-07 빌드의 소스 커밋은 `f1fb36ab8e52761e3b99c2a1b7773983f1e21146`이다. GitHub에 로그인한 뒤 목적에 맞는 ZIP을 받는다. [Application 실행 기록](https://github.com/kdydesign/work-rail/actions/runs/47726068882)
+
+| 용도 | 다운로드 | GitHub artifact ZIP의 SHA-256 |
+| --- | --- | --- |
+| 직접 설치 | [설치본 ZIP](https://github.com/kdydesign/work-rail/actions/runs/47726068882/artifacts/16020582761) | `7d0cc4aaefc6135b40275e63efa4b864871a2d1d5ff6808ed539841474e2e7e4` |
+| 배포 PC에서 가져오기 | [LAN 업데이트 ZIP](https://github.com/kdydesign/work-rail/actions/runs/47726068882/artifacts/16020782322) | `6688440b79618763155e1587f6a94520309fdc6627a270d8fc5d27f9c066049d` |
+
+직접 설치할 때는 ZIP을 풀고 EXE의 SHA-256을 묶음 안의 `release-manifest.json`과 대조한다. LAN 배포 담당자는 LAN 업데이트 ZIP을 그대로 **공통 설정 → 업데이트 배포**에서 가져온다. `UPDATE-TEST-ONLY`는 가상 다음 버전의 설치 검사용이다. [설치 안내](user-guide.md#내려받기와-확인) · [배포 정책](policy.md)
+
+이 실행에서 Windows·Ubuntu 앱 검사와 Windows 일회성 VM의 NSIS 설치·업데이트·제거 검사가 통과했다. 1.8.3의 실제 사용자 Windows 11 PC 수동 인수 결과는 이 기록에서 확인되지 않았다. 아래 항목은 각 버전을 배포할 당시의 기록이다. [Windows CI 보고서 ZIP](https://github.com/kdydesign/work-rail/actions/runs/47726068882/artifacts/16021526051)
 
 ## Planrail 0.8.8
 
@@ -9,7 +19,7 @@
 [Application 실행](https://github.com/kdydesign/simple-timeline/actions/runs/44218578815)의 Windows·Linux 전체 앱 검사와 [Repository harness](https://github.com/kdydesign/simple-timeline/actions/runs/44218578827)가 모두 성공했다.
 Windows job `134514489983`은 현재 사용자 설치본·실제 구버전 0.2.1/0.8.0·검증용 다음 버전 빌드, production package 및 실제 NSIS lifecycle 검사, artifact 업로드를 통과했다.
 
-위 Application 실행의 Artifacts에서 목적에 맞는 파일을 받는다. 비공개 저장소 접근 권한이 필요하며 보관 기간이 지나면 다운로드할 수 없다.
+0.8.8을 전달할 당시에는 비공개 저장소 읽기 권한이 필요했다. 아래 산출물은 GitHub 보관 기간이 지나면 다운로드할 수 없다.
 
 | 목적 | artifact 이름 | GitHub artifact ID |
 | --- | --- | --- |
