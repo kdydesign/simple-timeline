@@ -13,13 +13,13 @@
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
-  <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
+  <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
   <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
-<p align="center"><a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><strong>Get the Windows installer</strong></a>　·　<a href="docs/release/user-guide.md"><strong>User guide (Korean)</strong></a>　·　<a href="#archify"><strong>Architecture</strong></a></p>
+<p align="center"><a href="#install-windows"><strong>Install on Windows</strong></a>　·　<a href="#install-mac"><strong>Install on Mac</strong></a>　·　<a href="docs/release/user-guide.md"><strong>User guide (Korean)</strong></a>　·　<a href="#archify"><strong>Architecture</strong></a></p>
 
 On release day, check what is due, switch to the project's Node.js version, send a saved API request and see whether the test device is reachable. Home puts today's schedule and your favorite requests and devices within reach. Start using WorkRail on your own PC, then connect over your team's LAN when you want to share schedules.
 
@@ -34,33 +34,33 @@ On release day, check what is due, switch to the project's Node.js version, send
 | **PostRail** | Save REST requests, choose an environment and inspect responses. Repeat a POST with a different value on each run. |
 | **DeviceRail** | Check SSH and each device's HTTP(S) or TCP services separately. Open an SSH terminal or run a saved device macro. |
 
-## Display language and Mac support in 1.9.0
-
-Open **General settings → Language → Display language** to choose English, Korean, Japanese or Simplified Chinese. New installations follow your system language. Existing 1.8.3 profiles open in Korean after upgrading.
-
-Apple Silicon builds use a DMG for first installation. Your team’s distribution PC can be a Mac or a Windows PC. Automatic updates on Mac require an officially signed Mac build. [Build and distribution policy (Korean)](docs/release/policy.md)
+<a id="install-windows"></a>
 
 ## Install on Windows
 
-1. Download the Windows x64 installer (`.exe`) and `SHA256SUMS.txt` from the [WorkRail 1.8.3 release](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3).
-2. Compare the EXE's SHA-256 with its entry in `SHA256SUMS.txt`, then run the installer. It installs for the current user. Windows may show an unknown-publisher warning because the EXE is unsigned. [File verification (Korean)](docs/release/user-guide.md#내려받기와-확인)
-3. Open **PlanRail** and add a project and its first schedule. Check **Home** to see what's due today.
+1. Sign in to GitHub and download [WorkRail 1.9.0 for Windows 11 x64](https://github.com/kdydesign/work-rail/actions/runs/47984178364/artifacts/16135896441).
+2. Extract the ZIP and run the installer (.exe). It installs WorkRail for your Windows account. Windows may show an unknown-publisher warning for this unsigned installer.
 
-To join a shared schedule, open **PlanRail → 공유 설정 → 멤버로 연결** at the bottom of the page. The guide walks both PCs through the address, fingerprint and approval steps. The team configures its update publisher separately under **공통 설정 → 업데이트 배포**. [Join a team (Korean)](docs/release/user-guide.md#사내-lan-공유-060) · [Team updates (Korean)](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
+<a id="install-mac"></a>
+
+## Install on Mac
+
+1. On an Apple Silicon Mac running macOS 13 Ventura or later, sign in to GitHub and download the [WorkRail 1.9.0 Mac development build](https://github.com/kdydesign/work-rail/actions/runs/47984179068/artifacts/16134301949).
+2. Extract the ZIP, open the disk image (.dmg) and drag WorkRail into Applications. Open it from there. This build has not been notarized by Apple, so your Mac’s security settings may prevent it from opening.
+
+## Set up your workspace
+
+Choose your display language under **General settings → Language → Display language**. WorkRail supports English, Korean, Japanese and Simplified Chinese.
+
+Start with one project in **PlanRail**. Add its first schedule, then open **Home** to see what’s due today.
+
+To join your team’s schedule, open **Sharing settings → Connect as member** at the bottom of **PlanRail**. Enter the host address, compare the fingerprints on both PCs and ask the host to approve your connection. To choose where your team gets app updates, open **General settings → Update distribution**. [Join a team (Korean)](docs/release/user-guide.md#사내-lan-공유-060) · [Team updates (Korean)](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
 
 <a id="archify"></a>
 
 ## Inside WorkRail
 
-The [architecture diagram](docs/architecture/1.8.3/runtime.png) follows a screen action from React through preload to the Electron main process. For a closer look, download the [menu atlas (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip), extract it and open `WorkRail-menu-atlas.html` in a browser. Each of the six menus has a component diagram and an execution flow. The diagrams cover version 1.8.3 and are labeled in Korean. [Architecture design (Korean)](docs/design/architecture.md)
-
-<details>
-<summary>Run from source</summary>
-
-Use the Node version in <a href=".node-version">.node-version</a>, run <code>npm ci</code>, then <code>npm run dev</code>. Normal development uses your app data. To test a member on the same PC, use <code>npm run dev:member</code> for a separate profile and follow the team connection guide above.
-
-<a href="docs/harness/validation.md">Profile isolation and verification (Korean)</a> · <a href="AGENTS.md">Contributor instructions (Korean)</a>
-</details>
+See how the six tools fit together in the [architecture diagram](docs/architecture/1.8.3/runtime.png). To explore each tool, download the [menu atlas (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip), extract it and open `WorkRail-menu-atlas.html`. These diagrams show WorkRail 1.8.3 and are in Korean.
 
 ## License
 
