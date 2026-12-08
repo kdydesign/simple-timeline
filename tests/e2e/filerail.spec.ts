@@ -1,4 +1,4 @@
-import {mkdir, readFile, stat, writeFile} from 'node:fs/promises'
+import {mkdir, readFile, realpath, stat, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {startFileRailServer} from '../fixtures/filerail-sftp'
@@ -130,6 +130,7 @@ test('lays out compact server tabs, editable paths and independently resizable f
   const longFile = '2026-12-08-release-validation-desktop-client-checklist.md'
   // The optional screenshot directory must be new. Never write into an existing example folder.
   await mkdir(local)
+  const canonicalLocal = await realpath(local)
   await mkdir(join(local, '디자인'))
   await mkdir(join(local, '문서'))
   await writeFile(join(local, longFile), 'Release checklist')
@@ -146,7 +147,7 @@ test('lays out compact server tabs, editable paths and independently resizable f
     await addServer(desktop, server, firstName, local, project)
     const left = page.getByRole('region', {name:'내 컴퓨터', exact:true})
     const right = page.getByRole('region', {name:firstName, exact:true})
-    await expect(address(left)).toHaveValue(local)
+    await expect(address(left)).toHaveValue(canonicalLocal)
     await expect(address(right)).toHaveValue(project)
     await assertTopAligned(left)
     await assertTopAligned(right)
@@ -168,7 +169,7 @@ test('lays out compact server tabs, editable paths and independently resizable f
     await enterPath(left, join(local, '디자인'))
     await expect(left.getByText('빈 폴더입니다.')).toBeVisible()
     await left.getByRole('button', {name:'폴더 경로 목록'}).click()
-    await left.getByRole('listbox', {name:'폴더 경로 목록'}).getByRole('option', {name:local, exact:true}).click()
+    await left.getByRole('listbox', {name:'폴더 경로 목록'}).getByRole('option', {name:canonicalLocal, exact:true}).click()
     await expect(fileRow(left, longFile)).toBeVisible()
     await enterPath(right, project + '/missing')
     await expect(right.getByRole('alert')).toBeVisible()
@@ -286,6 +287,7 @@ test('confirms real drag-and-drop uploads and downloads before transferring into
   const local = join(profile, 'local')
   const remote = join(profile, 'server')
   await mkdir(local)
+  const canonicalLocal = await realpath(local)
   await mkdir(join(remote, 'incoming'), {recursive:true})
   await writeFile(join(local, 'brief.txt'), 'Upload this file')
   await writeFile(join(remote, 'review.txt'), 'Download this file')
@@ -300,8 +302,8 @@ test('confirms real drag-and-drop uploads and downloads before transferring into
     const size = await bounds(list)
     const download = () => fileRow(right, 'review.txt').dragTo(list, {targetPosition:{x:10, y:size.height - 12}})
     for (const operation of [
-      {action:upload, title:'업로드', source:join(local, 'brief.txt'), directory:'/incoming', target:join(remote, 'incoming', 'brief.txt'), contents:'Upload this file'},
-      {action:download, title:'다운로드', source:'/review.txt', directory:local, target:join(local, 'review.txt'), contents:'Download this file'},
+      {action:upload, title:'업로드', source:join(canonicalLocal, 'brief.txt'), directory:'/incoming', target:join(remote, 'incoming', 'brief.txt'), contents:'Upload this file'},
+      {action:download, title:'다운로드', source:'/review.txt', directory:canonicalLocal, target:join(local, 'review.txt'), contents:'Download this file'},
     ]) {
       const dialog = page.getByRole('dialog', {name:operation.title + ' 확인'})
       await operation.action()
