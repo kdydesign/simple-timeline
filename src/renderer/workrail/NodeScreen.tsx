@@ -1,11 +1,11 @@
 import { missingMacNodeManager } from '../../shared/node-management'
 import { tr } from '../../shared/locale'
-import { Component, createRef, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Component, createRef, memo, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import type { NodeRelease } from '../../shared/node-management'
 import type { NodeManagement } from './useNodeManagement'
 import { nodeActiveVersionLabel, nodeCanRecheck, nodeCapabilityReason, nodeDefaultVersion, nodeEnvironmentReady, nodeInspectionStale,
-  nodeInstalledVersions, nodeInventoryKnown, nodeVersionStatus, platformScope, unknownInventory } from './nodePresentation'
+  nodeInstalledVersions, nodeInventoryKnown, catalogVersionStatus, platformScope, unknownInventory } from './nodePresentation'
 import { EnvironmentActions, EnvironmentName, ManagerBadge, type OpenEnvironment } from './NodeEnvironment'
 import { NodeOperationOverlay, NodeOperationStatus, NodeTooltip, NodeVersionAction, NodeVersionStatus } from './NodeVersionControls'
 
@@ -24,7 +24,8 @@ const filters = [
 ] as const
 const pageSize = 30
 
-export function NodeScreen({ node, onEnvironment, installedHeading }: {
+export const NodeScreen = memo(function NodeScreen({ node, onEnvironment, installedHeading }: {
+  active?: boolean
   node: NodeManagement; onEnvironment: OpenEnvironment; installedHeading?: RefObject<HTMLHeadingElement | null>
 }) {
   const [search, setSearch] = useState('')
@@ -61,19 +62,21 @@ export function NodeScreen({ node, onEnvironment, installedHeading }: {
     [tr("버전 전환"), nodeCapabilityReason(state, 'use')],
   ].filter(([, reason]) => reason)
   const currentLabel = nodeDefaultVersion(inventory) ? tr("기본 버전") : tr("현재 사용 버전")
-  const releaseMap = new Map(catalog?.releases.map(release => [release.version, release]))
-  const query = search.trim().toLowerCase().replace(/^v(?=\d)/, '')
-  const matches = (version: string, release?: NodeRelease) =>
-    version.includes(query) || !!release?.lts?.toLowerCase().includes(query)
-  const filteredVersions = filter === 'installed'
-    ? installed.filter(version => matches(version, releaseMap.get(version)))
-    : (catalog?.releases ?? []).filter(release =>
-      (filter !== 'lts' || (release.ltsKnown !== false && !!release.lts)) && matches(release.version, release)).map(release => release.version)
-  const rows = sortNodeCatalog(filteredVersions.map(version => {
-    const release = releaseMap.get(version)
-    return { version, npm: release?.npm ?? null, lts: release?.ltsKnown === false ? undefined : release?.lts,
-      status: nodeVersionStatus(inventory, version) } satisfies NodeCatalogRow
-  }), sort)
+  const releaseMap = useMemo(() => new Map(catalog?.releases.map(release => [release.version, release])), [catalog?.releases])
+  const rows = useMemo(() => {
+    const query = search.trim().toLowerCase().replace(/^v(?=\d)/, '')
+    const matches = (version: string, release?: NodeRelease) =>
+      version.includes(query) || !!release?.lts?.toLowerCase().includes(query)
+    const filteredVersions = filter === 'installed'
+      ? (state?.installedVersions ?? []).filter(version => matches(version, releaseMap.get(version)))
+      : (catalog?.releases ?? []).filter(release =>
+        (filter !== 'lts' || (release.ltsKnown !== false && !!release.lts)) && matches(release.version, release)).map(release => release.version)
+    return sortNodeCatalog(filteredVersions.map(version => {
+      const release = releaseMap.get(version)
+      return { version, npm: release?.npm ?? null, lts: release?.ltsKnown === false ? undefined : release?.lts,
+        status: catalogVersionStatus(state, inventoryKnown, version) } satisfies NodeCatalogRow
+    }), sort)
+  }, [catalog?.releases, releaseMap, state, inventoryKnown, filter, search, sort])
   const noInventory = inventoryKnown ? tr("설치된 버전이 없습니다.") : tr(unknownInventory)
 
   return (
@@ -202,7 +205,7 @@ export function NodeScreen({ node, onEnvironment, installedHeading }: {
       </NodeListArea>
     </main>
   )
-}
+}, (previous, next) => previous.active === false && next.active === false)
 
 interface NodeListAreaProps {
   node: NodeManagement

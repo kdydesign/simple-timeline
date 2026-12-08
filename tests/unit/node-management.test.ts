@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fetchBoundedAsset, parseNodeCatalog } from '../../src/main/node-management/catalog'
-import { discoverWindowsNode, getDownloadProxy, type WindowsDiscovery } from '../../src/main/node-management/discovery'
+import { discoverWindowsNode, getDownloadProxy, setDownloadProxy, type WindowsDiscovery } from '../../src/main/node-management/discovery'
 import { createNodeManagementService, type WindowsNodeAdapter } from '../../src/main/node-management/service'
 import { buildNvmInvocation, createWindowsNodeAdapter, createElevationCommand, mergeWindowsEnvironment, readElevatedExit } from '../../src/main/node-management/windows'
 import { createMutationBarrier } from '../../src/main/updates/installer'
@@ -308,6 +308,15 @@ describe('Node operations', () => {
     const state = await service.refreshCatalog()
     expect(state.installedVersions).toEqual(['22.9.0'])
     expect(state.catalog).toMatchObject({ status: 'error', releases: [expect.objectContaining({ version: '24.11.0' }), expect.objectContaining({ version: '22.9.0' })] })
+  })
+
+  it('invalidates cached releases when a subsequent inspection finds a different download proxy', async () => {
+    let manager = { ...ready.installation! }
+    const { service } = makeService(adapter({ discover: async () => ({ ...ready, installation: manager }) }))
+    expect((await service.refreshCatalog()).catalog.status).toBe('ready')
+    manager = { ...manager }
+    setDownloadProxy(manager, 'http://proxy.example:8080')
+    expect((await service.getState()).catalog).toMatchObject({ status: 'idle', checkedAt: null, releases: [] })
   })
 
   it('retains the last inventory from the same manager when the storage read fails', async () => {

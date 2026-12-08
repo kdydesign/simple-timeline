@@ -18,14 +18,24 @@ function showDetail() {
   const model = { state: snapshot, environment: windows as NodeEnvironment | undefined,
     available: true, error: null, recheckPending: false, releaseError: null as string | null,
     openingManager: null as 'folder' | 'release' | null, openManagerRelease: vi.fn(async () => {}) }
-  function View({ changes }: { changes?: Partial<NodeManagement> }) {
+  function View({ changes, active }: { changes?: Partial<NodeManagement>; active?: boolean }) {
     const defaults = useNodeManagement(false)
-    return <TooltipProvider><NodeScreen node={{ ...defaults, ...model, ...changes }} onEnvironment={vi.fn()} /></TooltipProvider>
+    return <TooltipProvider><NodeScreen active={active} node={{ ...defaults, ...model, ...changes }} onEnvironment={vi.fn()} /></TooltipProvider>
   }
   const { rerender } = render(<View />)
-  return { model, update: (changes: Partial<NodeManagement>) => rerender(<View changes={changes} />),
+  return { model, update: (changes: Partial<NodeManagement>, active = true) => rerender(<View changes={changes} active={active} />),
     panel: within(screen.getByRole('region', { name: '현재 사용 버전' })) }
 }
+
+it('keeps the hidden detail view still and renders the latest version on return', () => {
+  const { update, panel } = showDetail()
+  update({}, false)
+  const changed = { state: { ...snapshot, activeVersion: '24.0.0' } }
+  update(changed, false)
+  expect(panel.getByText('22.0.0')).toBeInTheDocument()
+  update(changed, true)
+  expect(panel.getByText('24.0.0')).toBeVisible()
+})
 
 it('exposes the manual inspection separately from the catalog refresh', () => {
   const { update } = showDetail()

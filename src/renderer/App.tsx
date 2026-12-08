@@ -843,7 +843,7 @@ export function App({
       {openedTermRail && <Suspense fallback={tool === "termrail" ? <div role="status">{tr("TermRail 여는 중…")}</div> : null}>
         <TermRail active={tool === "termrail"} deviceTarget={deviceSsh} onDeviceOpened={()=>setDeviceSsh(null)} />
       </Suspense>}
-      <div className="workrail-node-seat" aria-hidden={tool!=="node"||undefined} inert={tool!=="node"}><NodeScreen node={node} installedHeading={installedHeading} onEnvironment={environmentPicker.openPicker}/></div>
+      <div className="workrail-node-seat" aria-hidden={tool!=="node"||undefined} inert={tool!=="node"}><NodeScreen active={tool === "node"} node={node} installedHeading={installedHeading} onEnvironment={environmentPicker.openPicker}/></div>
       </div>
       {!dockBlocked && environmentPicker.dialog}
       {planrailActive&&<PlanRailStatus onSettings={openSharingSettings} sharing={sharing.error?.code==='IPC_UNAVAILABLE'?null:sharing.state} muted={reminders.muted} loading={reminders.loading}

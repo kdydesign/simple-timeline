@@ -9,7 +9,7 @@ import { isNodeVersion, type NodeManagementError, type NodeManagementErrorCode, 
 import type { MutationBarrier } from '../updates/installer'
 import { samePath } from './windows-probe'
 import { capabilities } from './manager-support'
-import type { NvmInstallation, WindowsDiscovery } from './discovery'
+import { getDownloadProxy, type NvmInstallation, type WindowsDiscovery } from './discovery'
 import { zipIssueMessage, zipIssueText, type ZipIssue } from './zip-diagnostics'
 
 interface InstallAttempt {
@@ -135,6 +135,17 @@ export function createNodeManagementService(options: {
   let rechecking: Promise<NodeManagementState> | undefined
   let catalogRequest: Promise<void> | null = null
 
+  let catalogRoute: string | undefined
+  let catalogGeneration = 0
+  function catalogForRoute(installation: NvmInstallation | null): Partial<NodeManagementState> {
+    const route = installation?.downloadsBlocked ? 'blocked' : getDownloadProxy(installation)
+    if (route === catalogRoute) return {}
+    catalogRoute = route
+    ++catalogGeneration
+    catalogRequest = null
+    return { catalog: { releases: [], status: 'idle', error: null, checkedAt: null } }
+  }
+
   function publish(patch: Partial<NodeManagementState>) {
     state = { ...state, ...patch, revision: state.revision + 1 }
     options.changed(state)
@@ -147,6 +158,7 @@ export function createNodeManagementService(options: {
         const { installation, activeX64, activationDigest, ...discovery } = await windows.discover()
         publish({
           ...discovery,
+          ...catalogForRoute(installation),
           ...(discovery.capabilities?.list.available === false && discovery.manager.path && discovery.manager.path === state.manager.path && discovery.manager.version === state.manager.version
             ? { installedVersions: state.installedVersions } : {}),
           checkedAt: new Date().toISOString(),
@@ -179,6 +191,7 @@ export function createNodeManagementService(options: {
         inspectedInstallation = null
         confirmation = null
         publish({
+          ...catalogForRoute(null),
           removal: { status: 'manual', target: null, confirmationId: null, reason: messages['inspection-failed'], rebootRequired, msiExitCode },
           capabilities: capabilities(messages['inspection-failed']),
           manager: { status: 'error', version: null },
@@ -193,15 +206,18 @@ export function createNodeManagementService(options: {
   }
 
   function fetchCatalog() {
+    const generation = catalogGeneration
     catalogRequest ??= (async () => {
       publish({ catalog: { ...state.catalog, status: 'loading', error: null } })
       try {
         const releases = await options.loadCatalog(inspectedInstallation)
+        if (generation !== catalogGeneration) return
         publish({ catalog: { releases, status: 'ready', error: null, checkedAt: new Date().toISOString() } })
       } catch {
+        if (generation !== catalogGeneration) return
         publish({ catalog: { ...state.catalog, status: 'error', error: nodeManagementError('catalog-unavailable') } })
       }
-    })().finally(() => { catalogRequest = null })
+    })().finally(() => { if (generation === catalogGeneration) catalogRequest = null })
     return catalogRequest
   }
 

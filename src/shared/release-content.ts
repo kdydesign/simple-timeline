@@ -13,6 +13,13 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.9.1',
+    summary: 'NodeRail 공식 배포 목록과 환경 조회 성능 개선',
+    menus: {noderail: [
+      {type:'Perf',text:'같은 환경에서 NodeRail을 다시 열면 최근 1시간 안에 받은 공식 배포 목록을 바로 표시합니다. 창으로 복귀하면 30초 이내의 정상 검사 결과를 재사용합니다. 목록 새로고침과 환경 다시 검사는 즉시 요청할 수 있습니다.'},
+    ]},
+  },
+  {
     version: '1.9.0',
     summary: '표시 언어 선택과 Apple Silicon Mac 지원',
     menus: {

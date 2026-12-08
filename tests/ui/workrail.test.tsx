@@ -167,6 +167,37 @@ it('loads Node state at startup, checks the catalog on Node entry, and installs 
   expect(fixture.api.installManager).toHaveBeenCalledTimes(1)
 })
 
+it('reuses a recent catalog on entry but allows a forced refresh and refreshes on stale re-entry', async () => {
+  const now = new Date().toISOString()
+  const fixture = nodeFixture({ catalog: { ...nodeState.catalog, checkedAt: now } })
+  render(<App initialTool="home" api={memoryApi().api} />)
+  await act(async () => fireEvent.click(dock('NodeRail')))
+  expect(within(node()).getByText('25.2.0')).toBeVisible()
+  expect(fixture.api.refreshCatalog).not.toHaveBeenCalled()
+  await act(async () => fireEvent.click(within(node()).getByRole('button', { name: '공식 배포 목록 새로고침' })))
+  expect(fixture.api.refreshCatalog).toHaveBeenCalledTimes(1)
+  fireEvent.click(dock('Home'))
+  act(() => fixture.emit({ catalog: { ...nodeState.catalog, checkedAt: new Date(Date.now() - 3600_001).toISOString() } }))
+  await act(async () => fireEvent.click(dock('NodeRail')))
+  expect(fixture.api.refreshCatalog).toHaveBeenCalledTimes(2)
+})
+
+it('coalesces focus reads, reuses a recent inspection and always permits a manual recheck', async () => {
+  const fixture = nodeFixture({ checkedAt: new Date().toISOString() })
+  render(<App initialTool="node" api={memoryApi().api} />)
+  await within(node()).findByText('25.2.0')
+  await act(async () => fireEvent(window, new Event('focus')))
+  expect(fixture.api.getState).toHaveBeenCalledTimes(1)
+  await act(async () => fireEvent.click(within(node()).getByRole('button', { name: '환경 다시 검사' })))
+  expect(fixture.api.getState).toHaveBeenLastCalledWith('recheck')
+  act(() => fixture.emit({ checkedAt: new Date(Date.now() - 30_001).toISOString() }))
+  await act(async () => {
+    fireEvent(window, new Event('focus'))
+    fireEvent(window, new Event('focus'))
+  })
+  expect(fixture.api.getState).toHaveBeenCalledTimes(3)
+})
+
 it('shows the Windows x64 scope before interpreting missing manager state', async () => {
   nodeFixture({ supported: false, platform: 'linux', manager: { status: 'missing', version: null }, activeVersion: null, activeSource: null, installedVersions: [], checkedAt: null })
   render(<App initialTool="node" api={memoryApi().api} />)
@@ -974,6 +1005,9 @@ it('offers Install for a configured WSL default missing from the completed inven
   fixture.api.refreshCatalog.mockImplementationOnce(() => new Promise(resolve => { finishCatalog = resolve }))
   render(<App initialTool="node" api={memoryApi().api} />)
   const action = await within(node()).findByRole('button', { name: version + ' 설치' })
+  expect(action).toBeEnabled()
+  expect(fixture.api.refreshCatalog).not.toHaveBeenCalled()
+  fireEvent.click(within(node()).getByRole('button', { name: '공식 배포 목록 새로고침' }))
   await waitFor(() => expect(action).toBeDisabled())
   await act(async () => finishCatalog({ ok: true, data: ready }))
   expect(action).toBeEnabled()

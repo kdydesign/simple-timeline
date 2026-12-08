@@ -1,5 +1,7 @@
 # 진행 상태
 
+2026-12-08 **WorkRail 1.9.1 · NodeRail 조회 성능.** 같은 환경의 최근 배포 목록을 다시 사용하고 짧은 창 전환에서 로컬 검사를 줄였다. 수동 조회와 설치·전환 시 검사는 그대로 실행한다. [검증 조건과 결과](../harness/validation.md#noderail-191-재조회-개선)
+
 2026-12-08 **WorkRail 1.9.0 · 네 언어와 Apple Silicon Mac.** 공통 설정에서 언어를 적용하고, Mac에서 Node 관리와 팀 업데이트 배포·수신을 사용할 수 있다. [구현과 검증 범위](../implementation/2026-12-08-locales-macos.md) · [설치·사용 안내](../release/user-guide.md#190-표시-언어와-mac-설치)
 
 2026-12-07 **WorkRail 1.8.3 · DeviceRail 상세 스크롤.** 매크로 결과를 펼치면 상세 패널 안에서 출력을 읽을 수 있습니다. 목록과 상세가 위아래로 배치되는 좁은 창에서도 각 패널을 따로 스크롤합니다. [Electron 회귀 검사](../../tests/e2e/devicerail-detail-scroll.spec.ts)

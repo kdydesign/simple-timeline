@@ -19,6 +19,15 @@ interface MutationFailure {
   recoveryError?: NodeManagementError
 }
 
+const catalogLifetimeMs = 60 * 60 * 1000
+const inventoryLifetimeMs = 30_000
+
+function isRecent(checkedAt: string | null | undefined, lifetime: number) {
+  if (!checkedAt) return false
+  const age = Date.now() - Date.parse(checkedAt)
+  return age >= 0 && age < lifetime
+}
+
 interface Connection {
   snapshot: NodeManagementState | null
   request: number
@@ -42,6 +51,7 @@ function workLocked(state: NodeManagementState | null) {
 
 export function useNodeManagement(active: boolean, api: NodeManagementApi | undefined = window.workrailNodeManagement) {
   const connection = useRef<Connection | null>(null)
+  const catalogRequested = useRef<string | null>(null)
   const [state, setState] = useState<NodeManagementState | null>(null)
   const [readError, setReadError] = useState<NodeManagementError | null>(() => api ? null : unavailable)
   const [mutationFailure, setMutationFailure] = useState<MutationFailure | null>(null)
@@ -76,6 +86,7 @@ export function useNodeManagement(active: boolean, api: NodeManagementApi | unde
     } else if (next.busy && !previous?.busy && !current.mutation) {
       setOperationBaseline(previous)
     }
+    if (next.catalog.status === 'idle' && previous?.catalog.status !== 'idle') catalogRequested.current = null
     current.snapshot = next
     setState(next)
     setReadError(null)
@@ -186,13 +197,19 @@ export function useNodeManagement(active: boolean, api: NodeManagementApi | unde
     if (!api) return
     const current: Connection = { snapshot: null, request: 0, acceptedRequest: 0, mutation: null, catalogPending: false,
       openingMaintenance: false, environmentPending: null, cancelPending: false, recheck: null, opener: null }
+    catalogRequested.current = null
     connection.current = current
     const off = api.onChange(next => {
       if (connection.current !== current || next.revision <= (current.snapshot?.revision ?? -1)) return
       acceptSnapshot(current, next)
     })
+    let inspecting = false
     const inspect = () => {
-      if (!current.environmentPending && !current.recheck) void run(() => api.getState())
+      if (inspecting || current.environmentPending || current.recheck) return
+      const snapshot = current.snapshot
+      if (snapshot && !snapshot.error && !workLocked(snapshot) && isRecent(snapshot.checkedAt, inventoryLifetimeMs)) return
+      inspecting = true
+      void run(() => api.getState()).finally(() => { inspecting = false })
     }
     window.addEventListener('focus', inspect)
     inspect()
@@ -203,11 +220,12 @@ export function useNodeManagement(active: boolean, api: NodeManagementApi | unde
     }
   }, [api, run, acceptSnapshot])
 
-  const catalogRequested = useRef<string | null>(null)
   const busy = openingMaintenance || !!environmentPending || cancelPending || !!mutation || workLocked(state)
   const environment = state?.environments?.items.find(item => item.id === state.environments?.selectedId)
   const catalogTarget = !state?.supported ? null : !state.environments ? 'windows'
     : state.environments.status === 'ready' && environment?.running ? environment.id : null
+  const catalogStatus = state?.catalog.status
+  const catalogCheckedAt = state?.catalog.checkedAt
   useEffect(() => {
     if (!active || !catalogTarget) {
       catalogRequested.current = null
@@ -215,8 +233,8 @@ export function useNodeManagement(active: boolean, api: NodeManagementApi | unde
     }
     if (catalogRequested.current === catalogTarget || busy || catalogPending) return
     catalogRequested.current = catalogTarget
-    void refreshCatalog()
-  }, [active, catalogTarget, busy, catalogPending, refreshCatalog])
+    if (catalogStatus !== 'ready' || !isRecent(catalogCheckedAt, catalogLifetimeMs)) void refreshCatalog()
+  }, [active, catalogTarget, busy, catalogPending, catalogStatus, catalogCheckedAt, refreshCatalog])
 
   async function mutate(operation: NodeMutation) {
     const current = connection.current

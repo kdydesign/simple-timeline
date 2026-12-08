@@ -80,8 +80,11 @@ export function nodeActiveVersionLabel(node: NodeManagement) {
 }
 
 export function nodeVersionStatus(node: NodeManagement, version: string): NodeCatalogRow['status'] {
-  if (!nodeInventoryKnown(node)) return null
-  const state = node.state!
+  return catalogVersionStatus(node.state, nodeInventoryKnown(node), version)
+}
+
+export function catalogVersionStatus(state: NodeManagementState | null, inventoryKnown: boolean, version: string): NodeCatalogRow['status'] {
+  if (!state || !inventoryKnown) return null
   if (state.activeVersion === version && (state.activeSource === 'nvm' || state.activeSource === 'nodenv')) return 'active'
   return state.installedVersions.includes(version) ? 'installed' : 'missing'
 }

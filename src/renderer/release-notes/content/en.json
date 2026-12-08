@@ -1,4 +1,12 @@
 {
+  "1.9.1": {
+    "summary": "Faster catalog and environment checks in NodeRail",
+    "menus": {
+      "noderail": [
+        "Reopen NodeRail in the same environment to see the official release list fetched in the past hour. Returning to the window reuses a successful environment check for 30 seconds. You can still refresh the list or recheck the environment at any time."
+      ]
+    }
+  },
   "1.9.0": {
     "summary": "Display language selection and support for Apple Silicon Macs",
     "menus": {
