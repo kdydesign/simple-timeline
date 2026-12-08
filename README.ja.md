@@ -9,7 +9,7 @@
 
 <h3 align="center">チームの予定、開発環境、テスト機器をひとつにまとめた Windows ツールキット</h3>
 
-<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="6つのツールがひとつのワークスペースに集まり、Home、PlanRail、NodeRail、TermRail、PostRail、DeviceRail のそれぞれから中央の作業（Work）へ矢印が向かう図。"></p>
+<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard、Schedule Manager、Node Version Manager、SSH Terminal、API Testing Tool、Device Status から中央の Work に矢印が集まる図。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>

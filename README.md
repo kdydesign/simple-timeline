@@ -9,7 +9,7 @@
 
 <h3 align="center">One Windows toolkit for team schedules, development environments and test devices.</h3>
 
-<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Home, PlanRail, NodeRail, TermRail, PostRail and DeviceRail each point to a single task labeled Work."></p>
+<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Six tools point to Work: Dashboard, Schedule Manager, Node Version Manager, SSH Terminal, API Testing Tool, Device Status."></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
