@@ -38,15 +38,15 @@
 
 ## Windows에 설치하기
 
-1. GitHub에 로그인한 뒤 [Windows 11 x64용 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/actions/runs/47984178364/artifacts/16135896441)을 받으세요.
-2. ZIP 압축을 풀고 설치 파일(.exe)을 실행하세요. 현재 Windows 계정에 설치됩니다. 서명되지 않은 설치 파일이라 Windows에 게시자를 확인할 수 없다는 안내가 표시될 수 있습니다.
+1. [Windows 11 x64용 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe)을 받으세요.
+2. 설치 파일(.exe)을 실행하세요. 현재 Windows 계정에 설치됩니다. 서명되지 않은 설치 파일이라 Windows에 게시자를 확인할 수 없다는 안내가 표시될 수 있습니다.
 
 <a id="install-mac"></a>
 
 ## Mac에 설치하기
 
-1. macOS 13 Ventura 이상을 사용하는 Apple Silicon Mac에서 GitHub에 로그인한 뒤 [Mac용 WorkRail 1.9.0 개발 빌드](https://github.com/kdydesign/work-rail/actions/runs/47984179068/artifacts/16134301949)를 받으세요.
-2. ZIP 압축을 풀고 디스크 이미지(.dmg)를 여세요. WorkRail을 응용 프로그램 폴더로 옮긴 뒤 그곳에서 실행하세요. Apple 공증을 받지 않은 빌드이므로 Mac 보안 설정에 따라 실행이 제한될 수 있습니다.
+1. macOS 13 Ventura 이상을 사용하는 Apple Silicon Mac에서 [Mac용 WorkRail 1.9.0 개발 빌드](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg)를 받으세요.
+2. 디스크 이미지(.dmg)를 여세요. WorkRail을 응용 프로그램 폴더로 옮긴 뒤 그곳에서 실행하세요. Apple 공증을 받지 않은 빌드이므로 Mac 보안 설정에 따라 실행이 제한될 수 있습니다.
 
 ## 내 작업 공간 설정하기
 

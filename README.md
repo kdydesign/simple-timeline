@@ -38,15 +38,15 @@ On release day, check what is due, switch to the project's Node.js version, send
 
 ## Install on Windows
 
-1. Sign in to GitHub and download [WorkRail 1.9.0 for Windows 11 x64](https://github.com/kdydesign/work-rail/actions/runs/47984178364/artifacts/16135896441).
-2. Extract the ZIP and run the installer (.exe). It installs WorkRail for your Windows account. Windows may show an unknown-publisher warning for this unsigned installer.
+1. Download [WorkRail 1.9.0 for Windows 11 x64](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe).
+2. Run the installer (.exe). It installs WorkRail for your Windows account. Windows may show an unknown-publisher warning for this unsigned installer.
 
 <a id="install-mac"></a>
 
 ## Install on Mac
 
-1. On an Apple Silicon Mac running macOS 13 Ventura or later, sign in to GitHub and download the [WorkRail 1.9.0 Mac development build](https://github.com/kdydesign/work-rail/actions/runs/47984179068/artifacts/16134301949).
-2. Extract the ZIP, open the disk image (.dmg) and drag WorkRail into Applications. Open it from there. This build has not been notarized by Apple, so your Mac’s security settings may prevent it from opening.
+1. On an Apple Silicon Mac running macOS 13 Ventura or later, download the [WorkRail 1.9.0 Mac development build](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg).
+2. Open the disk image (.dmg) and drag WorkRail into Applications. Open it from there. This build has not been notarized by Apple, so your Mac’s security settings may prevent it from opening.
 
 ## Set up your workspace
 

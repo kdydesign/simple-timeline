@@ -38,15 +38,15 @@
 
 ## 在 Windows 上安装
 
-1. 登录 GitHub，下载 [Windows 11 x64 版 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/actions/runs/47984178364/artifacts/16135896441)。
-2. 解压 ZIP 文件，运行安装程序（.exe）。WorkRail 会安装到当前 Windows 用户账户。由于安装程序未签名，Windows 可能会提示无法验证发布者。
+1. 下载 [Windows 11 x64 版 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe)。
+2. 运行安装程序（.exe）。WorkRail 会安装到当前 Windows 用户账户。由于安装程序未签名，Windows 可能会提示无法验证发布者。
 
 <a id="install-mac"></a>
 
 ## 在 Mac 上安装
 
-1. 在运行 macOS 13 Ventura 或更高版本的 Apple 芯片 Mac 上登录 GitHub，下载 [Mac 版 WorkRail 1.9.0 开发构建](https://github.com/kdydesign/work-rail/actions/runs/47984179068/artifacts/16134301949)。
-2. 解压 ZIP 文件并打开磁盘映像（.dmg），将 WorkRail 拖入“应用程序”文件夹，然后从该文件夹启动。此构建尚未通过 Apple 公证，Mac 的安全设置可能会阻止其运行。
+1. 在运行 macOS 13 Ventura 或更高版本的 Apple 芯片 Mac 上下载 [Mac 版 WorkRail 1.9.0 开发构建](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg)。
+2. 打开磁盘映像（.dmg），将 WorkRail 拖入“应用程序”文件夹，然后从该文件夹启动。此构建尚未通过 Apple 公证，Mac 的安全设置可能会阻止其运行。
 
 ## 设置工作区
 

@@ -38,15 +38,15 @@
 
 ## Windows にインストールする
 
-1. GitHub にサインインし、[Windows 11 x64 用 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/actions/runs/47984178364/artifacts/16135896441) をダウンロードします。
-2. ZIP を展開し、インストーラー（.exe）を実行します。現在の Windows ユーザーのみにインストールされます。署名されていないため、発行元を確認できないという警告が表示される場合があります。
+1. [Windows 11 x64 用 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe) をダウンロードします。
+2. インストーラー（.exe）を実行します。現在の Windows ユーザーのみにインストールされます。署名されていないため、発行元を確認できないという警告が表示される場合があります。
 
 <a id="install-mac"></a>
 
 ## Mac にインストールする
 
-1. macOS 13 Ventura 以降を搭載した Apple Silicon Mac で GitHub にサインインし、[Mac 用 WorkRail 1.9.0 開発ビルド](https://github.com/kdydesign/work-rail/actions/runs/47984179068/artifacts/16134301949)をダウンロードします。
-2. ZIP を展開してディスクイメージ（.dmg）を開き、WorkRail を「アプリケーション」フォルダにドラッグして、そこから起動します。このビルドは Apple の公証を受けていないため、Mac のセキュリティ設定によっては起動できない場合があります。
+1. macOS 13 Ventura 以降を搭載した Apple Silicon Mac で [Mac 用 WorkRail 1.9.0 開発ビルド](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg)をダウンロードします。
+2. ディスクイメージ（.dmg）を開き、WorkRail を「アプリケーション」フォルダにドラッグして、そこから起動します。このビルドは Apple の公証を受けていないため、Mac のセキュリティ設定によっては起動できない場合があります。
 
 ## ワークスペースを設定する
 
