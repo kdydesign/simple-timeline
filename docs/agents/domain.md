@@ -5,6 +5,7 @@
 
 | 확인할 내용 | 기준과 읽을 문서 |
 | --- | --- |
+| WorkRail 2.0.0 FileRail 및 메뉴 개인화 | [FileRail 승인 설계](../superpowers/specs/2026-12-08-filerail.md) · [메뉴 동작 합의 및 화면 선택](../design/workrail-menu-preferences-200.md) |
 | 네 언어 표시와 Apple Silicon Mac 지원 (1.9.0) | [구현 계획](../superpowers/plans/2026-12-08-locales-macos.md) · [소스 위치와 검증 범위](../implementation/2026-12-08-locales-macos.md) |
 | 메뉴별 도움말 탐색·상세 글·과거 릴리즈 노트 분류 | [1.6.1 승인 설계](../superpowers/specs/2026-12-01-help-release-1.6.1-design.md) · [화면 시안](../design/mockups/help-release-1.6.1.html) · [구현 및 검증](../implementation/2026-12-01-help-release-1.6.1.md) |
 | PostRail 환경 로그인·요청별 반복 변수·JSON 이전, TermRail 시작 파일·창별 탭 닫기 | [1.6.0 승인 설계](../design/postrail-termrail-2026-12-01.md) · [구현·검증](../implementation/2026-12-01-postrail-termrail.md) · [환경 관리 시안](../design/mockups/postrail-environment-scroll.html) |
