@@ -2,7 +2,7 @@
 
 ## WorkRail 1.8.3
 
-2026-12-07 빌드의 소스 커밋은 `f1fb36ab8e52761e3b99c2a1b7773983f1e21146`이다. GitHub에 로그인한 뒤 목적에 맞는 ZIP을 받는다. [Application 실행 기록](https://github.com/kdydesign/work-rail/actions/runs/47726068882)
+2026-12-07 빌드의 소스 커밋은 `f1fb36ab8e52761e3b99c2a1b7773983f1e21146`이다. [공개 릴리즈](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3)에서 직접 설치용 EXE 또는 LAN 업데이트 ZIP을 받는다. 아래 표는 로그인 후 받을 수 있는 원본 CI 산출물이다. [Application 실행 기록](https://github.com/kdydesign/work-rail/actions/runs/47726068882)
 
 | 용도 | 다운로드 | GitHub artifact ZIP의 SHA-256 |
 | --- | --- | --- |

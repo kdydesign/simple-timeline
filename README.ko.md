@@ -13,13 +13,13 @@
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
-  <a href="docs/release/windows-validation.md#workrail-183"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
+  <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
   <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
-<p align="center"><a href="docs/release/windows-validation.md#workrail-183"><strong>Windows 설치본 받기</strong></a>　·　<a href="docs/release/user-guide.md"><strong>사용 안내</strong></a>　·　<a href="#archify"><strong>설계도 보기</strong></a></p>
+<p align="center"><a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><strong>Windows 설치본 받기</strong></a>　·　<a href="docs/release/user-guide.md"><strong>사용 안내</strong></a>　·　<a href="#archify"><strong>설계도 보기</strong></a></p>
 
 릴리즈를 준비할 때는 남은 일정을 확인하고, 프로젝트에 맞는 Node.js 버전을 고르고, API를 호출해 테스트 장비의 응답을 살펴봅니다. WorkRail에서는 Home에서 오늘의 일정과 즐겨찾는 요청·장비를 열어 이 작업을 이어갈 수 있습니다. 개인 PC에서 먼저 사용하고, 일정을 팀과 나눌 때 사내 LAN 공유를 연결하세요.
 
@@ -36,8 +36,8 @@
 
 ## Windows에 설치하기
 
-1. [1.8.3 다운로드 기록](docs/release/windows-validation.md#workrail-183)에서 **설치본 ZIP**을 선택하세요. GitHub Actions에서 내려받으려면 GitHub 로그인이 필요합니다.
-2. ZIP을 풀고 EXE의 SHA-256을 동봉된 manifest와 대조한 뒤 설치 파일을 실행하세요. 현재 사용자용 설치본이며, 서명이 없어 Windows가 게시자 경고를 표시할 수 있습니다. [설치 파일 확인 방법](docs/release/user-guide.md#내려받기와-확인)
+1. [WorkRail 1.8.3 릴리즈](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3)에서 Windows x64 설치 파일(`.exe`)과 `SHA256SUMS.txt`를 받으세요.
+2. EXE의 SHA-256을 `SHA256SUMS.txt`의 해당 값과 대조한 뒤 설치 파일을 실행하세요. 현재 사용자용 설치본이며, 서명이 없어 Windows가 게시자 경고를 표시할 수 있습니다. [설치 파일 확인 방법](docs/release/user-guide.md#내려받기와-확인)
 3. **PlanRail**에서 프로젝트와 첫 일정을 등록하세요. 오늘 진행할 일정은 **Home**에서 확인할 수 있습니다.
 
 팀 일정에 참여하려면 **PlanRail 하단 → 공유 설정 → 멤버로 연결**을 여세요. 주소 입력, 양쪽 PC의 지문 확인과 승인 순서는 사용 안내에서 확인할 수 있습니다. 팀의 업데이트 배포 PC는 **공통 설정 → 업데이트 배포**에서 별도로 지정합니다. [팀 연결 절차](docs/release/user-guide.md#사내-lan-공유-060) · [팀 업데이트 안내](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
@@ -46,7 +46,7 @@
 
 ## WorkRail 설계도
 
-[Archify 실행 구조도](docs/architecture/1.8.3/runtime.png)에서 React 화면의 작업이 preload를 거쳐 Electron 메인 프로세스로 전달되는 경로를 볼 수 있습니다. [메뉴별 설계도 ZIP](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)을 풀고 브라우저에서 `WorkRail-menu-atlas.html`을 열면 여섯 메뉴의 구성도와 실행 흐름도 12개를 탐색할 수 있습니다. 설계도는 1.8.3 기준입니다. [아키텍처 설계 문서](docs/design/architecture.md)
+[구조도](docs/architecture/1.8.3/runtime.png)에서 React 화면의 작업이 preload를 거쳐 Electron 메인 프로세스로 전달되는 경로를 볼 수 있습니다. [메뉴별 설계도 ZIP](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)을 풀고 브라우저에서 `WorkRail-menu-atlas.html`을 열면 여섯 메뉴의 구성도와 실행 흐름도 12개를 탐색할 수 있습니다. 설계도는 1.8.3 기준입니다. [아키텍처 설계 문서](docs/design/architecture.md)
 
 <details>
 <summary>소스에서 실행하기</summary>

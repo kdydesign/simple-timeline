@@ -13,13 +13,13 @@
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
-  <a href="docs/release/windows-validation.md#workrail-183"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
+  <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
   <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
-<p align="center"><a href="docs/release/windows-validation.md#workrail-183"><strong>Get the Windows installer</strong></a>　·　<a href="docs/release/user-guide.md"><strong>User guide (Korean)</strong></a>　·　<a href="#archify"><strong>Architecture</strong></a></p>
+<p align="center"><a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><strong>Get the Windows installer</strong></a>　·　<a href="docs/release/user-guide.md"><strong>User guide (Korean)</strong></a>　·　<a href="#archify"><strong>Architecture</strong></a></p>
 
 On release day, check what is due, switch to the project's Node.js version, send a saved API request and see whether the test device is reachable. Home puts today's schedule and your favorite requests and devices within reach. Start using WorkRail on your own PC, then connect over your team's LAN when you want to share schedules.
 
@@ -36,8 +36,8 @@ On release day, check what is due, switch to the project's Node.js version, send
 
 ## Install on Windows
 
-1. Open the [1.8.3 download record](docs/release/windows-validation.md#workrail-183) and choose the installer ZIP (**설치본 ZIP**). Sign in to GitHub to download the Actions artifact.
-2. Extract the ZIP. Compare the EXE's SHA-256 with the bundled manifest, then run the installer. It installs for the current user. Windows may show an unknown-publisher warning because the EXE is unsigned. [File verification (Korean)](docs/release/user-guide.md#내려받기와-확인)
+1. Download the Windows x64 installer (`.exe`) and `SHA256SUMS.txt` from the [WorkRail 1.8.3 release](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3).
+2. Compare the EXE's SHA-256 with its entry in `SHA256SUMS.txt`, then run the installer. It installs for the current user. Windows may show an unknown-publisher warning because the EXE is unsigned. [File verification (Korean)](docs/release/user-guide.md#내려받기와-확인)
 3. Open **PlanRail** and add a project and its first schedule. Check **Home** to see what's due today.
 
 To join a shared schedule, open **PlanRail → 공유 설정 → 멤버로 연결** at the bottom of the page. The guide walks both PCs through the address, fingerprint and approval steps. The team configures its update publisher separately under **공통 설정 → 업데이트 배포**. [Join a team (Korean)](docs/release/user-guide.md#사내-lan-공유-060) · [Team updates (Korean)](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
@@ -46,7 +46,7 @@ To join a shared schedule, open **PlanRail → 공유 설정 → 멤버로 연�
 
 ## Inside WorkRail
 
-The [Archify runtime diagram](docs/architecture/1.8.3/runtime.png) follows a screen action from React through preload to the Electron main process. For a closer look, download the [menu atlas (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip), extract it and open `WorkRail-menu-atlas.html` in a browser. Each of the six menus has a component diagram and an execution flow. The diagrams cover version 1.8.3 and are labeled in Korean. [Architecture design (Korean)](docs/design/architecture.md)
+The [architecture diagram](docs/architecture/1.8.3/runtime.png) follows a screen action from React through preload to the Electron main process. For a closer look, download the [menu atlas (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip), extract it and open `WorkRail-menu-atlas.html` in a browser. Each of the six menus has a component diagram and an execution flow. The diagrams cover version 1.8.3 and are labeled in Korean. [Architecture design (Korean)](docs/design/architecture.md)
 
 <details>
 <summary>Run from source</summary>

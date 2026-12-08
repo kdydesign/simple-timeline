@@ -41,7 +41,9 @@ Windows에 nvm이 없으면 공식 1.2.2 설치 지원을 선택하고 Windows �
 
 ## 내려받기와 확인
 
-GitHub에 로그인한 뒤 [Windows 검증 기록](windows-validation.md#workrail-183)에서 직접 설치용 링크를 열거나, 공개 저장소의 Application 워크플로 실행에서 해당 커밋의
+[WorkRail 1.8.3 릴리즈](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3)에서 직접 설치용 EXE와 `SHA256SUMS.txt`를 받는다. PowerShell에서 `Get-FileHash -Algorithm SHA256 <설치파일>`을 실행해 파일 이름과 해시가 일치하는지 확인한다. LAN 배포 PC에서는 같은 릴리즈의 `WorkRail-1.8.3-LAN-UPDATE.zip`을 그대로 가져온다.
+
+원본 CI 산출물이 필요하면 GitHub에 로그인한 뒤 [Windows 검증 기록](windows-validation.md#workrail-183)에서 직접 설치용 링크를 열거나, 공개 저장소의 Application 워크플로 실행에서 해당 커밋의
 `WorkRail-Windows11-x64-unsigned-<소스 SHA>` artifact를 내려받아 GitHub가 제공한 ZIP을 푼다.
 설치 파일은 `WorkRail-<버전>-win-x64-<소스 SHA>.exe`다. 같은 artifact 안의 `WorkRail-<버전>-win-x64-<소스 SHA>-update.zip`은 빌드에서 생성한 LAN 업데이트 묶음이다.
 `release-manifest.json`의 버전·소스 SHA·SHA256과 함께 제공한 `.sha256` 파일을 확인한다.

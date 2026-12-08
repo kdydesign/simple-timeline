@@ -17,7 +17,7 @@ WorkRail 1.2.0의 신규 설치는 Windows 사용자별 프로그램 폴더 아�
 - 대상: Windows 11 x64. Windows Server CI는 자동 검증 환경이며 Windows 11 실기 확인을 대신하지 않는다.
 - 설치: 현재 사용자용 NSIS. 관리자 권한을 요구하지 않는다. 고정 appId는 `com.kdydesign.simpletimeline`이다.
 - 데이터: 사용자 AppData의 `SimpleTimeline/data/timeline.sqlite3`. 업데이트·재설치와 제거 후에도 보존한다.
-- 누구나 설치할 수 있다. 공개 저장소의 GitHub Actions가 서명 없는 정식 설치본을 제공하며, 서명이 없어 Windows가 알 수 없는 게시자 또는 SmartScreen 경고를 표시할 수 있다. 공개 GitHub Release는 만들지 않는다.
+- 누구나 설치할 수 있다. 공개 저장소의 GitHub Actions가 서명 없는 정식 설치본을 제공하며, 서명이 없어 Windows가 알 수 없는 게시자 또는 SmartScreen 경고를 표시할 수 있다. [WorkRail 1.8.3 릴리즈](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3)에서 검증된 설치 EXE, LAN 업데이트 ZIP과 SHA-256 목록을 제공한다.
 - Actions 산출물을 다운로드하려면 GitHub 로그인과 저장소 읽기 권한이 필요하다. 설치 파일을 이미 받은 사용자는 GitHub 로그인 없이 설치한다. 앱에서 LAN 업데이트를 받으려면 별도로 팀의 연결 승인이 필요하다. [GitHub 다운로드 기준](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts) · [팀 업데이트 안내](user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
 
 MVP 구현 당시 에이전트의 구체화: one-click의 사용자별 설치를 사용해 전체 사용자 선택 화면을 만들지 않는다.

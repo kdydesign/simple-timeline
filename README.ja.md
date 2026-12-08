@@ -13,13 +13,13 @@
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
-  <a href="docs/release/windows-validation.md#workrail-183"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
+  <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
   <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
-<p align="center"><a href="docs/release/windows-validation.md#workrail-183"><strong>Windows インストーラー</strong></a>　·　<a href="docs/release/user-guide.md"><strong>利用ガイド（韓国語）</strong></a>　·　<a href="#archify"><strong>設計図</strong></a></p>
+<p align="center"><a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><strong>Windows インストーラー</strong></a>　·　<a href="docs/release/user-guide.md"><strong>利用ガイド（韓国語）</strong></a>　·　<a href="#archify"><strong>設計図</strong></a></p>
 
 リリース前に日程を確認し、プロジェクトに合わせて Node.js を切り替え、保存済みの API リクエストでテスト機器の応答を確かめる。WorkRail では、今日の予定やよく使うリクエスト、機器を Home から開いて作業を進められます。まずは自分の PC で使い、日程を共有するときにチームの LAN に接続してください。
 
@@ -36,8 +36,8 @@
 
 ## Windows にインストールする
 
-1. [1.8.3 のダウンロード記録](docs/release/windows-validation.md#workrail-183)でインストーラーの **설치본 ZIP** を選びます。GitHub Actions の成果物のダウンロードには GitHub へのログインが必要です。
-2. ZIP を展開し、EXE の SHA-256 を同梱のマニフェストと照合してからインストーラーを実行します。現在のユーザー用にインストールされます。EXE は未署名のため、Windows に発行元の警告が表示される場合があります。[ファイルの確認方法（韓国語）](docs/release/user-guide.md#내려받기와-확인)
+1. [WorkRail 1.8.3 のリリース](https://github.com/kdydesign/work-rail/releases/tag/v1.8.3)から Windows x64 用インストーラー（`.exe`）と `SHA256SUMS.txt` をダウンロードします。
+2. EXE の SHA-256 を `SHA256SUMS.txt` の該当する値と照合してから、インストーラーを実行します。現在のユーザー用にインストールされます。EXE は未署名のため、Windows に発行元の警告が表示される場合があります。[ファイルの確認方法（韓国語）](docs/release/user-guide.md#내려받기와-확인)
 3. **PlanRail** でプロジェクトと最初の予定を登録します。今日の予定は **Home** で確認できます。
 
 共有日程に参加するには、**PlanRail 画面下部 → 공유 설정（共有設定）→ 멤버로 연결（メンバーとして接続）** を開きます。アドレスの入力、両方の PC でのフィンガープリントの照合、承認の順序は利用ガイドにまとめています。更新を配信する PC は **공통 설정 → 업데이트 배포** で個別に設定できます。[チームへの接続手順（韓国語）](docs/release/user-guide.md#사내-lan-공유-060) · [チームの更新手順（韓国語）](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
@@ -46,7 +46,7 @@
 
 ## WorkRail の設計
 
-[Archify の実行構成図](docs/architecture/1.8.3/runtime.png)では、画面上の操作が React から preload を経由して Electron のメインプロセスに届くまでをたどれます。[メニュー別の設計図集（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)を展開し、ブラウザーで `WorkRail-menu-atlas.html` を開いてください。6 つのメニューそれぞれに構成図と実行フロー図があります。図は 1.8.3 を対象とし、図中の表記は韓国語です。[アーキテクチャ設計文書（韓国語）](docs/design/architecture.md)
+[構成図](docs/architecture/1.8.3/runtime.png)では、画面上の操作が React から preload を経由して Electron のメインプロセスに届くまでをたどれます。[メニュー別の設計図集（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)を展開し、ブラウザーで `WorkRail-menu-atlas.html` を開いてください。6 つのメニューそれぞれに構成図と実行フロー図があります。図は 1.8.3 を対象とし、図中の表記は韓国語です。[アーキテクチャ設計文書（韓国語）](docs/design/architecture.md)
 
 <details>
 <summary>ソースから起動する</summary>
