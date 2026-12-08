@@ -1,9 +1,9 @@
 export const helpChannel = 'help:command'
 export const helpOpened = 'help:opened'
 // Keep the settings entry key so its existing reading position opens in 공통.
-export const helpSectionIds = ['settings','home','planrail','noderail','termrail','postrail','devicerail'] as const
+export const helpSectionIds = ['settings','home','planrail','noderail','termrail','postrail','devicerail','filerail'] as const
 export type HelpSection = typeof helpSectionIds[number]
-export const helpSectionLabels:Record<HelpSection,string>={home:'Home',planrail:'PlanRail',noderail:'NodeRail',termrail:'TermRail',postrail:'PostRail',devicerail:'DeviceRail',settings:'공통'}
+export const helpSectionLabels:Record<HelpSection,string>={home:'Home',planrail:'PlanRail',noderail:'NodeRail',termrail:'TermRail',postrail:'PostRail',devicerail:'DeviceRail',filerail:'FileRail',settings:'공통'}
 export const isHelpSection = (value:unknown):value is HelpSection => helpSectionIds.some(id=>id===value)
 export const helpTopicIds = [
  'workrail-start', 'notifications-mute', 'settings', 'personal-holidays', 'window-tray',
@@ -20,7 +20,7 @@ export const helpTopicIds = [
  'postrail-requests', 'postrail-library', 'postrail-environments', 'postrail-login', 'postrail-parameters',
  'postrail-body', 'postrail-repeat', 'postrail-results', 'postrail-console', 'postrail-transfer',
  'device-status', 'device-register', 'device-alerts', 'device-transfer', 'device-ssh',
- 'device-macros',
+ 'device-macros', 'file-servers', 'file-transfers', 'menu-preferences',
 ] as const
 export type HelpTopicId = typeof helpTopicIds[number]
 interface LegacyHelpReading {topicId:HelpTopicId;query:string;scrollTop:number}
@@ -29,7 +29,7 @@ export type HelpCommand = 'state'|'navigate'|'remember'|'minimize'|'toggle-maxim
 export interface HelpReply {ok:boolean;reading?:HelpReadingState;readings?:Partial<Record<HelpSection,HelpReadingState>>;version?:string;maximized?:boolean;openId?:number}
 export interface HelpApi {command(command:HelpCommand,reading?:HelpReadingState|number,openId?:number):Promise<HelpReply>;onOpen?(listener:()=>void):()=>void}
 export function initialHelpTopic(role:string,section?:HelpSection):HelpTopicId {
- if(section)return ({home:'workrail-home',planrail:'app-overview',noderail:'node-management',termrail:'ssh-terminal',postrail:'postrail-requests',devicerail:'device-status',settings:'settings'} as const)[section]
+ if(section)return ({home:'workrail-home',planrail:'app-overview',noderail:'node-management',termrail:'ssh-terminal',postrail:'postrail-requests',devicerail:'device-status',filerail:'file-servers',settings:'settings'} as const)[section]
  return role==='host'?'host-start':role==='member'?'member-connect':'app-overview'
 }
 function validReadingFields(value:unknown,keyCount:number):value is LegacyHelpReading {

@@ -4,7 +4,7 @@
 
 명령은 저장소 루트에서 실행한다. 앱 개발은 [.node-version](../../.node-version)과
 [package.json](../../package.json)의 Node·npm을 사용한다. 하네스만 실행할 때는 Node 24 이상과 Git이면 된다.
-TermRail 단위·E2E 검사는 PATH의 OpenSSH `ssh-keygen`으로 일회성 Ed25519 호스트 키를 만든다. Windows에서는 OpenSSH 클라이언트에 포함되어 있다. [테스트 키 생성](../../tests/fixtures/ssh-host-key.ts)
+TermRail과 FileRail의 SSH 단위·E2E 검사는 PATH의 OpenSSH `ssh-keygen`으로 일회성 Ed25519 호스트 키를 만든다. Windows에서는 OpenSSH 클라이언트에 포함되어 있다. [테스트 키 생성](../../tests/fixtures/ssh-host-key.ts)
 
 | 변경·확인 대상 | 실행할 검사 | 통과가 뜻하는 범위 |
 | --- | --- | --- |
@@ -20,6 +20,12 @@ TermRail 단위·E2E 검사는 PATH의 OpenSSH `ssh-keygen`으로 일회성 Ed25
 Windows 명령은 [배포 정책](../release/policy.md)과 [Windows 검증 기록](../release/windows-validation.md)을 먼저 읽는다.
 설치본 생성은 dirty checkout·기존 출력물을 거부한다. 출력은 보존·이동한 뒤 실행하며 강제로 덮어쓰지 않는다.
 검증용 다음 버전은 같은 코드·같은 DB 스키마의 fixture이며 새 기능이나 스키마 업그레이드의 검증이 아니다.
+
+## FileRail 전송과 메뉴 설정
+
+- `npm run test:unit -- filerail`은 일회성 로컬 폴더와 SFTP 서버에서 호스트 키 확인, 전송 중단, 파일 충돌과 폴더 병합을 검사한다. `npm run test:ui -- filerail menu-preferences`는 서버 등록, 경로 이동, 메뉴 순서 저장과 숨긴 경로 처리를 검사한다.
+- [FileRail Electron 테스트](../../tests/e2e/filerail.spec.ts)는 메인 창에서 SFTP 서버에 접속해 업로드·다운로드하고, 시스템 클립보드에 기록한 파일과 폴더를 붙여넣는다. 단독 실행은 `npm run build:test` 후 `npx playwright test --config playwright.config.mts tests/e2e/filerail.spec.ts` 순서다. 전체 앱 검사는 아래 절차를 사용한다.
+- Windows 탐색기 및 macOS Finder 인수에서는 실제 파일과 빈 하위 폴더를 함께 복사한 뒤 서버에 붙여넣고, 로컬 삭제 대상이 휴지통에 있는지 확인한다. 운영 장비는 SFTP가 활성화된 상태에서 연결한다.
 
 ## 문맥 조회와 저장소 검사
 

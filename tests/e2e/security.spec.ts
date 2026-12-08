@@ -8,6 +8,7 @@ test('renderer has no Node/raw IPC and malformed inputs never reach storage', as
     sharingKeys: Object.keys(window.timelineSharing!),
     nodeKeys: Object.keys(window.workrailNodeManagement!),
     postRailKeys: Object.keys(window.postRail!),
+    fileRailKeys: Object.keys(window.fileRail!),
     termWindowKeys: Object.keys(window.workrailTermWindow!),
   }))
   expect(shape.node).toBe('undefined')
@@ -16,6 +17,7 @@ test('renderer has no Node/raw IPC and malformed inputs never reach storage', as
   expect(shape.sharingKeys.sort()).toEqual(['switchRole','getDormantData','savePersonalHolidays','saveHolidays','getState','configureHost','setHosting','connect','confirmHost','approve','saveDevice','deleteDevice','revokeDevice','saveProject','saveReminder','sync','disconnect','acknowledgeSettings','setChangeNotifications','retryChangeNotifications','acknowledgeChange','onChange'].sort())
   expect(shape.nodeKeys.sort()).toEqual(['selectEnvironment','startEnvironment','cancelOperation','getState','refreshCatalog','installManager','install','use','removeStandalone','openMaintenance','openManagerFolder','openManagerRelease','onChange'].sort())
   expect(shape.postRailKeys.sort()).toEqual(['applyImport','cancelImport','chooseFile','clearConsole','consoleSince','exportLibrary','invalidDraft','read','state','mutate','logout','previewImport','start','stop','page','detail','onChange'].sort())
+  expect(shape.fileRailKeys.sort()).toEqual(['profiles','saveProfile','connect','disconnect','browse','create','rename','remove','copy','paste','transfer','resolveConflict','onConflict','onConflictClosed','onDisconnected'].sort())
   expect(shape.termWindowKeys.sort()).toEqual(['prepare','readPaste'])
   expect(await d.page.evaluate(() => window.workrailTermWindow!.readPaste(''))).toBeNull()
   const unconfirmed=await d.page.evaluate(()=>window.timelineSharing!.switchRole({role:'host',confirmed:false} as never))
@@ -44,10 +46,10 @@ test('renderer has no Node/raw IPC and malformed inputs never reach storage', as
   const child = await d.page.evaluate(() => {
     const frame = document.createElement('iframe')
     document.body.append(frame)
-    const child = frame.contentWindow as unknown as { simpleTimeline:unknown;timelineSharing:unknown;workrailNodeManagement:unknown;postRail:unknown }
-    return {timeline:typeof child.simpleTimeline,sharing:typeof child.timelineSharing,node:typeof child.workrailNodeManagement,postRail:typeof child.postRail}
+    const child = frame.contentWindow as unknown as { simpleTimeline:unknown;timelineSharing:unknown;workrailNodeManagement:unknown;postRail:unknown;fileRail:unknown }
+    return {timeline:typeof child.simpleTimeline,sharing:typeof child.timelineSharing,node:typeof child.workrailNodeManagement,postRail:typeof child.postRail,fileRail:typeof child.fileRail}
   })
-  expect(child).toEqual({timeline:'undefined',sharing:'undefined',node:'undefined',postRail:'undefined'})
+  expect(child).toEqual({timeline:'undefined',sharing:'undefined',node:'undefined',postRail:'undefined',fileRail:'undefined'})
   const old = d.page.url()
   const attempt = await d.app.evaluate(
     ({ BrowserWindow }) =>

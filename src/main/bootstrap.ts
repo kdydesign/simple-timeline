@@ -39,6 +39,7 @@ import { homedir } from 'node:os'
 import { SharingNetworkError } from './sharing/transport'
 import {createSharingService,type SharingTransport} from './sharing/service'
 import {registerPostRailIpc} from './postrail/ipc'
+import {registerFileRailIpc} from './filerail/ipc'
 import {registerDeviceRailIpc} from './devicerail/ipc'
 import {registerSharingIpc} from './sharing/ipc'
 import type {ProtectedSecrets} from './sharing/secrets'
@@ -214,6 +215,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   )
   const unregisterLocale = registerLocaleIpc(window, rendererUrl, language, () => installPending || appMutationBarrier.blocked(),
     () => { nodeMaintenance.updateLocale(); if (tray) updateSharingTray(tray, sharing?.getState()) })
+  const fileRailIpc = registerFileRailIpc(window, rendererUrl, profile, () => installPending || appMutationBarrier.blocked())
   const postRailIpc = registerPostRailIpc(window, rendererUrl, profile, () => installPending || appMutationBarrier.blocked())
   const termRailSsh = new TermRailSshService(join(profile, 'termrail-known-hosts.json'))
   const termRailIpc = registerTermRailSshIpc(termRailSsh,
@@ -226,9 +228,14 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     },
   )
   // A new renderer cannot own sessions opened by the previous document.
+  window.webContents.on('render-process-gone', fileRailIpc.resetDocument)
+  window.webContents.on('destroyed', fileRailIpc.resetDocument)
   window.webContents.on('render-process-gone', termRailIpc.disposeSessions)
   window.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) termRailIpc.disposeSessions()
+    if (details.isMainFrame && !details.isSameDocument) {
+      fileRailIpc.resetDocument()
+      termRailIpc.disposeSessions()
+    }
   })
   nodeIpc = registerNodeManagementIpc(window, rendererUrl, nodeManagement,nodeRouting)
   configureTaskbarDetails(window,{platform:process.platform,packaged:app.isPackaged,exePath:process.execPath,shellIconName:__WORKRAIL_SHELL_ICON_NAME__})
@@ -417,7 +424,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
       clearInterval(reminderTimer)
       deviceRailIpc.shutdown()
       updateNotifications?.dispose()
-      shutdown=Promise.all([postRailIpc.shutdown(),reminderEngine?.dispose(),sharedReminderEngine?.dispose(),publisher?.dispose(),sharing?.dispose()]).then(()=>{})
+      shutdown=Promise.all([fileRailIpc.shutdown(),postRailIpc.shutdown(),reminderEngine?.dispose(),sharedReminderEngine?.dispose(),publisher?.dispose(),sharing?.dispose()]).then(()=>{})
     }
     return shutdown
   }
@@ -474,6 +481,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   app.on('window-all-closed', () => { if (exiting) app.quit() })
   async function finishShutdown(){
     unregisterLocale()
+    fileRailIpc.dispose()
     deviceRailIpc.dispose()
     postRailIpc.dispose()
     termRailIpc.unregister()

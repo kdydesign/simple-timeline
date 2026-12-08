@@ -21,7 +21,7 @@ export function snapshot(): DeviceSnapshot {
     macroState: {},
   }
 }
-export function setup(value = snapshot()) {
+export function deviceBridge(value = snapshot()) {
   let listener = () => {}
   function entry(committed: RailDevice) {
     const health = value.health[committed.id] ?? {
@@ -62,6 +62,11 @@ export function setup(value = snapshot()) {
     trust: vi.fn(async () => {}), login: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),
   } satisfies DeviceRailApi
   window.deviceRail = api
+  return {api, changed: () => listener()}
+}
+
+export function setup(value = snapshot()) {
+  const bridge = deviceBridge(value)
   const open = vi.fn()
   const ssh = vi.fn()
   function Harness() {
@@ -69,6 +74,6 @@ export function setup(value = snapshot()) {
     return <><DeviceWidget rail={rail} onOpen={open} onOpenSsh={ssh}/><DeviceRail rail={rail} onOpenSsh={ssh}/></>
   }
   render(<Harness/>)
-  return { api, open, ssh, changed: () => listener() }
+  return { ...bridge, open, ssh }
 }
 afterEach(() => { delete window.deviceRail })

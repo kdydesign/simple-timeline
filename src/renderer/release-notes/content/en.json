@@ -1,4 +1,15 @@
 {
+  "2.0.0": {
+    "summary": "SFTP file transfers and customizable menus",
+    "menus": {
+      "settings": [
+        "Hide tools or change their order in the top menu from General settings. Home remains visible."
+      ],
+      "filerail": [
+        "Connect to multiple SFTP servers in a dual-pane explorer to upload and download files and merge folders."
+      ]
+    }
+  },
   "1.9.1": {
     "summary": "Faster catalog and environment checks in NodeRail",
     "menus": {

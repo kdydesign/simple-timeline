@@ -1,6 +1,7 @@
 import type { TimelineApi } from '../shared/api'
 declare global {
   interface Window {
+    fileRail?: import('../shared/filerail').FileRailApi
     workrailLocale?: import('../shared/locale-preference').LocaleApi
     workrailLocaleReader?: import('../shared/locale-preference').LocaleReader
     planTransfer?: import('../shared/planrail-transfer').PlanTransferApi

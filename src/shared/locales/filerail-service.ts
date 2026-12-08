@@ -1,0 +1,21 @@
+const messages: Record<string, readonly [string, string, string]> = {
+  "SFTP를 열 수 없습니다. 서버에서 SFTP가 켜져 있는지 확인하세요.": ["Cannot open SFTP. Check that SFTP is enabled on the server.", "SFTP を開始できません。サーバーで SFTP が有効か確認してください。", "无法打开 SFTP。请检查服务器是否已启用 SFTP。"],
+  "SFTP 로그인 폴더를 확인할 수 없습니다.": ["Cannot determine the SFTP login directory.", "SFTP のログインフォルダーを確認できません。", "无法确定 SFTP 登录目录。"],
+  "서버 호스트 키가 승인되지 않았습니다.": ["The server's host key was declined.", "サーバーのホスト鍵が承認されませんでした。", "服务器主机密钥未获批准。"],
+  "저장된 서버 목록을 읽을 수 없습니다.": ["Cannot read the saved servers.", "保存されたサーバー一覧を読み込めません。", "无法读取已保存的服务器列表。"],
+  "서버 목록을 저장할 수 없습니다.": ["Cannot save the server list.", "サーバー一覧を保存できません。", "无法保存服务器列表。"],
+  "같은 이름의 파일이나 폴더가 있습니다.": ["A file or folder with this name already exists.", "同じ名前のファイルまたはフォルダーが既にあります。", "已存在同名文件或文件夹。"],
+  "폴더 경로를 확인하세요.": ["Check the folder path.", "フォルダーのパスを確認してください。", "请检查文件夹路径。"],
+  "원본을 복원할 수 없습니다. 원본 보관 경로: {0}": ["Cannot restore the original file. The backup is at {0}.", "元のファイルを復元できません。バックアップは {0} にあります。", "无法恢复原文件。备份位于 {0}。"],
+  "파일 작업 요청을 확인하세요.": ["Check the file operation request.", "ファイル操作の内容を確認してください。", "请检查文件操作请求。"],
+  "진행 중인 파일 전송을 마친 뒤 다시 시도하세요.": ["Wait for the current transfer to finish, then try again.", "実行中のファイル転送が完了してから、もう一度お試しください。", "请等待当前文件传输完成后重试。"],
+  "복사할 파일이나 폴더를 다시 선택하세요.": ["Select the files or folders to copy again.", "コピーするファイルまたはフォルダーをもう一度選んでください。", "请重新选择要复制的文件或文件夹。"],
+  "파일 작업을 완료하지 못했습니다. 경로와 접근 권한을 확인하세요.": ["Could not complete the file operation. Check the path and permissions.", "ファイル操作を完了できませんでした。パスとアクセス権を確認してください。", "无法完成文件操作。请检查路径和访问权限。"],
+  "같은 종류의 파일만 덮어쓸 수 있습니다.": ["Only files of the same type can be overwritten.", "同じ種類のファイルのみ上書きできます。", "仅可覆盖同类型的文件。"],
+  "유효한 파일 또는 폴더 이름을 입력하세요.": ["Enter a valid file or folder name.", "有効なファイル名またはフォルダー名を入力してください。", "请输入有效的文件或文件夹名称。"],
+  "파일의 전체 경로를 확인하세요.": ["Check the full file path.", "ファイルの絶対パスを確認してください。", "请检查文件的完整路径。"],
+  "대상 폴더를 찾을 수 없습니다.": ["Cannot find the destination folder.", "コピー先のフォルダーが見つかりません。", "找不到目标文件夹。"],
+  "일반 파일과 폴더만 복사할 수 있습니다.": ["Only regular files and folders can be copied.", "通常のファイルとフォルダーのみコピーできます。", "仅可复制普通文件和文件夹。"],
+  "폴더를 자신의 하위 폴더로 복사할 수 없습니다.": ["Cannot copy a folder into one of its subfolders.", "フォルダーを自身のサブフォルダーにコピーできません。", "无法将文件夹复制到它自己的子文件夹。"],
+}
+export default messages

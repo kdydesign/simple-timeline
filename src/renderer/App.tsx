@@ -52,7 +52,8 @@ import {usePostRail} from './postrail/usePostRail'
 import { Home } from "./workrail/Home";
 import { NodeScreen } from "./workrail/NodeScreen";
 import { useEnvironmentPicker } from "./workrail/NodeEnvironment";
-import { ToolDock, type WorkRailTool } from "./workrail/ToolDock";
+import {readMenu, writeMenu, type MenuPreferences, type WorkRailTool} from "./workrail/menuPreferences";
+import { ToolDock } from "./workrail/ToolDock";
 import { useLocalWorkDate } from "./workrail/useLocalWorkDate";
 import { useNodeManagement } from "./workrail/useNodeManagement";
 import "./shadcn.css";
@@ -61,6 +62,7 @@ import "./flat-glass.css";
 import "./planrail.css";
 import "./forest-crystal.css";
 import "./workrail.css";
+const FileRail = lazy(() => import('./filerail/FileRail'))
 const DeviceRail = lazy(() => import('./devicerail/DeviceRail').then(({DeviceRail}) => ({default:DeviceRail})))
 const PostRail = lazy(() => import('./postrail/PostRail').then(({PostRail}) => ({default:PostRail})))
 const TermRail = lazy(() => import('./termrail/TermRail').then(({ TermRail }) => ({ default: TermRail })));
@@ -82,13 +84,25 @@ export function App({
   today?: Date;
   initialTool?: WorkRailTool;
 }) {
-  const [tool, setTool] = useState(initialTool);
-  const deviceRail = useDeviceRail(tool === 'home' || tool === 'devicerail')
+  const [menu, setMenu] = useState(readMenu);
+  const visible = (id: WorkRailTool) => !menu.hidden.includes(id);
+  const planVisible = visible('planrail');
+  const deviceVisible = visible('devicerail');
+  const postVisible = visible('postrail');
+  const sshVisible = visible('termrail');
+  const [tool, setTool] = useState<WorkRailTool>(() => visible(initialTool) ? initialTool : 'home');
+  function applyMenu(next: MenuPreferences) {
+    writeMenu(next);
+    setMenu(next);
+    if (next.hidden.includes(tool)) setTool('home');
+  }
+  const deviceRail = useDeviceRail((tool === 'home' && deviceVisible) || tool === 'devicerail')
   const [deviceSsh,setDeviceSsh] = useState<(Pick<RailDevice,'name'|'host'|'port'> & {requestId:string})|null>(null)
   const [postRailResult,setPostRailResult]=useState<PostRailResultTarget|null>(null);
-  const [openedPostRail, setOpenedPostRail] = useState(initialTool === 'postrail');
-  const postrail = usePostRail(tool === 'home' || openedPostRail);
-  const [openedTermRail, setOpenedTermRail] = useState(initialTool === 'termrail');
+  const [openedPostRail, setOpenedPostRail] = useState(tool === 'postrail');
+  const postrail = usePostRail((tool === 'home' && postVisible) || openedPostRail);
+  const [openedFileRail, setOpenedFileRail] = useState(tool === 'filerail');
+  const [openedTermRail, setOpenedTermRail] = useState(tool === 'termrail');
   const [runtimeVersion, setRuntimeVersion] = useState<string>();
   const planrailActive = tool === "planrail";
   const dockButton = useRef<HTMLButtonElement>(null);
@@ -100,7 +114,7 @@ export function App({
   const handledReminder = useRef<number|null>(null);
   const timeline = useTimeline(api),
     editor = useEditor();
-  const sharing = useSharing(timeline.reconcile,timeline.phase === 'ready');
+  const sharing = useSharing(timeline.reconcile,timeline.phase === 'ready',window.timelineSharing,planVisible);
   const [commonSettingsDirty,setCommonSettingsDirty]=useState(false);
   const [sharingSettingsDirty,setSharingSettingsDirty]=useState(false);
   const settingsDirty=commonSettingsDirty||sharingSettingsDirty;
@@ -173,7 +187,7 @@ export function App({
   const updates=useUpdateGuard({known:(timeline.phase==='ready'||timeline.phase==='saving')&&!sharing.writeOutcomeUnknown,dirty:hasUnsavedInput,saving});
   const settingsVisible=!!sharing.state&&!!sharing.api&&sharing.settingsOpen&&!quickReminder&&!confirmation&&!dayModalOpen&&timeline.mutation!=='pending'&&timeline.phase!=='saving'&&!saveShieldActive;
   const helpSection: HelpSection = settingsVisible ? (sharing.settingsRoute==="common"?"settings":"planrail") : tool === "node" ? "noderail" : tool;
-  const openSharingSettings = sharing.state&&sharing.api?()=>sharing.openSettings('sharing'):undefined;
+  const openSharingSettings = planVisible&&sharing.state&&sharing.api?()=>sharing.openSettings('sharing'):undefined;
   const openHelp = useCallback(() => { void window.timelineWindow?.command("help", helpSection); }, [helpSection]);
   useEffect(() => {
     const handleHelp = (event: KeyboardEvent) => {
@@ -187,13 +201,14 @@ export function App({
   const dockBlocked = updates.frozen || saveShieldActive || timeline.phase === 'saving'
     || settingsVisible || !!quickReminder || !!confirmation || dayModalOpen;
   const selectTool = (next: WorkRailTool) => {
-    if (dockBlocked) return;
+    if (dockBlocked || !visible(next)) return;
+    if (next === 'filerail') setOpenedFileRail(true);
     if (next === 'postrail') setOpenedPostRail(true);
     if (next === 'termrail') setOpenedTermRail(true);
     setTool(next);
   };
   const openDeviceSsh = (device:RailDevice) => {
-    if (dockBlocked) return
+    if (dockBlocked || !sshVisible) return
     setDeviceSsh({requestId:crypto.randomUUID(),name:device.name,host:device.host,port:device.port})
     selectTool('termrail')
   }
@@ -544,7 +559,13 @@ export function App({
     || settingsDirty || quickDirty || !!model?.saved;
   useEffect(()=>{
     const target=reminders.openRequest;
-    if(!target||handledReminder.current===target.token||notificationBlocked)return;
+    if(!target||handledReminder.current===target.token)return;
+    if(!planVisible){
+      handledReminder.current=target.token;
+      void reminders.acknowledge(target.token);
+      return;
+    }
+    if(notificationBlocked)return;
     let cancelled=false;
     void api.getSnapshot().then(result=>{
       if(cancelled)return;
@@ -557,13 +578,19 @@ export function App({
       request(caller=>{setFilter('all');navigateDate(schedule.startDate);editor.openSchedule(monthOf(schedule.startDate),schedule.projectId,schedule,caller)});
     }).catch(()=>{if(!cancelled){setTool('planrail');setFormError({code:'IPC_UNAVAILABLE',message:tr("알림의 일정을 조회하지 못했습니다. 다시 조회해 주세요.")})}});
     return()=>{cancelled=true};
-  },[reminders.openRequest,notificationBlocked,editor.dirty,api]);
+  },[reminders.openRequest,notificationBlocked,planVisible,editor.dirty,api]);
   const changeNotifications=sharing.state?.changeNotifications;
   const changeDraftKey=JSON.stringify(model?{session:model.session,draft:model.kind==='schedule'&&model.sharing==='member'?model.draft.reminder:model.draft}:null);
   const changeNavigationBlocked=notificationBlocked;
   useEffect(()=>{
     const open=changeNotifications?.openRequest;
-    if(!open||handledChange.current===open.token||changeNavigationBlocked||!sharing.api)return;
+    if(!open||handledChange.current===open.token||!sharing.api)return;
+    if(!planVisible){
+      handledChange.current=open.token;
+      void sharing.api.acknowledgeChange({token:open.token}).catch(()=>{});
+      return;
+    }
+    if(changeNavigationBlocked)return;
     // Dialogs restore focus on their closing frame before navigation takes over.
     const frame=requestAnimationFrame(()=>{
       handledChange.current=open.token;
@@ -572,9 +599,11 @@ export function App({
       request(caller=>setChangeToOpen({target:open.target,caller,draftKey:changeDraftKey}));
     });
     return()=>cancelAnimationFrame(frame);
-  },[changeNotifications?.openRequest,changeNavigationBlocked,editor.dirty,changeDraftKey,sharing.api]);
+  },[changeNotifications?.openRequest,changeNavigationBlocked,planVisible,editor.dirty,changeDraftKey,sharing.api]);
   useEffect(()=>{
-    if(!changeToOpen||changeNavigationBlocked)return;
+    if(!changeToOpen)return;
+    if(!planVisible){setChangeToOpen(null);return;}
+    if(changeNavigationBlocked)return;
     // The confirmation authorizes only the draft that was shown to the user.
     if(changeNotifications?.enabled===false||(editor.dirty&&changeDraftKey!==changeToOpen.draftKey)){setChangeToOpen(null);return;}
     let cancelled=false;
@@ -608,7 +637,7 @@ export function App({
       }
     })().catch(()=>{if(!cancelled){setChangeToOpen(null);setFormError({code:'IPC_UNAVAILABLE',message:tr("공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.")});}});
     return()=>{cancelled=true;};
-  },[changeToOpen,changeNavigationBlocked,changeNotifications?.enabled,sharing.state?.role,sharing.state?.status,changeDraftKey,editor.dirty,api,timeline.reconcile,timeline.reconcileSnapshot,mode,preferences.collapsed]);
+  },[changeToOpen,changeNavigationBlocked,planVisible,changeNotifications?.enabled,sharing.state?.role,sharing.state?.status,changeDraftKey,editor.dirty,api,timeline.reconcile,timeline.reconcileSnapshot,mode,preferences.collapsed]);
   useEffect(()=>{
     if(!planrailActive||!projectToReveal||model||confirmation||sharing.settingsOpen||quickReminder)return;
     const frame=requestAnimationFrame(()=>{
@@ -672,7 +701,7 @@ export function App({
         dockButton.current?.focus();
       }}>
       <div className="workrail-dock-seat">
-        <ToolDock current={tool} blocked={dockBlocked} onSelect={selectTool} activeButton={dockButton}/>
+        <ToolDock menu={menu} current={tool} blocked={dockBlocked} onSelect={selectTool} activeButton={dockButton}/>
       </div>
       <div className="workrail-tools">
       <div className="workrail-plan" aria-hidden={!planrailActive || undefined} inert={!planrailActive}>
@@ -815,7 +844,10 @@ export function App({
       {warning&&<div className="toast warning-toast" role="alert">{warning.message}</div>}
       <div className="toast" hidden={!!warning} role="status" aria-live="polite">{timeline.phase === "ready" && !timeline.error && !formError ? notice : ""}</div>
       </div>
-      {tool === "home" && <Home deviceWidget={<DeviceWidget rail={deviceRail} onOpenSsh={openDeviceSsh} onOpen={()=>selectTool('devicerail')}/>} postrail={postrail} onPostRail={()=>selectTool("postrail")}
+      {tool === "home" && <Home showPlan={planVisible} showNode={visible('node')}
+        deviceWidget={deviceVisible && <DeviceWidget rail={deviceRail} onOpenSsh={sshVisible ? openDeviceSsh : undefined}
+          onOpen={()=>selectTool('devicerail')}/>}
+        postrail={postVisible ? postrail : undefined} onPostRail={()=>selectTool("postrail")}
         onPostRailResult={target=>{if(!dockBlocked){setPostRailResult(target);selectTool("postrail")}}} date={workDate} snapshot={timeline.snapshot} phase={timeline.phase} timelineError={timeline.error}
         sharing={sharing.state} sharingError={sharing.error} node={node} version={runtimeVersion} onRefresh={() => void timeline.refresh()}
         onEnvironment={environmentPicker.openPicker} onSettings={openSharingSettings}
@@ -838,8 +870,11 @@ export function App({
         <PostRail postrail={postrail} active={tool === "postrail"} onDirtyChange={setPostRailDirty} resultTarget={postRailResult} onResultOpened={()=>setPostRailResult(null)}/>
       </Suspense>}
       {tool === 'devicerail' && <Suspense fallback={<div role="status">{tr("DeviceRail 여는 중…")}</div>}>
-        <DeviceRail rail={deviceRail} onOpenSsh={openDeviceSsh}/>
+        <DeviceRail rail={deviceRail} onOpenSsh={sshVisible ? openDeviceSsh : undefined}/>
       </Suspense>}
+      {openedFileRail && <div className="workrail-file-seat" hidden={tool !== 'filerail'} inert={tool !== 'filerail'}>
+        <Suspense fallback={<div role="status">{tr('FileRail 여는 중…')}</div>}><FileRail active={tool === 'filerail'}/></Suspense>
+      </div>}
       {openedTermRail && <Suspense fallback={tool === "termrail" ? <div role="status">{tr("TermRail 여는 중…")}</div> : null}>
         <TermRail active={tool === "termrail"} deviceTarget={deviceSsh} onDeviceOpened={()=>setDeviceSsh(null)} />
       </Suspense>}
@@ -851,7 +886,7 @@ export function App({
           notice={setNotice} report={message=>setWarning({message})}
           apply={(token,ids)=>timeline.mutateExternal(()=>window.planTransfer!.applyImport(token,ids))}/>}/>}
       {settingsVisible&&sharing.state&&sharing.api&&<>
-        {sharing.settingsRoute!=='sharing'&&<CommonSettings state={sharing.state} api={sharing.api} busy={sharing.busy}
+        {sharing.settingsRoute!=='sharing'&&<CommonSettings menu={menu} onApplyMenu={applyMenu} state={sharing.state} api={sharing.api} busy={sharing.busy}
           error={sharing.error} run={sharing.run} onClose={sharing.closeSettings} onHelp={openHelp} onGuard={setCommonSettingsDirty}/>}
         {sharing.settingsRoute!=='common'&&<SharingSettings externalDirty={editor.dirty||commonSettingsDirty} request={sharing.settingsRequest}
           state={sharing.state} api={sharing.api} busy={sharing.busy} error={sharing.error} projects={timeline.snapshot?.projects??[]}

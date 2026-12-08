@@ -25,7 +25,9 @@ function homeDate(date: string, options: Intl.DateTimeFormatOptions) {
 const headingDate = {year:'numeric', month:'long', day:'numeric', weekday:'long'} as const
 const scheduleDate = {month:'short', day:'numeric'} as const
 
-export function Home({ date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
+export function Home({ showPlan = true, showNode = true, date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
+  showPlan?: boolean
+  showNode?: boolean
   date: string
   snapshot: TimelineSnapshot | null
   phase: TimelinePhase
@@ -70,7 +72,7 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
         <time dateTime={date}>{homeDate(date, headingDate)}</time>
       </div>
       <div className="workrail-home-grid">
-        <section className="workrail-surface workrail-today" aria-labelledby="workrail-today-heading">
+        {showPlan && <section className="workrail-surface workrail-today" aria-labelledby="workrail-today-heading">
           <header className="workrail-card-heading">
             <h3 id="workrail-today-heading"><CalendarDays aria-hidden="true" size={18} />{tr("오늘의 일정")}</h3>
           </header>
@@ -109,8 +111,8 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
           {phase === 'ready' && today.length === 0 && <p className="workrail-muted">{tr("오늘의 일정이 없습니다.")}</p>}
           {today.length > maxSchedules && <p className="workrail-muted">{tr("오늘 일정 {0}개 중 처음 {1}개를 표시합니다.", today.length, maxSchedules)}</p>}
           <button type="button" className="workrail-control workrail-primary workrail-home-plan-link" onClick={onPlanrail}>{tr("PlanRail에서 전체 일정 보기")}</button>
-        </section>
-        <section className="workrail-surface workrail-home-node" aria-labelledby="workrail-home-node-heading">
+        </section>}
+        {showNode && <section className="workrail-surface workrail-home-node" aria-labelledby="workrail-home-node-heading">
           <header className="workrail-card-heading">
             <h3 id="workrail-home-node-heading">{tr("내 개발 환경")}</h3>
             <ManagerFolderButton node={node} />
@@ -140,10 +142,10 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
             </>
           )}
           <button type="button" className="workrail-control workrail-primary workrail-home-node-link" onClick={() => onNode('overview')}>{tr("NodeRail 열기")}</button>
-        </section>
+        </section>}
         <div className="workrail-home-summaries">
-          <SharingWidget onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />
-          <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode} />
+          {showPlan && <SharingWidget onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />}
+          {showNode && <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode} />}
           {postrail && onPostRail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult} />}
           {deviceWidget}
         </div>

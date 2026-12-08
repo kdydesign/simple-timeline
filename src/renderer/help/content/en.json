@@ -5,7 +5,7 @@
     "steps": [
       {
         "title": "Choose a tool",
-        "text": "Use PlanRail for schedules and sharing, NodeRail for Node versions, TermRail for SSH, PostRail for HTTP requests and DeviceRail for device status."
+        "text": "Use PlanRail for schedules and sharing, NodeRail for Node versions, TermRail for SSH, PostRail for HTTP requests and DeviceRail for device status. Use FileRail for SFTP file transfers."
       },
       {
         "title": "Switch tools",
@@ -1329,5 +1329,55 @@
       }
     ],
     "note": "Use retry for known delivery failures from today. Unknown deliveries are not resent, to avoid duplicates. DeviceRail alerts are configured per SSH check or service."
+  },
+  "file-servers": {
+    "title": "Register and connect to an SFTP server",
+    "intro": "Your computer is on the left and the selected server is on the right. Each tab has its own connection and folders.",
+    "steps": [
+      {
+        "title": "Add a server",
+        "text": "Enter a name, host, port and username. Expand Starting folders to choose the local and remote folders to open."
+      },
+      {
+        "title": "Connect",
+        "text": "Save registers the profile. To connect now, enter the password and choose Save and connect. On first connection, compare the host key fingerprint with the one from your server administrator. Enter the password again for each new connection."
+      },
+      {
+        "title": "If the connection fails",
+        "text": "Check that SFTP is enabled on the device and verify the port and account before reconnecting. A server may permit SSH terminals and restrict file transfer separately."
+      }
+    ]
+  },
+  "file-transfers": {
+    "title": "Transfer files and merge folders",
+    "intro": "Check both paths before choosing source files and a destination folder.",
+    "steps": [
+      {
+        "title": "Copy and paste",
+        "text": "Copy locally and paste on the server to upload. Reverse the direction to download. You can also paste files copied from File Explorer or Finder."
+      },
+      {
+        "title": "Handle conflicts",
+        "text": "Folders with matching names merge and files found only in the destination remain. For a matching file, choose overwrite, copy under another name or skip."
+      },
+      {
+        "title": "Create, rename and delete",
+        "text": "Use the destination toolbar to create a folder or an empty file. Rename or delete items in the file list. Check the path before confirming permanent deletion on the server."
+      }
+    ]
+  },
+  "menu-preferences": {
+    "title": "Choose and reorder tools",
+    "intro": "Customize the top menu on this device under General settings → Menus.",
+    "steps": [
+      {
+        "title": "Hide a tool",
+        "text": "Turn off a tool and apply to hide its menu, Home widgets and shortcuts for opening it. Ongoing work and notifications continue. Home is always visible."
+      },
+      {
+        "title": "Move a tool",
+        "text": "Drag a row or use the up and down buttons, then apply. Higher rows appear further left. Show all restores visibility and Default order restores the arrangement."
+      }
+    ]
   }
 }

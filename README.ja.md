@@ -9,12 +9,12 @@
 
 <h3 align="center">チームの予定、開発環境、テスト機器をひとつにまとめたデスクトップツールキット</h3>
 
-<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard、Schedule Manager、Node Version Manager、SSH Terminal、API Testing Tool、Device Status から中央の Work に矢印が集まる図。"></p>
+<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="1 つのワークスペースで扱うスケジュール、Node.js バージョン、SSH 接続、API リクエスト、機器状態の例。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.1"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.0.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -33,6 +33,7 @@
 | **TermRail** | SSH セッションを並べて表示できます。レイアウトを保存すれば、同じサーバーの組み合わせをまとめて開けます。 |
 | **PostRail** | REST リクエストを保存し、環境を選んで応答を確認できます。POST を繰り返すときは送信ごとに値を変えられます。 |
 | **DeviceRail** | SSH と個々の HTTP(S)・TCP サービスを別々に確認し、ターミナルを開いたり、保存した機器用マクロを実行したりできます。 |
+| **FileRail** | パソコンと SFTP サーバーの間でファイルやフォルダーをコピーし、サーバーごとの接続をタブで管理します。 |
 
 <a id="install-windows"></a>
 
@@ -52,6 +53,10 @@
 
 **共通設定 → 言語 → 表示言語** で、日本語、英語、韓国語、中国語（簡体字）から選べます。
 
+**共通設定 → メニュー** で使うツールを選び、ドラッグまたは上下のボタンで並べ替えて適用します。設定はこの端末に保存され、Home は常に左端に表示されます。
+
+**FileRail** でサーバーを追加し、ホスト、ポート（通常は 22）、ユーザー名、パスワードを入力して保存・接続します。左側でファイルをコピーして右側に貼り付けるとアップロード、逆方向ならダウンロードできます。
+
 まず **PlanRail** でプロジェクトを作成し、最初の予定を追加しましょう。**Home** で今日の予定を確認できます。
 
 チームの予定に参加するには、**PlanRail** の下部にある **共有設定 → メンバーとして接続** を開きます。ホストのアドレスを入力し、両方の PC に表示されたフィンガープリントが一致することを確認して、ホストに接続の承認を依頼してください。アプリの更新を受け取る配布元は **共通設定 → 更新の配布** で指定します。[チームへの接続手順（韓国語）](docs/release/user-guide.md#사내-lan-공유-060) · [チームでの更新手順（韓国語）](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
@@ -60,7 +65,7 @@
 
 ## WorkRail の構成図
 
-[構成図](docs/architecture/1.8.3/runtime.png)で、6 つのツールのつながりを確認できます。[メニュー別の構成図（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)を展開し、`WorkRail-menu-atlas.html` を開くと、各ツールの構成と動作の流れをたどれます。図は WorkRail 1.8.3 時点のもので、韓国語で記載されています。
+7 つのメニューの構成と、FileRail で接続して同名ファイルを処理するまでの流れを確認できます。図は韓国語です。 [Electron の実行構成](docs/architecture/2.0.0/runtime.svg) · [メニュー構成図](docs/architecture/2.0.0/workrail.svg) · [FileRail の転送フロー](docs/architecture/2.0.0/filerail.svg) · [対話型の構成図（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
 
 ## ライセンス
 

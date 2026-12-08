@@ -9,7 +9,7 @@ it('limits the contents to the selected menu and opens a global search result fr
  await screen.findByRole('heading',{name:'SSH 서버 연결과 터미널 배치'})
  const toc=within(screen.getByRole('navigation',{name:'도움말 목차'}))
  const menus=within(screen.getByRole('navigation',{name:'도움말 메뉴'}))
- expect(menus.getAllByRole('button').map(b=>b.textContent)).toEqual(['공통','Home','PlanRail','NodeRail','TermRail','PostRail','DeviceRail'])
+ expect(menus.getAllByRole('button').map(b=>b.textContent)).toEqual(['공통','Home','PlanRail','NodeRail','TermRail','PostRail','DeviceRail','FileRail'])
  expect(menus.getByRole('button',{name:'TermRail',pressed:true})).toBeVisible()
  expect(toc.getByRole('button',{name:'서버에 시작 파일 등록하기'})).toBeVisible()
  expect(toc.queryByRole('button',{name:'도움말 검색과 화면 확대'})).toBeNull()

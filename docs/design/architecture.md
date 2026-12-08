@@ -6,6 +6,18 @@
 업무 API·저장 권한은 유지하며 검증 근거와 미구현 차이는 별도로 표시한다.
 [도메인 규칙](domain-rules.md)을 유지하며 저장 상세는 [저장 설계](storage.md)에 둔다.
 
+## FileRail과 메뉴 설정 (2.0.0)
+
+[Electron 실행 구조](../architecture/2.0.0/runtime.svg)는 화면과 권한 경계를, [메뉴 구조도](../architecture/2.0.0/workrail.svg)는 일곱 메뉴의 표시와 진입 경로를, [FileRail 흐름도](../architecture/2.0.0/filerail.svg)는 서버 등록부터 파일 이름 충돌 처리까지를 보여 준다. Archify 도식은 기존 Electron 계약과 [FileRail 승인 설계](../superpowers/specs/2026-12-08-filerail.md)와 [메뉴 설계](workrail-menu-preferences-200.md)를 기준으로 작성했다. [대화형 구조도 ZIP](../architecture/2.0.0/WorkRail-architecture.zip)을 풀고 `runtime.html`을 열면 React 화면에서 메뉴 구조로, FileRail에서 전송 흐름으로 이동할 수 있다.
+
+| 구성 요소 | 책임 |
+| --- | --- |
+| React 화면 | FileRail은 탭별 탐색 경로와 목록, 선택 상태를 관리한다. 파일 작업에는 [전용 preload](../../src/preload/filerail.ts)의 고정 메서드를 호출한다. 화면에 전달하는 값과 이벤트는 [공유 타입](../../src/shared/filerail.ts)에 정의한다. |
+| Electron main | [FileRail IPC](../../src/main/filerail/ipc.ts)는 메인 창의 최상위 프레임과 URL, 명령과 인자를 검사한다. [탐색 범위](../../src/main/filerail/scope.ts)는 조회한 폴더와 항목에 후속 작업을 연결한다. 운영체제 클립보드와 휴지통도 main에서 접근한다. |
+| 프로필과 연결 | [프로필](../../src/main/filerail/profiles.ts)은 서버 이름·접속 주소·사용자 이름·선택 시작 폴더를 저장한다. [SSH 세션](../../src/main/filerail/sessions.ts)은 탭별로 연결하며 새 키 또는 바뀐 키를 네이티브 확인창에서 승인한 뒤 비밀번호 인증을 진행한다. 비밀번호는 해당 연결에만 사용한다. |
+| 파일 전송 | [전송기](../../src/main/filerail/transfer.ts)는 원본·대상 파일시스템 어댑터 사이에서 파일을 스트리밍한다. 같은 이름의 디렉터리는 하위 항목을 병합한다. 파일 충돌은 요청 ID에 연결된 선택을 받아 처리하며 덮어쓰기는 일반 파일끼리 허용한다. 폴더 복사 중 오류가 발생하면 앞서 완료한 항목은 대상에 남을 수 있다. |
+| 메뉴 설정 | [설정 저장](../../src/renderer/workrail/menuPreferences.ts)은 이 기기의 renderer 저장소에서 순서와 숨긴 항목을 함께 읽는다. [설정 화면](../../src/renderer/components/MenuSettings.tsx)은 적용 전 초안을 관리한다. [앱](../../src/renderer/App.tsx)은 상단 메뉴, Home 위젯, 도구 간 진입과 알림 이동에 적용하며 이미 열린 FileRail은 숨겨도 마운트를 유지한다. |
+
 ## 목적과 범위
 
 Windows 개인용 오프라인 일정 앱에서 화면과 저장 권한을 분리하고,

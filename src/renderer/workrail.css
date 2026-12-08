@@ -808,3 +808,19 @@
 .settings-language label { font-weight: 600; }
 .settings-language p { margin: 0; }
 .settings-language select { color: inherit; background: var(--panel, #242729); border: 1px solid var(--border, #62676b); border-radius: 5px; padding: .5rem; width: min(100%, 20rem); color-scheme: dark; }
+
+.workrail-file-seat { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+.workrail-file-seat:not([hidden]) { display: flex; flex-direction: column; }
+.workrail-file-seat > main { flex: 1; min-height: 0; }
+.workrail-dock-seat { overflow-x: auto; }
+.workrail-dock .workrail-control { flex: none; }
+.workrail-home-grid:not(:has(.workrail-home-node)):has(.workrail-today) > .workrail-today,
+.workrail-home-grid:not(:has(.workrail-today)):has(.workrail-home-node) > .workrail-home-node { grid-column: 1 / -1; }
+@media (min-width: 1160px) {
+  .workrail-home-summaries:not(:has(> :nth-child(4))) {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+.workrail-home-summaries:empty { display: none; }

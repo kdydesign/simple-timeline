@@ -9,12 +9,12 @@
 
 <h3 align="center">在同一个桌面工具箱中管理团队日程、开发环境和测试设备</h3>
 
-<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard、Schedule Manager、Node Version Manager、SSH Terminal、API Testing Tool 和 Device Status 各自指向中央的 Work。"></p>
+<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="同一工作区内的部分工作示例，包括日程、Node.js 版本、SSH 会话、API 请求和设备状态。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.1"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.0.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -33,6 +33,7 @@
 | **TermRail** | 并排打开多个 SSH 会话，保存布局，下次一次打开同一组服务器。 |
 | **PostRail** | 保存 REST 请求，选择环境并检查响应。重复发送 POST 时可为每次请求使用不同的值。 |
 | **DeviceRail** | 分别检查 SSH 及各项 HTTP(S) 或 TCP 服务，打开终端或运行已保存的设备宏。 |
+| **FileRail** | 在本机和 SFTP 服务器之间复制文件或文件夹，在独立标签页中管理各个服务器连接。 |
 
 <a id="install-windows"></a>
 
@@ -52,6 +53,10 @@
 
 在 **通用设置 → 语言 → 显示语言** 中，可以选择简体中文、英语、日语或韩语。
 
+在**通用设置 → 菜单**中选择要显示的工具。拖动手柄或使用上下按钮调整顺序，然后应用到本机。Home 始终显示在最左侧。
+
+在 **FileRail** 中添加服务器，输入主机地址、端口（通常为 22）、用户名和密码，然后保存并连接。从左侧复制文件并粘贴到右侧即可上传，反向操作即可下载。
+
 先在 **PlanRail** 中创建项目并添加第一条日程，再打开 **Home** 查看今天的安排。
 
 要加入团队日程，请在 **PlanRail** 底部打开 **共享设置 → 以成员身份连接**。输入主机地址，核对两台电脑上显示的指纹，然后请主机用户批准连接。要指定团队获取应用更新的来源，请打开 **通用设置 → 更新分发**。[加入团队（韩文）](docs/release/user-guide.md#사내-lan-공유-060) · [团队更新指南（韩文）](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
@@ -60,7 +65,7 @@
 
 ## WorkRail 架构图
 
-通过[架构图](docs/architecture/1.8.3/runtime.png)了解六个工具如何协同工作。下载[各菜单架构图（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)，解压后打开 `WorkRail-menu-atlas.html`，即可查看每个工具的组成和运行流程。图中展示的是 WorkRail 1.8.3，使用韩文标注。
+查看七个菜单的结构，以及 FileRail 从连接服务器到处理同名文件的流程。图中使用韩文。 [Electron 运行架构](docs/architecture/2.0.0/runtime.svg) · [菜单结构图](docs/architecture/2.0.0/workrail.svg) · [FileRail 传输流程](docs/architecture/2.0.0/filerail.svg) · [交互式结构图（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
 
 ## 许可证
 

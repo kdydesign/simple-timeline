@@ -9,12 +9,12 @@
 
 <h3 align="center">팀 일정과 개발 환경, 테스트 장비를 한곳에서 관리하는 데스크톱 툴킷</h3>
 
-<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard, Schedule Manager, Node Version Manager, SSH Terminal, API Testing Tool, Device Status에서 나온 화살표가 중앙의 Work로 모이는 그림."></p>
+<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="한 작업 공간에서 다루는 일정, Node.js 버전, SSH 세션, API 요청과 장비 상태의 예시."></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.1"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.0.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -33,6 +33,7 @@
 | **TermRail** | 여러 SSH 세션을 나란히 열고 자주 쓰는 서버 조합과 화면 배치를 저장 |
 | **PostRail** | REST 요청을 저장하고 환경별로 응답을 확인하거나, 회차별로 값을 바꿔 POST 반복 전송 |
 | **DeviceRail** | 장비의 SSH와 각 HTTP(S)·TCP 서비스를 따로 확인하고, 터미널을 열거나 저장한 매크로 실행 |
+| **FileRail** | 내 컴퓨터와 SFTP 서버 사이에서 파일·폴더를 복사하고 여러 서버 연결을 각각의 탭에서 관리 |
 
 <a id="install-windows"></a>
 
@@ -52,6 +53,10 @@
 
 **공통 설정 → 언어 → 표시 언어**에서 한국어, 영어, 일본어, 중국어 간체 중 원하는 언어를 선택하세요.
 
+**공통 설정 → 메뉴**에서 사용할 도구를 고르세요. 손잡이를 끌거나 위·아래 버튼으로 순서를 바꾸고 **적용**을 누르면 이 기기에 저장됩니다. Home은 맨 왼쪽에 표시됩니다.
+
+**FileRail**에서 서버를 추가하고 호스트, 포트(보통 22), 사용자 이름과 비밀번호를 입력한 뒤 **저장 후 연결**을 누르세요. 왼쪽에서 파일을 복사해 오른쪽에 붙여넣으면 업로드되고, 반대로 하면 다운로드됩니다.
+
 **PlanRail**에서 프로젝트를 만들고 첫 일정을 추가해 보세요. **Home**에서 오늘 진행할 일정을 확인할 수 있습니다.
 
 팀 일정에 참여하려면 **PlanRail** 하단에서 **공유 설정 → 멤버로 연결**을 여세요. 호스트 주소를 입력하고 두 PC에 표시된 지문이 같은지 확인한 뒤 호스트에게 연결 승인을 요청하세요. 팀에서 앱 업데이트를 받을 배포 PC는 **공통 설정 → 업데이트 배포**에서 지정합니다. [팀 연결 절차](docs/release/user-guide.md#사내-lan-공유-060) · [팀 업데이트 안내](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
@@ -60,7 +65,7 @@
 
 ## WorkRail 구조도
 
-[구조도](docs/architecture/1.8.3/runtime.png)에서 여섯 도구가 어떻게 연결되는지 확인하세요. [메뉴별 구조도 ZIP](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip)을 풀고 `WorkRail-menu-atlas.html`을 열면 각 도구의 구성과 동작 흐름을 살펴볼 수 있습니다. 구조도는 WorkRail 1.8.3 기준입니다.
+일곱 메뉴의 구성과 FileRail에서 서버에 연결해 이름 충돌을 처리하는 과정을 볼 수 있습니다. [Electron 실행 구조](docs/architecture/2.0.0/runtime.svg) · [메뉴 구조도](docs/architecture/2.0.0/workrail.svg) · [FileRail 전송 흐름](docs/architecture/2.0.0/filerail.svg) · [대화형 구조도 ZIP](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
 
 ## 라이선스
 

@@ -1,5 +1,7 @@
 # 진행 상태
 
+2026-12-08 **WorkRail 2.0.0 · FileRail과 메뉴 설정.** 서버별 SFTP 탐색·전송과 이 기기의 도구 표시·정렬을 추가했다. Home은 첫 번째에 표시한다. [사용 안내](../release/user-guide.md#filerail로-파일-전송하기) · [구현 경계와 구조도](../design/architecture.md#filerail과-메뉴-설정-200) · [구현 계획](../superpowers/plans/2026-12-08-filerail-200.md)
+
 2026-12-08 **WorkRail 1.9.1 · NodeRail 조회 성능.** 같은 환경의 최근 배포 목록을 다시 사용하고 짧은 창 전환에서 로컬 검사를 줄였다. 수동 조회와 설치·전환 시 검사는 그대로 실행한다. [검증 조건과 결과](../harness/validation.md#noderail-191-재조회-개선)
 
 2026-12-08 **WorkRail 1.9.0 · 네 언어와 Apple Silicon Mac.** 공통 설정에서 언어를 적용하고, Mac에서 Node 관리와 팀 업데이트 배포·수신을 사용할 수 있다. [구현과 검증 범위](../implementation/2026-12-08-locales-macos.md) · [설치·사용 안내](../release/user-guide.md#190-표시-언어와-mac-설치)

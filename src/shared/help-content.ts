@@ -1,5 +1,6 @@
 import { nodeArticles } from './help-node.ts'
 import { homeTasks } from './help-home.ts'
+import { fileAndMenuArticles } from './help-filerail.ts'
 import { deviceTasks } from './help-device.ts'
 import { postTermHelpArticles } from './help-post-term.ts'
 import type {HelpSection,HelpTopicId} from './help'
@@ -325,7 +326,7 @@ const coreHelpArticles:HelpArticle[]=[
 ]
 export const helpArticles:HelpArticle[]=[
  {id:'workrail-start',menu:'settings',section:'시작하기',title:'WorkRail 시작과 메뉴 이동',intro:'WorkRail을 실행하면 Home에서 오늘의 일정과 내 PC의 개발 환경을 볼 수 있습니다. Windows 로그인 때 트레이에서 시작한 경우 트레이 메뉴에서 열기를 누르세요.',steps:[
-  {title:'할 일에 맞는 도구를 엽니다',text:'상단의 PlanRail에서 일정과 사내 공유를 관리하고, NodeRail에서 Node 버전을 설치하거나 전환합니다. TermRail에서는 SSH 서버에 연결하고 PostRail에서는 HTTP 요청을 보냅니다. DeviceRail에서는 등록한 장비의 접속 상태를 확인합니다. 상단의 Home으로 돌아가면 각 작업의 현황을 볼 수 있습니다.'},
+  {title:'할 일에 맞는 도구를 엽니다',text:'상단의 PlanRail에서 일정과 사내 공유를 관리하고, NodeRail에서 Node 버전을 설치하거나 전환합니다. TermRail에서는 SSH 서버에 연결하고 PostRail에서는 HTTP 요청을 보냅니다. DeviceRail에서는 등록한 장비의 접속 상태를 확인합니다. FileRail에서 SFTP 파일을 전송합니다. 상단의 Home으로 돌아가면 각 작업의 현황을 볼 수 있습니다.'},
   {title:'메뉴 사이를 이동합니다',text:'상단의 도구 이름을 누르세요. 키보드로는 F6을 눌러 현재 도구의 메뉴 버튼으로 이동한 뒤 Tab과 Enter로 다른 도구를 열 수 있습니다. 메뉴를 옮겨도 PlanRail의 편집 입력과 날짜·화면 위치가 유지됩니다.'},
   {title:'설정과 도움말을 엽니다',text:'제목 표시줄 오른쪽의 톱니바퀴로 표시 언어, 업데이트 배포와 휴일을 관리합니다. 일정 공유는 PlanRail 하단의 공유 설정에서 관리합니다. 물음표나 F1은 현재 화면의 도움말을 엽니다. 문서 아이콘을 누르면 버전별 릴리즈노트를 읽을 수 있습니다.'},
  ],related:['workrail-home','settings','window-tray','notifications-mute','help-reading']},
@@ -359,6 +360,7 @@ export const helpArticles:HelpArticle[]=[
   ], related:['device-register','device-alerts','device-favorites','device-ssh','device-macros','device-transfer'],
  },
  ...deviceTasks,
+ ...fileAndMenuArticles,
  {
   id:'device-ssh', menu:'devicerail', section:'기본 사용법', title:'장비를 TermRail에서 열기',
   intro:'장비 상세에서 SSH 열기를 누르면 선택한 장비에 연결하는 TermRail 작업 탭이 열립니다.',

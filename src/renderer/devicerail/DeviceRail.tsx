@@ -78,7 +78,7 @@ function Observation({ label, target, observation, now }: {
 
 function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
   device: RailDevice; rail: DeviceRailController; now: number
-  onOpenSsh: (device: RailDevice) => void | Promise<void>; onManage: (kind: ManageAction) => void
+  onOpenSsh?: (device: RailDevice) => void | Promise<void>; onManage: (kind: ManageAction) => void
 }) {
   const [action, setAction] = useState<MacroAction | null>(null)
   const [error, setError] = useState('')
@@ -88,7 +88,7 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
   const sshTarget = endpoint(device.host, device.port)
   const services = deviceServices(device)
   async function openSsh() {
-    if (openingSsh) return
+    if (openingSsh || !onOpenSsh) return
     setOpeningSsh(true)
     setError('')
     try { await onOpenSsh(device) }
@@ -99,8 +99,8 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
   return <section className="workrail-surface device-detail planrail-scroll" aria-label={tr("장비 상세")}>
     <header className="device-detail-head">
       <ServerIdentity device={device} rail={rail}><h3>{device.name}</h3></ServerIdentity>
-      <button type="button" className="workrail-control workrail-primary" disabled={openingSsh} onClick={() => void openSsh()}>
-        <Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>
+      {onOpenSsh && <button type="button" className="workrail-control workrail-primary" disabled={openingSsh} onClick={() => void openSsh()}>
+        <Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>}
       <div className="device-detail-address">
         <p className="device-address">{sshTarget}</p>
         {device.location && <span className="device-sub">{device.location}</span>}
@@ -145,7 +145,7 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
   </section>
 }
 
-export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; onOpenSsh: (device: RailDevice) => void | Promise<void> }) {
+export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; onOpenSsh?: (device: RailDevice) => void | Promise<void> }) {
   const [action, setAction] = useState<DeviceAction | null>(null)
   const selectedName = useRef<HTMLButtonElement>(null)
   const registerButton = useRef<HTMLButtonElement>(null)

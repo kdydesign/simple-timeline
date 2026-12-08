@@ -13,7 +13,7 @@ async function fitsWidth(element: Locator) {
 }
 
 const toolScreens = [
-  '.workrail-home', '.workrail-plan', '.workrail-node', '.termrail', '.postrail-workspace', '.device-screen',
+  '.workrail-home', '.workrail-plan', '.workrail-node', '.termrail', '.postrail-workspace', '.device-screen', '.filerail',
 ]
 
 for (const locale of ['ko', 'en', 'ja', 'zh-CN'] as const) {
@@ -40,6 +40,7 @@ for (const locale of ['ko', 'en', 'ja', 'zh-CN'] as const) {
           expect(lines).toBeLessThanOrEqual(2)
         }
       }
+      await dock.getByRole('button', {name:'DeviceRail', exact:true}).click()
       await page.locator('.device-toolbar .workrail-primary').click()
       const device = page.locator('.device-dialog')
       await fitsWidth(device)
@@ -51,6 +52,9 @@ for (const locale of ['ko', 'en', 'ja', 'zh-CN'] as const) {
       await fitsWidth(setting)
       await expect(setting).toBeInViewport({ ratio: 1 })
       await fitsWidth(page.locator('.settings-tabs'))
+      await page.locator('#settings-tab-menu').click()
+      await fitsWidth(page.locator('.menu-settings'))
+      await fitsWidth(page.locator('.menu-settings li[data-tool="filerail"]'))
       await page.keyboard.press('Escape')
     }
   })

@@ -54,7 +54,7 @@ function FavoriteServiceSummary({device, health, now}: {device: RailDevice; heal
 }
 
 export function DeviceWidget({ rail, onOpen, onOpenSsh }: {
-  rail: DeviceRailController; onOpen: () => void; onOpenSsh: (device: RailDevice) => void
+  rail: DeviceRailController; onOpen: () => void; onOpenSsh?: (device: RailDevice) => void
 }) {
   const favorites = rail.snapshot.devices.filter(item => item.favorite)
   const now = useObservationClock()
@@ -67,8 +67,8 @@ export function DeviceWidget({ rail, onOpen, onOpenSsh }: {
           <button type="button" className="device-widget-name" onClick={() => { rail.selectDevice(device.id); onOpen() }}>{device.name}</button>
           <DeviceStatus observation={health?.ssh} prefix="SSH" now={now}/>
           <FavoriteServiceSummary device={device} health={health} now={now}/>
-          <button type="button" className="workrail-control device-widget-ssh" aria-label={tr("{0} SSH 열기", device.name)}
-            onClick={() => onOpenSsh(device)}><Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>
+          {onOpenSsh && <button type="button" className="workrail-control device-widget-ssh" aria-label={tr("{0} SSH 열기", device.name)}
+            onClick={() => onOpenSsh(device)}><Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>}
         </li>
       })}</ul></TooltipProvider>}
     {rail.error && <p role="alert" className="device-error">{rail.error}</p>}

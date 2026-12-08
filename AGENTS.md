@@ -2,7 +2,7 @@
 
 ## 프로젝트
 
-WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRail SSH 터미널, PostRail REST 요청과 DeviceRail 장비 상태·매크로를 제공하는 데스크톱 팀 도구. Electron + React + SQLite.
+WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRail SSH 터미널, PostRail REST 요청, DeviceRail 장비 상태·매크로와 FileRail SFTP 파일 전송을 제공하는 데스크톱 팀 도구. Electron + React + SQLite.
 사용자와 한국어로 소통한다. Teams·모바일은 범위 밖이며 현재 구현·인수 상태는 아래 문서에서 확인한다.
 
 ## 시작 순서
@@ -22,6 +22,7 @@ WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRai
   플러그인을 사용할 수 없으면 그 사실을 밝히고 저장소의 절차로 이어간다.
 - 설계·문서만 요청받으면 제품 코드·의존성·배포 설정을 변경하지 않는다.
 - TermRail·DeviceRail의 시작 파일·자격 정보는 메인 프로세스에서 다룬다. 장비 JSON에는 시작 파일이나 인증 자료를 넣지 않는다. 시작 파일은 프로필 저장 시 최종 호스트·포트에 결합한다. 테스트에는 일회성 SSH 서버와 테스트 전용 계정을 사용한다. [파일 선택·저장 경계](docs/design/workrail-log-home-termrail-help.md#termrail-서버와-레이아웃) · [대화형 입력·장비 이전 설계](docs/superpowers/specs/2026-11-30-device-workflows.md)
+- FileRail 연결·파일 작업은 main의 전용 API에서 처리한다. 비밀번호는 해당 연결에만 사용한다. 메뉴 숨김은 새 진입 경로에 적용하고, 열린 세션과 전송은 유지한다. [FileRail과 메뉴 경계](docs/design/architecture.md#filerail과-메뉴-설정-200)
 - 날짜는 시간대 없는 `YYYY-MM-DD`, 0001~9999년, 양 끝 포함이다. renderer에 Node·파일·DB 권한을 노출하지 않는다.
 - 저장 commit 전 성공 표시, 실패 DB의 삭제·빈 DB 대체, 운영 DB를 사용하는 자동 테스트를 금지한다.
 - 사용자 요청과 이 저장소의 승인 범위·문서 관례를 외부 스킬의 일반 템플릿보다 우선한다.

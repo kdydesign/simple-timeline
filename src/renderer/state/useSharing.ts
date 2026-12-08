@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import type {SharingApi,SharingState} from '../../shared/sharing'
 import type {ApiError,Result} from '../../shared/types'
 import {sharingDescription} from '../../shared/sharing-status'
-export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:SharingApi|undefined=window.timelineSharing) {
+export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:SharingApi|undefined=window.timelineSharing,allowSharingNavigation=true) {
  const [state,setState]=useState<SharingState|null>(null),[error,setError]=useState<ApiError|null>(null)
  // A later poll/other command cannot establish the outcome of a lost write reply.
  // Keep installation blocked for this session; relaunch reads persisted state anew.
@@ -37,10 +37,17 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
    else if(!manual.current&&version===errorVersion.current&&errorSource.current==='sync'&&latest.current?.status==='connected'&&latest.current.snapshotRevision===expectedRevision){errorSource.current=null;setError(null)}
   })
  },[state,ready,reconcile,busy])
+ const handledRequest=useRef<string|null>(null)
  useEffect(()=>{
-  const token=state?.settingsRequestToken;if(!token||!api)return
-  setSettingsRequest({token,approval:state?.approvalRequestToken===token});setSettingsRoute(current=>current==='common'||current==='sharing-over-common'?'sharing-over-common':'sharing');void api.acknowledgeSettings({token}).catch(()=>{})
- },[state?.settingsRequestToken,api])
+  const token=state?.settingsRequestToken
+  if(!token||!api||handledRequest.current===token)return
+  handledRequest.current=token
+  if(allowSharingNavigation){
+   setSettingsRequest({token,approval:state?.approvalRequestToken===token})
+   setSettingsRoute(current=>current==='common'||current==='sharing-over-common'?'sharing-over-common':'sharing')
+  }
+  void api.acknowledgeSettings({token}).catch(()=>{})
+ },[state?.settingsRequestToken,state?.approvalRequestToken,allowSharingNavigation,api])
  async function run<T>(operation:()=>Promise<Result<T>>,receiveState=true,source:'command'|'sync'='command'):Promise<Result<T>> {
   if(locked.current)return{ok:false,error:{code:'DB_BUSY',message:tr("공유 작업을 마칠 때까지 기다려 주세요.")}}
   locked.current=true;setBusy(true);errorVersion.current++;errorSource.current=null;setError(null)

@@ -6,7 +6,7 @@
 
 ## 앱 내 릴리즈 노트 작성
 
-버전별 요약을 쓰고 변경 사항과 사용 안내를 **공통 → Home → PlanRail → NodeRail → TermRail → PostRail → DeviceRail** 순서로 묶는다. 변경된 메뉴만 표시하고, 각 항목에는 기존 변경 유형을 붙인다. 여러 메뉴를 연결하는 작업은 사용자가 시작하는 메뉴에 한 번 기록한다. 설치·트레이 등 앱 전체에 적용되는 변경은 공통에 둔다. 과거 기록을 정리할 때는 당시 제품명, 기본값, 제한과 사용 안내를 보존한다. [작성 예시와 분류 기준](../superpowers/specs/2026-12-01-help-release-1.6.1-design.md)
+버전별 요약을 쓰고 변경 사항과 사용 안내를 **공통 → Home → PlanRail → NodeRail → TermRail → PostRail → DeviceRail → FileRail** 순서로 묶는다. 변경된 메뉴만 표시하고, 각 항목에는 기존 변경 유형을 붙인다. 여러 메뉴를 연결하는 작업은 사용자가 시작하는 메뉴에 한 번 기록한다. 설치·트레이 등 앱 전체에 적용되는 변경은 공통에 둔다. 과거 기록을 정리할 때는 당시 제품명, 기본값, 제한과 사용 안내를 보존한다. [작성 예시와 분류 기준](../superpowers/specs/2026-12-01-help-release-1.6.1-design.md)
 
 ## Apple Silicon 패키지
 

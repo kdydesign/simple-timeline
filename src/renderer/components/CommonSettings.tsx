@@ -1,6 +1,8 @@
 import {tr} from '../../shared/locale'
 import {localeNames, type LocalePreference} from '../../shared/locale-preference'
 import {useLocale, applyLocale} from '../state/locale'
+import type {MenuPreferences} from '../workrail/menuPreferences'
+import {MenuSettings} from './MenuSettings'
 import {Button} from './ui/button'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {DEFAULT_HOLIDAYS} from '../../shared/holidays'
@@ -9,10 +11,10 @@ import {HolidaySettings} from './HolidaySettings'
 import {SettingsDialog,type SettingsProps} from './SettingsDialog'
 import {UpdateDistribution} from './UpdateDistribution'
 
-export function CommonSettings({state,api,busy,error,run,onClose,onHelp,onGuard}:SettingsProps) {
+export function CommonSettings({state,api,busy,error,run,onClose,onHelp,onGuard,menu,onApplyMenu}:SettingsProps & {menu:MenuPreferences;onApplyMenu:(menu:MenuPreferences)=>void}) {
  const updates=useUpdates()
  const panel=useRef<HTMLDivElement>(null)
- const [tab,setTab]=useState<'updates'|'holidays'|'language'>('updates')
+ const [tab,setTab]=useState<'updates'|'holidays'|'language'|'menu'>('updates')
  const language = useLocale()
  const [draft, setDraft] = useState<LocalePreference | null>(null)
  const [writing, setWriting] = useState(false)
@@ -29,12 +31,13 @@ export function CommonSettings({state,api,busy,error,run,onClose,onHelp,onGuard}
    finally { setWriting(false) }
  }
  const [commonDirty,setCommonDirty]=useState(false),[personalDirty,setPersonalDirty]=useState(false)
+ const [menuDirty,setMenuDirty]=useState(false)
  const [publisherDirty,setPublisherDirty]=useState(false)
- useLayoutEffect(()=>{onGuard(commonDirty||personalDirty||publisherDirty||languageDirty)},[commonDirty,personalDirty,publisherDirty,languageDirty,onGuard])
+ useLayoutEffect(()=>{onGuard(commonDirty||personalDirty||publisherDirty||languageDirty||menuDirty)},[commonDirty,personalDirty,publisherDirty,languageDirty,menuDirty,onGuard])
  useEffect(()=>()=>onGuard(false),[onGuard])
  const disabled=busy||updates.busy||!!updates.state?.editingBlocked||!!updates.state?.host?.importing
  const holidayBusy=disabled||!!state.roleTransition
- return <SettingsDialog title={tr('공통 설정')} description={tr('WorkRail의 표시 언어, 업데이트 배포와 휴일을 관리합니다.')} panel={panel}
+ return <SettingsDialog title={tr('공통 설정')} description={tr('WorkRail의 업데이트 배포, 휴일, 표시 언어와 메뉴를 관리합니다.')} panel={panel}
   tab={tab} onTab={setTab} onHelp={onHelp} onClose={onClose} closeDisabled={busy||writing} tabs={[
    {id:'updates',label:tr('업데이트 배포'),content:window.timelineUpdates
     ?<UpdateDistribution updates={updates} disabled={disabled} sharing={state} onDirty={setPublisherDirty}/>
@@ -56,5 +59,6 @@ export function CommonSettings({state,api,busy,error,run,onClose,onHelp,onGuard}
     <Button id="workrail-apply-language" disabled={disabled||writing||!languageDirty} onClick={()=>void saveLanguage()}>{tr('적용')}</Button>
     {languageError&&<p role="alert">{tr('언어 설정을 저장하지 못했습니다. 다시 시도해 주세요.')}</p>}
    </section>},
+   {id:'menu',label:tr('메뉴'),content:<MenuSettings menu={menu} disabled={disabled} onApply={onApplyMenu} onDirty={setMenuDirty}/>},
   ]}/>
 }

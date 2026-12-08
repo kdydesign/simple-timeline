@@ -62,7 +62,9 @@ export function SettingsDialog<T extends string>({title,description,panel,tabs,t
      }
      event.preventDefault()
      onTab(tabs[next].id)
-     restoreFocus(document.getElementById(`settings-tab-${tabs[next].id}`))
+     const nextTab=document.getElementById(`settings-tab-${tabs[next].id}`)
+     restoreFocus(nextTab)
+     nextTab?.scrollIntoView({block:'nearest',inline:'nearest'})
     }}>{label}</Button>)}
   </div>
   <div className="sharing-settings-scroll">
