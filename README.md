@@ -52,7 +52,7 @@ Linux headless 검사는 Xvfb를 준비해 `xvfb-run -a npm run verify:app`로 �
 
 ### 메뉴별 구조와 실행 흐름
 
-WorkRail 1.8.3의 Home·PlanRail·NodeRail·TermRail·PostRail·DeviceRail을 각각 내부 구성도와 실행 흐름도로 살펴볼 수 있다. ZIP을 풀고 `WorkRail-menu-atlas.html`을 브라우저에서 열면 메뉴와 그림 유형을 전환할 수 있다. [다이어그램 12개 다운로드 (ZIP)](https://github.com/kdydesign/simple-timeline/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip) · [분석 기준 커밋](https://github.com/kdydesign/simple-timeline/commit/f1fb36ab8e52761e3b99c2a1b7773983f1e21146)
+WorkRail 1.8.3의 Home·PlanRail·NodeRail·TermRail·PostRail·DeviceRail을 각각 내부 구성도와 실행 흐름도로 살펴볼 수 있다. ZIP을 풀고 `WorkRail-menu-atlas.html`을 브라우저에서 열면 메뉴와 그림 유형을 전환할 수 있다. [다이어그램 12개 다운로드 (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/1.8.3/WorkRail-menu-atlas.zip) · [분석 기준 커밋](https://github.com/kdydesign/work-rail/commit/f1fb36ab8e52761e3b99c2a1b7773983f1e21146)
 
 ![PlanRail의 일정 편집기, 달력·간트, SQLite 저장소와 LAN 공유 사이의 관계](docs/architecture/1.8.3/menu-atlas-preview.png)
 
