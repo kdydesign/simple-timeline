@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { suiteTimeoutMs, timezones } from './unit-timezones.mjs'
+import { timezoneSuiteTimeout, timezones } from './unit-timezones.mjs'
+const suiteTimeoutMs = timezoneSuiteTimeout(process.platform)
 for (const tz of timezones) {
   console.log(`Timezone: ${tz}`)
   const r = spawnSync(

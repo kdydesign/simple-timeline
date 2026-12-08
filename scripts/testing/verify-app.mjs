@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { suiteTimeoutMs, timezones } from "./unit-timezones.mjs";
+import { timezoneSuiteTimeout, timezones } from "./unit-timezones.mjs";
 const steps = [
   "typecheck",
   "test:release",
@@ -38,7 +38,7 @@ const save = () =>
   );
 save();
 // Three sequential timezones, plus time for npm startup and reporting.
-const stepTimeouts = { "test:tz": timezones.length * suiteTimeoutMs + 30_000, "test:native": 360000, "test:e2e": 600000 };
+const stepTimeouts = { "test:tz": timezones.length * timezoneSuiteTimeout(process.platform) + 30_000, "test:native": 360000, "test:e2e": 600000 };
 for (const step of steps) {
   // 0.8.4: expanded help/prewarm suite reached84 passing cases at the360s aggregate cap.
   // Keep each case deadline; allow the complete serial Windows/Electron suite to finish.
