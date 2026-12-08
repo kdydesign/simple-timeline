@@ -98,7 +98,11 @@ describe('immutable update bundles', () => {
       await downloadUpdateFile({ ...connection, releaseId: publication.releaseId, file, destination })
       expect(await readFile(destination, 'utf8')).toBe('MZ test installer')
       await expect(readUpdateStatus({ ...connection, token: 'c'.repeat(64) })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-      await expect(readUpdateStatus({ ...connection, localAddress: '127.0.0.2' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      // macOS only binds explicitly configured loopback addresses. Exercise the
+      // address mismatch by changing the approved peer while keeping a real TLS connection.
+      server.setAcl([{...entry, ip:'127.0.0.2'}])
+      await expect(readUpdateStatus(connection)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      server.setAcl([entry])
       await expect(readUpdateStatus({ ...connection, trust: await createHostIdentity(randomUUID()) })).rejects.toMatchObject({ code: 'TLS_UNTRUSTED' })
       await expect(pinnedRequest({ ...connection, path: '/v1/snapshot' })).rejects.toMatchObject({ status: 404 })
       await catalog.importBundle(await bundle(dir,{mac:true}))
