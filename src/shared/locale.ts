@@ -7,10 +7,11 @@ import notices from './locales/notices'
 import common from './locales/interface'
 import forms from './locales/forms'
 import fileRail from './locales/filerail'
+import fileRailAddress from './locales/filerail-address'
 import fileRailService from './locales/filerail-service'
 
 type Catalog = Readonly<Record<string, readonly [string, string, string]>>
-const catalogs: Catalog[] = [language, secondary, nodeMac, notices, layout, forms, common, fileRail, fileRailService]
+const catalogs: Catalog[] = [language, secondary, nodeMac, notices, layout, forms, common, fileRail, fileRailService, fileRailAddress]
 const positions = {en: 0, ja: 1, 'zh-CN': 2} as const
 let locale: AppLocale = 'ko'
 

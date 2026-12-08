@@ -13,6 +13,7 @@
 | 구성 요소 | 책임 |
 | --- | --- |
 | React 화면 | FileRail은 탭별 탐색 경로와 목록, 선택 상태를 관리한다. 파일 작업에는 [전용 preload](../../src/preload/filerail.ts)의 고정 메서드를 호출한다. 화면에 전달하는 값과 이벤트는 [공유 타입](../../src/shared/filerail.ts)에 정의한다. |
+| Home 파일 위젯 | Home은 별도 원격 세션에서 FileRail의 폴더 트리와 파일 목록을 재사용한다. 탐색기에서 놓은 파일은 preload가 Electron의 `webUtils.getPathForFile`로 경로를 확인해 main에 전달한다. Home과 FileRail의 이름 충돌은 앱에 한 번 등록한 대기열에서 처리한다. [Home 위젯](../../src/renderer/filerail/HomeFileRail.tsx) · [충돌 처리](../../src/renderer/filerail/FileRailConflicts.tsx) |
 | Electron main | [FileRail IPC](../../src/main/filerail/ipc.ts)는 메인 창의 최상위 프레임과 URL, 명령과 인자를 검사한다. [탐색 범위](../../src/main/filerail/scope.ts)는 조회한 폴더와 항목에 후속 작업을 연결한다. 운영체제 클립보드와 휴지통도 main에서 접근한다. |
 | 프로필과 연결 | [프로필](../../src/main/filerail/profiles.ts)은 서버 이름·접속 주소·사용자 이름·선택 시작 폴더를 저장한다. [SSH 세션](../../src/main/filerail/sessions.ts)은 탭별로 연결하며 새 키 또는 바뀐 키를 네이티브 확인창에서 승인한 뒤 비밀번호 인증을 진행한다. 비밀번호는 해당 연결에만 사용한다. |
 | 파일 전송 | [전송기](../../src/main/filerail/transfer.ts)는 원본·대상 파일시스템 어댑터 사이에서 파일을 스트리밍한다. 같은 이름의 디렉터리는 하위 항목을 병합한다. 파일 충돌은 요청 ID에 연결된 선택을 받아 처리하며 덮어쓰기는 일반 파일끼리 허용한다. 폴더 복사 중 오류가 발생하면 앞서 완료한 항목은 대상에 남을 수 있다. |

@@ -44,14 +44,16 @@ export type FileRailDecision =
 export interface FileRailApi {
   profiles(): Promise<FileRailProfile[]>
   saveProfile(input: FileRailProfileInput): Promise<FileRailProfile>
+  updateProfile(id: string, input: FileRailProfileInput): Promise<FileRailProfile>
   connect(tabId: string, profileId: string, password: string): Promise<void>
   disconnect(tabId: string): Promise<void>
-  browse(side: FileRailSide, target: { path: string } | { home: true } | { initial: true; profileId?: string }): Promise<FileRailListing>
+  browse(side: FileRailSide, target: { path: string } | { address: string } | { home: true } | { initial: true; profileId?: string }): Promise<FileRailListing>
   create(location: FileRailLocation, name: string, kind: 'file' | 'directory'): Promise<void>
   rename(location: FileRailLocation, name: string, newName: string): Promise<void>
   remove(location: FileRailLocation, name: string, confirmed: true): Promise<void>
   copy(location: FileRailLocation, names: string[]): Promise<void>
   transfer(source: FileRailLocation, names: string[], destination: FileRailLocation): Promise<void>
+  dropFiles(destination: FileRailLocation, files: File[]): Promise<void>
   paste(destination: FileRailLocation): Promise<void>
   onConflictClosed(callback: (id: string) => void): () => void
   onDisconnected(callback: (tabId: string) => void): () => void

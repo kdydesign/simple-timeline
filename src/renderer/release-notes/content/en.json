@@ -6,7 +6,11 @@
         "Hide tools or change their order in the top menu from General settings. Home remains visible."
       ],
       "filerail": [
-        "Connect to multiple SFTP servers in a dual-pane explorer to upload and download files and merge folders."
+        "Connect to multiple SFTP servers in a dual-pane explorer to upload and download files and merge folders.",
+        "Edit saved servers, enter folder paths and drag files between panes to confirm a transfer."
+      ],
+      "home": [
+        "Select an SFTP server on Home to browse remote files and upload by dragging from File Explorer."
       ]
     }
   },

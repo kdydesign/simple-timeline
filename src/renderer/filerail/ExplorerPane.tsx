@@ -1,11 +1,14 @@
 import {createPortal} from 'react-dom'
-import {useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
+import {useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
 import {Archive, ArrowUp, ClipboardPaste, Copy, FileCode, FilePlus, FileText, Folder, FolderPlus, HardDrive, Home, Laptop, Link, Pencil, RefreshCw, Server, Trash2, type LucideIcon} from 'lucide-react'
 import {formatLocaleDate, getLocale, tr} from '../../shared/locale'
 import type {FileRailEntry} from '../../shared/filerail'
 import {Tooltip, TooltipContent, TooltipTrigger} from '../components/ui/tooltip'
 import {CommandMenu, type CommandMenuState} from '../components/CommandMenu'
 import type {Explorer} from './useExplorer'
+import {AddressBar} from './AddressBar'
+import {OverflowNameTooltip} from './OverflowNameTooltip'
+import {TreeListSplit} from './TreeListSplit'
 import {FolderTree} from './FolderTree'
 
 export type Operation = 'file' | 'directory' | 'rename' | 'delete'
@@ -22,7 +25,7 @@ export function fileSize(bytes: number | null) {
 }
 function modifiedDate(value: number | null) {
   if (value === null || !Number.isFinite(new Date(value).getTime())) return '—'
-  return formatLocaleDate(value,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
+  return formatLocaleDate(value,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
 }
 function fileIcon(entry: FileRailEntry) {
   if (entry.kind === 'directory') return Folder
@@ -32,8 +35,9 @@ function fileIcon(entry: FileRailEntry) {
   return FileText
 }
 
-export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, busy, focus, active}: {
-  explorer: Explorer; title: string; placeholder?: ReactNode; edit(kind: Operation): void
+export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, busy, focus, active, startDrag, compact = false}: {
+  compact?: boolean; explorer: Explorer; title: string; placeholder?: ReactNode; edit(kind: Operation): void
+  startDrag?: (event: DragEvent, name: string) => void
   copy(): void; paste(): void; busy: boolean; focus(): void; active: boolean
 }) {
   const {side, listing, selected, select, load, loading} = explorer
@@ -58,11 +62,11 @@ export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, b
     if (disabled) return
     const key = event.key.toLowerCase()
     const command = event.ctrlKey || event.metaKey
-    if (command && key === 'v') paste()
-    else if (command && key === 'c' && selected.length) copy()
+    if (!compact && command && key === 'v') paste()
+    else if (!compact && command && key === 'c' && selected.length) copy()
     else if (command && key === 'a') select(entries.map(entry => entry.name))
     else if (key === 'delete' && selected.length) edit('delete')
-    else if (key === 'f2' && selected.length === 1) edit('rename')
+    else if (!compact && key === 'f2' && selected.length === 1) edit('rename')
     else if (key === 'enter' && selected.length === 1) {
       const folder = entries.find(entry => entry.name === selected[0] && entry.kind === 'directory')
       if (folder) void load(folder.path)
@@ -76,10 +80,10 @@ export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, b
     event.preventDefault()
     event.stopPropagation()
   }
-  return <section className="fr-pane" aria-label={title} onFocus={focus} onPointerDown={focus}>
-    <header className="fr-path">
+  return <section className="fr-pane" data-fr-side={side.side} aria-label={title} onFocus={focus} onPointerDown={focus}>
+    {!compact && <header className="fr-path">
       <strong>{side.side === 'local' ? <Laptop/> : <Server/>}<span>{title}</span></strong>
-      {listing && <code>{listing.path}</code>}
+      {!placeholder && <AddressBar explorer={explorer} busy={busy}/>}
       <div className="fr-tools">
         <FileTool icon={Home} label={tr("홈 폴더")} disabled={!!placeholder || loading || busy} run={() => void load({home:true})}/>
         <FileTool icon={HardDrive} label={tr("루트 폴더")} disabled={disabled} run={() => void load(listing!.root)}/>
@@ -88,13 +92,12 @@ export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, b
         <FileTool icon={FolderPlus} label={tr("새 폴더")} disabled={disabled} run={() => edit('directory')}/>
         <FileTool icon={FilePlus} label={tr("새 파일")} disabled={disabled} run={() => edit('file')}/>
       </div>
-    </header>
+    </header>}
     {placeholder ?? <>
-      <div className="fr-inside">
-        <FolderTree explorer={explorer} busy={busy}/>
+      <TreeListSplit tree={<FolderTree explorer={explorer} busy={busy}/>}>
         <div className="fr-list" onKeyDown={keyboard} onContextMenu={event => {
           event.preventDefault()
-          if (disabled) return
+          if (disabled || compact) return
           const entry = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
           if (!entry) select([])
           else if (!selected.includes(entry.dataset.name!)) select([entry.dataset.name!])
@@ -104,29 +107,33 @@ export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, b
           setMenu({anchor, x:event.clientX || bounds.left, y:event.clientY || bounds.top})
         }}>
           <div className="fr-file fr-head"><span>{tr("이름")} ↑</span><span>{tr("크기")}</span><span>{tr("수정 일시")}</span></div>
-          <div className="fr-entries" ref={listbox} role="listbox" tabIndex={0} aria-label={tr("파일 목록")} aria-multiselectable="true" aria-busy={loading}>
+          <div className="fr-entries" data-fr-drop-path={listing?.path} ref={listbox} role="listbox" tabIndex={0} aria-label={tr("파일 목록")} aria-multiselectable="true" aria-busy={loading}>
             {entries.map(entry => {
               const Icon = fileIcon(entry)
-              return <div role="option" key={entry.name} data-name={entry.name} data-kind={entry.kind} aria-selected={selected.includes(entry.name)}
+              const modified = modifiedDate(entry.modifiedAt)
+              return <OverflowNameTooltip key={entry.name} name={entry.name}><div role="option" data-name={entry.name} data-kind={entry.kind} aria-selected={selected.includes(entry.name)}
+                data-fr-drop-path={entry.kind === 'directory' ? entry.path : undefined}
+                draggable={!!startDrag && !disabled} onDragStart={event => startDrag?.(event, entry.name)}
                 tabIndex={-1} className="fr-file" onClick={event => {event.currentTarget.focus(); selectEntry(entry.name,event)}}
                 onDoubleClick={() => {if (!busy && entry.kind === 'directory') void load(entry.path)}}>
-                <span className="fr-name"><Icon/><span>{entry.name}</span></span>
+                <span className="fr-name"><Icon/><span className="fr-label">{entry.name}</span></span>
                 <span>{entry.kind === 'directory' ? '—' : fileSize(entry.size)}</span>
-                <span>{modifiedDate(entry.modifiedAt)}</span>
-              </div>
+                <Tooltip><TooltipTrigger asChild><span className="fr-modified">{modified}</span></TooltipTrigger>
+                  <TooltipContent className="app-tooltip" side="bottom" collisionPadding={8}>{modified}</TooltipContent></Tooltip>
+              </div></OverflowNameTooltip>
             })}
             {!entries.length && !loading && listing && <p className="fr-empty">{tr("빈 폴더입니다.")}</p>}
           </div>
         </div>
-      </div>
-      <div className="fr-actions" aria-label={tr("파일 작업")}>
+      </TreeListSplit>
+      {!compact && <div className="fr-actions" aria-label={tr("파일 작업")}>
         <FileTool icon={Copy} label={tr("복사")} disabled={disabled || !selected.length} run={copy}/>
         <FileTool icon={ClipboardPaste} label={tr("붙여넣기")} disabled={disabled} run={paste}/>
         <FileTool icon={Pencil} label={tr("이름 변경")} disabled={disabled || selected.length !== 1} run={() => edit('rename')}/>
         <FileTool icon={Trash2} label={tr("삭제")} disabled={disabled || !selected.length} run={() => edit('delete')}/>
         <small>{listing ? tr("{0}개 항목", entries.length) : ''}</small>
-      </div>
-      {active && menu && createPortal(<CommandMenu dismiss={() => setMenu(undefined)} menu={{...menu, items:[
+      </div>}
+      {!compact && active && menu && createPortal(<CommandMenu dismiss={() => setMenu(undefined)} menu={{...menu, items:[
         ...(selected.length ? [[tr("복사"), copy] as [string,() => void]] : []),
         [tr("붙여넣기"), paste],
         ...(selected.length === 1 ? [[tr("이름 변경"), () => edit('rename')] as [string,() => void]] : []),

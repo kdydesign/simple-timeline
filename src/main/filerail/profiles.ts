@@ -59,12 +59,25 @@ export class FileRailProfiles {
 
   save(input: FileRailProfileInput): FileRailProfile {
     const profile = {id: randomUUID(), ...definition(input)}
+    this.write([...this.list(), profile])
+    return profile
+  }
+
+  update(id: string, input: FileRailProfileInput): FileRailProfile {
     const rows = this.list()
+    const index = rows.findIndex(row => row.id === id)
+    if (index < 0) throw invalid()
+    const profile = {id, ...definition(input)}
+    rows[index] = profile
+    this.write(rows)
+    return profile
+  }
+
+  private write(rows: FileRailProfile[]) {
     const temp = this.file + '.' + randomUUID() + '.tmp'
     try {
-      writeFileSync(temp, JSON.stringify([...rows, profile]), {mode: 0o600, flag: 'wx', flush: true})
+      writeFileSync(temp, JSON.stringify(rows), {mode: 0o600, flag: 'wx', flush: true})
       renameSync(temp, this.file)
-      return profile
     } catch {
       throw new FileRailServiceError(tr("서버 목록을 저장할 수 없습니다."))
     } finally {

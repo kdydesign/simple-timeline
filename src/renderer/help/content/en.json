@@ -1336,7 +1336,7 @@
     "steps": [
       {
         "title": "Add a server",
-        "text": "Enter a name, host, port and username. Expand Starting folders to choose the local and remote folders to open."
+        "text": "Open Servers to add a profile or choose Edit beside a saved server. Set its name, host, port, username and starting folders. Connection changes apply the next time you connect."
       },
       {
         "title": "Connect",
@@ -1350,11 +1350,11 @@
   },
   "file-transfers": {
     "title": "Transfer files and merge folders",
-    "intro": "Check both paths before choosing source files and a destination folder.",
+    "intro": "Choose a folder in the address bar or type its full path and press Enter. Drag the divider to resize the tree and file list.",
     "steps": [
       {
         "title": "Copy and paste",
-        "text": "Copy locally and paste on the server to upload. Reverse the direction to download. You can also paste files copied from File Explorer or Finder."
+        "text": "Copy locally and paste on the server to upload. Reverse the direction to download. You can also paste files copied from File Explorer or Finder. Drag between panes and confirm the destination to transfer. On Home, select a server and drop files from Windows File Explorer into its remote list to upload immediately."
       },
       {
         "title": "Handle conflicts",

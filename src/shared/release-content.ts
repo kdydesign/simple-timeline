@@ -17,7 +17,8 @@ export const releaseNotes: ReleaseNote[] = [
     summary: 'SFTP 파일 전송과 메뉴 표시·순서 설정',
     menus: {
       settings: [{type:'Feat',text:'공통 설정에서 도구를 숨기거나 상단 메뉴 순서를 바꿀 수 있습니다. Home은 항상 표시됩니다.'}],
-      filerail: [{type:'Feat',text:'좌우 탐색기에서 여러 SFTP 서버에 연결해 파일을 업로드·다운로드하고 폴더를 병합할 수 있습니다.'}],
+      home: [{type:'Feat',text:'Home에서 SFTP 서버를 선택해 원격 파일을 탐색하고, 탐색기에서 파일을 끌어 업로드할 수 있습니다.'}],
+      filerail: [{type:'Feat',text:'좌우 탐색기에서 여러 SFTP 서버에 연결해 파일을 업로드·다운로드하고 폴더를 병합할 수 있습니다.'}, {type:'Feat',text:'서버 정보를 편집하고 경로를 직접 입력할 수 있습니다. 양쪽 패널 사이로 파일을 끌면 전송 대상을 확인합니다.'}],
     },
   },
   {

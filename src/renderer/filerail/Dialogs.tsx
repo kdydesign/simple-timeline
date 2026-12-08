@@ -1,7 +1,7 @@
 import {useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 import {tr} from '../../shared/locale'
 import {hostError, portError} from '../../shared/termrail-endpoint'
-import type {FileRailConflict, FileRailDecision, FileRailProfileInput} from '../../shared/filerail'
+import type {FileRailConflict, FileRailDecision, FileRailProfile, FileRailProfileInput} from '../../shared/filerail'
 import {IconButton} from '../components/Icon'
 import '../termrail/termrail.css'
 import '../termrail/workspace-dialog.css'
@@ -37,8 +37,8 @@ export function FileDialog({title, close, children, busy = false}: {
   </dialog>
 }
 
-export function ServerDialog({close, save}: {
-  close(): void; save(input: FileRailProfileInput, password?: string): Promise<void>
+export function ServerDialog({profile, close, save}: {
+  profile?: FileRailProfile; close(): void; save(input: FileRailProfileInput, password?: string): Promise<void>
 }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,27 +60,29 @@ export function ServerDialog({close, save}: {
       await save(input, connect ? password : undefined)
     } catch (reason) {setError(errorMessage(reason)); setBusy(false)}
   }
-  return <FileDialog title={tr("서버 추가")} close={close} busy={busy}>
+  return <FileDialog title={profile ? tr("서버 수정") : tr("서버 추가")} close={close} busy={busy}>
     <form className="glass-popup-form" onSubmit={submit} autoComplete="off">
       <div className="glass-popup-body">
-        <label>{tr("서버 이름")}<input name="name" required maxLength={60} placeholder={tr("예: QA 장비")}/></label>
+        <label>{tr("서버 이름")}<input name="name" defaultValue={profile?.name} required maxLength={60} placeholder={tr("예: QA 장비")}/></label>
         <div className="termrail-endpoint">
-          <label>{tr("호스트")}<input name="host" required placeholder="qa.example.test" spellCheck={false}/></label>
-          <label>{tr("포트")}<input name="port" type="number" min={1} max={65535} defaultValue={22} required/></label>
+          <label>{tr("호스트")}<input name="host" defaultValue={profile?.host} required placeholder="qa.example.test" spellCheck={false}/></label>
+          <label>{tr("포트")}<input name="port" type="number" min={1} max={65535} defaultValue={profile?.port ?? 22} required/></label>
         </div>
-        <label>{tr("사용자 이름")}<input name="username" required spellCheck={false}/></label>
-        <label>{tr("비밀번호")}<input name="password" type="password" aria-describedby="fr-password-hint"/></label>
-        <small id="fr-password-hint">{tr("사용자 이름은 저장합니다. 비밀번호는 접속할 때마다 입력합니다.")}</small>
-        <details><summary><span>{tr("시작 폴더 지정")}</span> <small>{tr("선택")}</small></summary>
-          <label>{tr("내 컴퓨터")}<input name="localStart" placeholder={tr("기본값: 내 홈 폴더")} spellCheck={false}/></label>
-          <label>{tr("서버")}<input name="remoteStart" placeholder={tr("기본값: SFTP 로그인 폴더")} spellCheck={false}/></label>
+        <label>{tr("사용자 이름")}<input name="username" defaultValue={profile?.username} required spellCheck={false}/></label>
+        {!profile && <>
+          <label>{tr("비밀번호")}<input name="password" type="password" aria-describedby="fr-password-hint"/></label>
+          <small id="fr-password-hint">{tr("사용자 이름은 저장합니다. 비밀번호는 접속할 때마다 입력합니다.")}</small>
+        </>}
+        <details open={Boolean(profile?.localStart || profile?.remoteStart)}><summary><span>{tr("시작 폴더 지정")}</span> <small>{tr("선택")}</small></summary>
+          <label>{tr("내 컴퓨터")}<input name="localStart" defaultValue={profile?.localStart} placeholder={tr("기본값: 내 홈 폴더")} spellCheck={false}/></label>
+          <label>{tr("서버")}<input name="remoteStart" defaultValue={profile?.remoteStart} placeholder={tr("기본값: SFTP 로그인 폴더")} spellCheck={false}/></label>
         </details>
         {error && <p role="alert">{error}</p>}
       </div>
       <footer className="glass-popup-footer">
         <button className="workrail-control" type="button" onClick={close} disabled={busy}>{tr("취소")}</button>
-        <button className="workrail-control" type="submit" disabled={busy}>{tr("저장")}</button>
-        <button className="workrail-control workrail-primary" type="submit" value="connect" disabled={busy}>{tr("저장 후 연결")}</button>
+        <button className={profile ? "workrail-control workrail-primary" : "workrail-control"} type="submit" disabled={busy}>{tr("저장")}</button>
+        {!profile && <button className="workrail-control workrail-primary" type="submit" value="connect" disabled={busy}>{tr("저장 후 연결")}</button>}
       </footer>
     </form>
   </FileDialog>

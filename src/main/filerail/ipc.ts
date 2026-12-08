@@ -7,7 +7,7 @@ import {FileClipboard} from './clipboard'
 import {FileRailServiceError} from './errors'
 import {LocalFileSystem} from './filesystem'
 import {FileRailProfiles} from './profiles'
-import {assertListedDirectory, DirectoryScope, entryName, identifier, invalid, record} from './scope'
+import {assertListedDirectory, browseAddress, DirectoryScope, entryName, identifier, invalid, record} from './scope'
 import {FileRailSessions, type FileRailHostKey} from './sessions'
 import {copyEntries, localTransferFileSystem, validateTransferName, type TransferConflict} from './transfer'
 
@@ -143,10 +143,11 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     if (!available() || event.sender !== window.webContents || !event.senderFrame || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== url) throw invalid()
     const [a, b, c] = args
     if (method === 'profiles' && !args.length) return profiles.list()
-    if (method === 'saveProfile' && args.length === 1) {
-      const v = record(a)
+    if ((method === 'saveProfile' && args.length === 1) || (method === 'updateProfile' && args.length === 2)) {
+      const v = record(method === 'saveProfile' ? a : b)
       if (Object.keys(v).some(k => !['name','host','port','username','localStart','remoteStart'].includes(k))) throw invalid()
-      return profiles.save(v as unknown as FileRailProfileInput)
+      const input = v as unknown as FileRailProfileInput
+      return method === 'saveProfile' ? profiles.save(input) : profiles.update(identifier(a), input)
     }
     if (method === 'disconnect' && args.length === 1) {
       const tabId = identifier(a)
@@ -157,7 +158,7 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
       const saved = profiles.get(identifier(b))
       if (typeof c !== 'string') throw invalid()
       void disconnect(tabId)
-      const scope = new DirectoryScope({side: 'remote', tabId}, saved.id)
+      const scope = new DirectoryScope({side: 'remote', tabId}, saved.remoteStart)
       tabs.set(tabId, scope)
       try {
         await sessions.connect(tabId, saved, c, key => approve(scope, key))
@@ -183,16 +184,28 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     if (method === 'browse' && args.length === 2) {
       const target = record(b)
       let directory: string
-      if (target.home === true) {
+      if (Object.hasOwn(target, 'address')) {
+        if (Object.keys(target).length !== 1) throw invalid()
+        directory = browseAddress(scope.side.side === 'local' ? path : path.posix, target.address)
+      } else if (target.home === true) {
         directory = fs.home
       } else if (target.initial === true) {
-        const id = scope.profileId ?? (target.profileId === undefined ? undefined : identifier(target.profileId))
-        const saved = id ? profiles.get(id) : undefined
-        directory = (scope.side.side === 'local' ? saved?.localStart : saved?.remoteStart) ?? fs.home
+        const localProfile = scope.side.side === 'local' && target.profileId !== undefined
+          ? profiles.get(identifier(target.profileId)) : undefined
+        directory = (scope.side.side === 'remote' ? scope.remoteStart : localProfile?.localStart) ?? fs.home
       } else {
         directory = scope.navigationPath(target.path)
       }
-      const listing = await fs.browse(directory)
+      const listing = await fs.browse(directory).catch((error: unknown) => {
+        const code = (error as {code?: string | number} | undefined)?.code
+        if (['ENOENT', 'ENOTDIR', 2].includes(code ?? '')) {
+          throw new FileRailServiceError(tr("폴더를 찾을 수 없습니다. 경로를 확인하세요."))
+        }
+        if (['EACCES', 'EPERM', 3].includes(code ?? '')) {
+          throw new FileRailServiceError(tr("폴더를 열 권한이 없습니다."))
+        }
+        throw error
+      })
       scope.recordListing(listing)
       return listing
     }
@@ -209,10 +222,15 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     if (method === 'copy' && args.length === 2) {
       return files.copy({token: scope.token, directory}, selectedPaths(scope, directory, b))
     }
+    if (method === 'dropFiles' && args.length === 2) {
+      if (scope.side.side !== 'remote' || !Array.isArray(b) || !b.length ||
+        b.some(item => typeof item !== 'string' || item.includes('\0') || !path.isAbsolute(item))) throw invalid()
+      return transferTo(scope, directory, {source: localScope, paths: b})
+    }
     if (method === 'paste' && args.length === 1) return transferTo(scope, directory)
     if (method === 'transfer' && args.length === 3) {
       const destination = scopeFor(c)
-      return transferTo(destination, destination.listedDirectory(record(c).path), {
+      return transferTo(destination, destination.transferDirectory(record(c).path), {
         source: scope, directory, paths: selectedPaths(scope, directory, b),
       })
     }

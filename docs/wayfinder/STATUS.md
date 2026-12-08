@@ -1,6 +1,6 @@
 # 진행 상태
 
-2026-12-08 **WorkRail 2.0.0 · FileRail과 메뉴 설정.** 서버별 SFTP 탐색·전송과 이 기기의 도구 표시·정렬을 추가했다. Home은 첫 번째에 표시한다. [사용 안내](../release/user-guide.md#filerail로-파일-전송하기) · [구현 경계와 구조도](../design/architecture.md#filerail과-메뉴-설정-200) · [구현 계획](../superpowers/plans/2026-12-08-filerail-200.md)
+2026-12-08 **WorkRail 2.0.0 · FileRail과 메뉴 설정.** 서버별 SFTP 탐색·전송과 이 기기의 도구 표시·정렬을 추가했다. FileRail에서는 경로 직접 입력, 서버 편집, 패널 간 드래그 전송을 제공한다. Home에서는 등록된 서버를 탐색하고 파일을 놓아 업로드할 수 있다. Home은 첫 번째에 표시한다. [사용 안내](../release/user-guide.md#filerail로-파일-전송하기) · [구현 경계와 구조도](../design/architecture.md#filerail과-메뉴-설정-200) · [구현 계획](../superpowers/plans/2026-12-08-filerail-200.md)
 
 2026-12-08 **WorkRail 1.9.1 · NodeRail 조회 성능.** 같은 환경의 최근 배포 목록을 다시 사용하고 짧은 창 전환에서 로컬 검사를 줄였다. 수동 조회와 설치·전환 시 검사는 그대로 실행한다. [검증 조건과 결과](../harness/validation.md#noderail-191-재조회-개선)
 

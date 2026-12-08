@@ -1,5 +1,9 @@
+import fileDrop from './filerail-drop'
 // FileRail explorer messages in English, Japanese and Simplified Chinese.
 export default {
+  "서버를 선택하면 폴더와 파일을 표시합니다.": ["Select a server to browse its folders and files.", "サーバーを選択してフォルダーとファイルを表示します。", "选择服务器以浏览其文件夹和文件。"],
+  "FileRail의 서버 메뉴에서 서버를 추가하세요.": ["Add a server from the Server menu in FileRail.", "FileRail のサーバーメニューからサーバーを追加してください。", "请在 FileRail 的服务器菜单中添加服务器。"],
+  ...fileDrop,
   "SFTP 연결됨": ["SFTP connected", "SFTP 接続済み", "SFTP 已连接"],
   "SFTP 연결이 끊어졌습니다.": ["The SFTP connection was closed.", "SFTP 接続が切断されました。", "SFTP 连接已断开。"],
   "{0} 탭 닫기": ["Close {0} tab", "{0} タブを閉じる", "关闭 {0} 标签页"],
@@ -51,6 +55,7 @@ export default {
   "파일 탐색기를 열 수 없습니다.": ["Could not open the file explorer.", "ファイルエクスプローラーを開けませんでした。", "无法打开文件浏览器。"],
   "폴더": ["Folders", "フォルダー", "文件夹"],
   "폴더 접기: {0}": ["Collapse folder {0}", "{0} フォルダーを折りたたむ", "折叠文件夹 {0}"],
+  "폴더 트리 너비": ["Folder tree width", "フォルダーツリーの幅", "文件夹树宽度"],
   "폴더 트리": ["Folder tree", "フォルダーツリー", "文件夹树"],
   "폴더 펼치기: {0}": ["Expand folder {0}", "{0} フォルダーを展開", "展开文件夹 {0}"],
   "홈 폴더": ["Home folder", "ホームフォルダー", "主目录"],

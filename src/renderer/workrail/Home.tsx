@@ -2,7 +2,7 @@ import { formatLocaleDate, tr } from '../../shared/locale'
 import { missingMacNodeManager } from '../../shared/node-management'
 import { CalendarDays, FolderOpen } from 'lucide-react'
 import { toOrdinal } from '../../domain/date'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, type Ref, type ReactNode } from 'react'
 import type { ApiError, TimelineSnapshot } from '../../shared/types'
 import type { SharingState } from '../../shared/sharing'
 import type { TimelinePhase } from '../state/useTimeline'
@@ -25,7 +25,8 @@ function homeDate(date: string, options: Intl.DateTimeFormatOptions) {
 const headingDate = {year:'numeric', month:'long', day:'numeric', weekday:'long'} as const
 const scheduleDate = {month:'short', day:'numeric'} as const
 
-export function Home({ showPlan = true, showNode = true, date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
+export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
+  fileWidgetRef?: Ref<HTMLDivElement>
   showPlan?: boolean
   showNode?: boolean
   date: string
@@ -150,6 +151,7 @@ export function Home({ showPlan = true, showNode = true, date, snapshot, phase, 
           {deviceWidget}
         </div>
       </div>
+      {fileWidgetRef && <div className="workrail-home-file-row"><div ref={fileWidgetRef} className="workrail-home-file-slot"/></div>}
     </main>
   )
 }

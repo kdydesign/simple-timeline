@@ -149,3 +149,34 @@
   .workrail-node-overlay { background: Canvas; }
   .workrail-node-spinner { border-color: GrayText; border-top-color: Highlight; }
 }
+
+.workrail-home:has(.workrail-home-file-row) {
+  display: flex;
+  flex-direction: column;
+}
+.workrail-home-file-row {
+  flex: 1 0 160px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 2fr)) minmax(0, 2.5fr) minmax(0, 3.5fr);
+  column-gap: 12px;
+  margin-block-start: 12px;
+}
+.workrail-home-file-slot {
+  grid-column: 1 / span 2;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+@media (min-width: 1160px) {
+  .workrail-home:has(.workrail-home-summaries > :last-child:nth-child(3)) .workrail-home-file-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .workrail-home:not(:has(.workrail-home-summaries > :nth-child(3))) .workrail-home-file-slot {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1159px) {
+  .workrail-home-file-row { grid-template-columns: minmax(0, 1fr); }
+  .workrail-home-file-slot { grid-column: 1; }
+}

@@ -1,15 +1,17 @@
 import {useMemo, useRef, useState, type CSSProperties, type FormEvent} from 'react'
+import {createPortal} from 'react-dom'
 import {Download, Server, Upload} from 'lucide-react'
 import type {FileRailApi, FileRailEntry, FileRailLocation, FileRailProfile} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
 import {errorMessage, FileDialog} from './Dialogs'
+import {FileDropDialog, useFileDrop, type FileDrop} from './FileDrop'
 import {ExplorerPane, fileSize, type Operation} from './ExplorerPane'
 import {useExplorer, type Explorer} from './useExplorer'
 
 export type ServerTab = {id:string; profile:FileRailProfile; state:'connecting'|'connected'|'disconnected'; error?:string}
 type Edit = {kind:Operation; location:FileRailLocation; entries:FileRailEntry[]}
 
-function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolean; close(): void; apply(name:string): Promise<void>}) {
+export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolean; close(): void; apply(name:string): Promise<void>}) {
   const {kind, location, entries} = edit
   const [name, setName] = useState(kind === 'rename' ? entries[0].name : '')
   const [error, setError] = useState('')
@@ -42,8 +44,8 @@ function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolean; clos
 }
 const localSide = {side:'local'} as const
 
-export function FileWorkspace({api, tab, visible, active, connect, choose}: {
-  api: FileRailApi; tab?: ServerTab; visible:boolean; active:boolean; connect(): void; choose(): void
+export function FileWorkspace({api, tab, visible, active, connect, choose, footer}: {
+  api: FileRailApi; footer?: HTMLElement | null; tab?: ServerTab; visible:boolean; active:boolean; connect(): void; choose(): void
 }) {
   const [ratio, setRatio] = useState(50)
   const [focused, setFocused] = useState<'local'|'remote'>('local')
@@ -52,11 +54,13 @@ export function FileWorkspace({api, tab, visible, active, connect, choose}: {
   const working = useRef(false)
   const [notice, setNotice] = useState('')
   const remoteSide = useMemo(() => ({side:'remote', tabId:tab?.id ?? ''}) as const, [tab?.id])
-  const local = useExplorer(api, localSide, true, tab?.profile.id)
-  const remote = useExplorer(api, remoteSide, tab?.state === 'connected', tab?.profile.id)
+  const local = useExplorer(api, localSide, true, tab?.profile)
+  const remote = useExplorer(api, remoteSide, tab?.state === 'connected', tab?.profile)
   const source = focused === 'remote' ? remote : local
   const target = focused === 'remote' ? local : remote
   const connected = tab?.state === 'connected'
+  const canDrag = active && visible && connected && !busy && !edit
+  const drop = useFileDrop(local, remote, canDrag)
   const status = connected ? tr("SFTP 연결됨") : tab?.state === 'connecting' ? tr("연결 중") : tr("연결 안 됨")
   const resize = (value:number) => setRatio(Math.max(10,Math.min(90, Math.round(value))))
   function location(explorer: Explorer): FileRailLocation {
@@ -92,18 +96,20 @@ export function FileWorkspace({api, tab, visible, active, connect, choose}: {
       throw reason
     } finally {working.current = false; setBusy(false)}
   }
-  async function transfer(from?: Explorer, to?: Explorer) {
-    if (working.current || from?.loading || to?.loading || (from && !from.selected.length) || (to && !to.listing)) return
+  async function transfer(from?: Explorer, to?: Explorer, confirmed?: FileDrop) {
+    const origin = confirmed?.source ?? (from?.listing && location(from))
+    const names = confirmed?.entries.map(entry => entry.name) ?? from?.selected ?? []
+    const destination = confirmed?.destination ?? (to?.listing && location(to))
+    if (working.current || (!confirmed && (from?.loading || to?.loading)) || (from && (!origin || !names.length)) || (to && !destination)) return
     working.current = true
     setBusy(true)
     setNotice('')
-    const destination = to && location(to)
-    const refresh = to?.afterWrite()
+    const refresh = to?.afterWrite(destination?.path)
     try {
-      if (from && destination) await api.transfer(location(from),from.selected,destination)
-      else if (from) await api.copy(location(from),from.selected)
+      if (origin && destination) await api.transfer(origin,names,destination)
+      else if (origin) await api.copy(origin,names)
       else if (destination) await api.paste(destination)
-      setNotice(to ? tr("붙여넣기를 마쳤습니다.") : tr("{0}개 항목을 복사했습니다.", from!.selected.length))
+      setNotice(to ? tr("붙여넣기를 마쳤습니다.") : tr("{0}개 항목을 복사했습니다.", names.length))
     } catch (reason) {setNotice(errorMessage(reason))}
     finally {
       await refresh?.()
@@ -112,6 +118,7 @@ export function FileWorkspace({api, tab, visible, active, connect, choose}: {
     }
   }
   const pane = (explorer: Explorer, label: string, placeholder?: React.ReactNode) => <ExplorerPane explorer={explorer} title={label}
+    startDrag={canDrag ? (event, name) => drop.start(event,explorer,name) : undefined}
     placeholder={placeholder} active={active && visible} busy={busy} edit={kind => startEdit(kind,explorer)} copy={() => void transfer(explorer)}
     paste={() => void transfer(undefined,explorer)} focus={() => setFocused(explorer.side.side)}/>
   const selection = source.listing?.entries.filter(entry => source.selected.includes(entry.name)) ?? []
@@ -119,7 +126,7 @@ export function FileWorkspace({api, tab, visible, active, connect, choose}: {
   const selectedSize = files.length ? files.reduce<number | null>((sum, entry) =>
     sum === null || entry.size === null ? null : sum + entry.size, 0) : null
   const TransferIcon = focused === 'local' ? Upload : Download
-  return <div className="fr-session" role={tab ? 'tabpanel' : undefined} id={tab ? 'fr-panel-' + tab.id : undefined} hidden={!visible} aria-labelledby={tab ? 'fr-tab-' + tab.id : undefined}>
+  return <div className="fr-session" {...drop.events} role={tab ? 'tabpanel' : undefined} id={tab ? 'fr-panel-' + tab.id : undefined} hidden={!visible} aria-labelledby={tab ? 'fr-tab-' + tab.id : undefined}>
     <div className="fr-transfer">
       <button type="button" className="fr-primary" disabled={busy || source.loading || target.loading || !selection.length || !source.listing || !target.listing || !connected}
         onClick={() => void transfer(source,target)}><TransferIcon/>{focused === 'local' ? tr("업로드") : tr("다운로드")}</button>
@@ -149,11 +156,17 @@ export function FileWorkspace({api, tab, visible, active, connect, choose}: {
           : <button type="button" className="workrail-control" onClick={tab ? connect : choose}>{tab ? tr("다시 연결") : tr("서버 선택")}</button>}
       </div>)}
     </div>
-    <footer className="fr-status">
-      <i className="fr-dot" data-state={tab?.state}/><span>{status}{tab ? ' · ' + tab.profile.name : ''}</span>
+    {visible && footer && createPortal(<div className="planrail-status fr-status">
+      <i aria-hidden="true" className="fr-dot" data-state={tab?.state}/><span className="fr-connection" title={[status,tab?.profile.name].filter(Boolean).join(' · ')}>{status}{tab ? ' · ' + tab.profile.name : ''}</span>
       <span role="status" className="fr-notice">{busy ? tr("작업 중…") : notice}</span>
       {!!selection.length && <span>{tr("{0}개 선택",selection.length)} · {fileSize(selectedSize)}</span>}
-    </footer>
+    </div>,footer)}
+    {drop.pending && canDrag && <FileDropDialog drop={drop.pending} server={tab!.profile.name} close={drop.cancel} confirm={() => {
+      const confirmed = drop.pending!
+      drop.cancel()
+      const upload = confirmed.source.side === 'local'
+      void transfer(upload ? local : remote, upload ? remote : local, confirmed)
+    }}/>}
     {edit && active && visible && <NameDialog edit={edit} busy={busy} close={() => setEdit(undefined)} apply={apply}/>}
   </div>
 }

@@ -1,0 +1,141 @@
+import {useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent} from 'react'
+import {createPortal} from 'react-dom'
+import type {FileRailApi, FileRailEntry, FileRailLocation, FileRailProfile} from '../../shared/filerail'
+import {tr} from '../../shared/locale'
+import {HomeWidgetHeading} from '../workrail/HomeWidget'
+import {errorMessage, LoginDialog} from './Dialogs'
+import {ExplorerPane} from './ExplorerPane'
+import {NameDialog, type ServerTab} from './FileWorkspace'
+import {useExplorer} from './useExplorer'
+import './filerail.css'
+import './home-file.css'
+
+type Deletion = {kind:'delete'; location: FileRailLocation; entries: FileRailEntry[]}
+
+export default function HomeFileRail({host}: {host: HTMLDivElement | null}) {
+  const api = window.fileRail
+  return api ? <Widget api={api} host={host}/> : null
+}
+
+// Keep the session and transfer alive when switching tools or hiding the menu.
+function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
+  const [tab, setTab] = useState<ServerTab>()
+  const [profiles, setProfiles] = useState<FileRailProfile[]>([])
+  const [login, setLogin] = useState<FileRailProfile>()
+  const [deletion, setDeletion] = useState<Deletion>()
+  const [message, setMessage] = useState('')
+  const [working, setWorking] = useState(false)
+  const [over, setOver] = useState(false)
+  const busy = useRef(false)
+  const session = useRef('')
+  const side = useMemo(() => ({side:'remote', tabId:tab?.id ?? ''}) as const, [tab?.id])
+  const remote = useExplorer(api, side, tab?.state === 'connected', tab?.profile)
+  const refreshWhenShown = useEffectEvent(() => {
+    if (tab?.state === 'connected' && remote.listing && !busy.current && !remote.loading) {
+      void remote.load(remote.listing.path)
+    }
+  })
+  useEffect(() => {
+    if (!host) {setLogin(undefined); setDeletion(undefined); setOver(false); return}
+    refreshWhenShown()
+    let current = true
+    void api.profiles().then(items => {if (current) setProfiles(items)})
+      .catch(reason => {if (current) setMessage(errorMessage(reason))})
+    return () => {current = false}
+  }, [api, host])
+  useEffect(() => {
+    const off = api.onDisconnected(id => setTab(current => current?.id === id
+      ? {...current, state:'disconnected', error:tr('SFTP 연결이 끊어졌습니다.')} : current))
+    return () => {
+      off()
+      if (session.current) void api.disconnect(session.current).catch(() => {})
+      session.current = ''
+    }
+  }, [api])
+
+  async function connect(profile:FileRailProfile, password:string) {
+    if (busy.current) return
+    const previous = session.current
+    const id = crypto.randomUUID()
+    session.current = id
+    setTab({id, profile, state:'connecting'})
+    setLogin(undefined)
+    setMessage('')
+    try {
+      if (previous) await api.disconnect(previous)
+      if (session.current !== id) return
+      await api.connect(id, profile.id, password)
+      setTab(current => current?.id === id && current.state === 'connecting' ? {...current, state:'connected'} : current)
+    } catch (reason) {
+      setTab(current => current?.id === id ? {...current, state:'disconnected', error:errorMessage(reason)} : current)
+    }
+  }
+  const ready = !!remote.listing && !remote.loading && !login && !deletion && tab?.state === 'connected'
+  async function upload(files:File[]) {
+    if (!ready || !remote.listing || busy.current || !files.length) return
+    const refresh = remote.afterWrite()
+    busy.current = true
+    setWorking(true)
+    setMessage('')
+    try {await api.dropFiles({...side, path:remote.listing.path}, files)}
+    catch (reason) {setMessage(errorMessage(reason))}
+    finally {await refresh(); busy.current = false; setWorking(false)}
+  }
+  function startDelete() {
+    if (!ready || !remote.listing || busy.current) return
+    const entries = remote.listing.entries.filter(entry => remote.selected.includes(entry.name))
+    if (entries.length) setDeletion({kind:'delete', location:{...side,path:remote.listing.path},entries})
+  }
+  async function remove() {
+    if (!deletion || busy.current) return
+    const refresh = remote.afterWrite()
+    busy.current = true
+    setWorking(true)
+    let removed = 0
+    try {
+      for (const entry of deletion.entries) {await api.remove(deletion.location, entry.name, true); removed++}
+      setDeletion(undefined)
+    } catch (reason) {
+      if (removed) setDeletion({...deletion, entries:deletion.entries.slice(removed)})
+      throw reason
+    } finally {await refresh(); busy.current = false; setWorking(false)}
+  }
+  function dragOver(event:DragEvent) {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = ready && !working ? 'copy' : 'none'
+    setOver(ready && !working)
+  }
+
+  if (!host) return null
+  return createPortal(<section className="workrail-surface workrail-widget workrail-file-widget" aria-labelledby="workrail-file-heading"
+    data-drop-active={over || undefined} onDragOver={dragOver}
+    onDragLeave={event => {if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOver(false)}}
+    onDrop={event => {
+      event.preventDefault()
+      event.stopPropagation()
+      setOver(false)
+      void upload(Array.from(event.dataTransfer.files))
+    }}>
+    <HomeWidgetHeading tool="filerail" id="workrail-file-heading">
+      <select aria-label={tr('등록된 서버 선택')} value={login?.id ?? tab?.profile.id ?? ''} disabled={working || tab?.state === 'connecting' || !profiles.length}
+        onChange={event => setLogin(profiles.find(item => item.id === event.target.value))}>
+        <option value="" disabled>{profiles.length ? tr('서버 선택') : tr('등록된 서버가 없습니다.')}</option>
+        {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+      </select>
+    </HomeWidgetHeading>
+    {!tab && <p className="workrail-muted">{profiles.length ? tr('서버를 선택하면 폴더와 파일을 표시합니다.') : tr('FileRail의 서버 메뉴에서 서버를 추가하세요.')}</p>}
+    {tab?.state === 'connecting' && <p className="workrail-muted" role="status">{tr('연결 중')}</p>}
+    {tab?.state === 'disconnected' && <div className="fr-home-recovery"><p role="alert">{tab.error}</p>
+      <button type="button" className="workrail-control" onClick={() => setLogin(profiles.find(item => item.id === tab.profile.id) ?? tab.profile)}>{tr('다시 연결')}</button></div>}
+    {tab?.state === 'connected' && <><ExplorerPane explorer={remote} compact active title={tab.profile.name} busy={working}
+      edit={startDelete} copy={() => {}} paste={() => {}} focus={() => {}}/>
+      {remote.error && !remote.listing && <button type="button" className="workrail-control" onClick={() => void remote.load({home:true})}>{tr('홈 폴더')}</button>}</>}
+    {working && <p className="workrail-muted" role="status">{tr('작업 중…')}</p>}
+    {message && <p className="fr-error" role="alert">{message}</p>}
+    {login && <LoginDialog description={login.name + ' · ' + login.username + '@' + login.host + ':' + login.port}
+      close={() => setLogin(undefined)} connect={password => void connect(login, password)}/>}
+    {deletion && <NameDialog edit={deletion} busy={working} close={() => setDeletion(undefined)} apply={remove}/>}
+  </section>, host)
+}

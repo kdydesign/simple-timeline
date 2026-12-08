@@ -3,7 +3,8 @@ import {homedir, tmpdir} from 'node:os'
 import path from 'node:path'
 import type {BrowserWindow} from 'electron'
 import {afterEach, expect, it, vi} from 'vitest'
-import {LocalFileSystem} from '../../src/main/filerail/filesystem'
+import {LocalFileSystem, SftpFileSystem} from '../../src/main/filerail/filesystem'
+import {FileRailSessions} from '../../src/main/filerail/sessions'
 import {registerFileRailIpc} from '../../src/main/filerail/ipc'
 import {fileRailConflictChannel} from '../../src/shared/filerail'
 
@@ -149,4 +150,65 @@ it('rejects a paste after the browsed source or destination folder is redirected
   expect((await invoke('paste', {...side,path:target})).ok).toBe(false)
   expect(await readdir(replacement)).toEqual([])
   await registration.shutdown()
+})
+
+it('updates an existing profile in place and rejects missing IDs and secret fields', async () => {
+  const {invoke, temp, localStart} = await setup()
+  const [first] = (await invoke('profiles')).value
+  const second = (await invoke('saveProfile',{name:'Two',host:'localhost',port:2200,username:'guest'})).value
+  const edit = {name:'Updated', host:'stage.test', port:2222, username:'owner', remoteStart:'/start'}
+  expect(first.localStart).toBe(localStart)
+  expect((await invoke('updateProfile','missing',edit)).ok).toBe(false)
+  expect((await invoke('updateProfile',first.id,{...edit,password:'session-only'})).ok).toBe(false)
+  expect((await invoke('updateProfile',first.id,{...edit,port:0})).ok).toBe(false)
+  expect((await invoke('profiles')).value).toEqual([first,second])
+  const saved = {id:first.id,...edit}
+  expect(await invoke('updateProfile',first.id,edit)).toEqual({ok:true,value:saved})
+  expect((await invoke('profiles')).value).toEqual([saved,second])
+  expect(JSON.parse(await readFile(path.join(temp,'filerail-profiles.json'),'utf8'))).toEqual([saved,second])
+})
+
+it('binds the server and initial folder to each connection when a profile is edited', async () => {
+  const {invoke} = await setup()
+  const [{id}] = (await invoke('profiles')).value
+  const original = {name:'QA',host:'first.test',port:22,username:'first',remoteStart:'/before'}
+  const edited = {name:'Stage',host:'second.test',port:2200,username:'second',remoteStart:'/after'}
+  const remote = Object.create(SftpFileSystem.prototype) as SftpFileSystem
+  const browse = vi.spyOn(remote,'browse').mockImplementation(async directory => ({
+    path:directory, parent:'/', root:'/', home:'/home', entries:[],
+  }))
+  const connect = vi.spyOn(FileRailSessions.prototype,'connect').mockResolvedValue(remote)
+  const filesystem = vi.spyOn(FileRailSessions.prototype,'remote').mockReturnValue(remote)
+  const side = {side:'remote',tabId:'tab'}
+  try {
+    await invoke('updateProfile',id,original)
+    expect((await invoke('connect','tab',id,'first-password')).ok).toBe(true)
+    await invoke('updateProfile',id,edited)
+    expect((await invoke('browse',side,{initial:true})).ok).toBe(true)
+    expect(browse).toHaveBeenLastCalledWith('/before')
+    expect(connect).toHaveBeenCalledExactlyOnceWith('tab',{id,...original},'first-password',expect.any(Function))
+    expect((await invoke('connect','tab',id,'second-password')).ok).toBe(true)
+    expect(connect).toHaveBeenLastCalledWith('tab',{id,...edited},'second-password',expect.any(Function))
+    expect((await invoke('browse',side,{initial:true})).ok).toBe(true)
+    expect(browse).toHaveBeenLastCalledWith('/after')
+  } finally {
+    filesystem.mockRestore()
+    connect.mockRestore()
+    browse.mockRestore()
+  }
+})
+
+
+it('accepts a displayed child folder for transfer without granting unlisted destinations', async () => {
+  const {invoke, side, localStart, location, browse} = await setup()
+  const child = path.join(localStart, 'inbox')
+  await mkdir(child)
+  await writeFile(path.join(localStart, 'one.txt'), 'drop')
+  await browse()
+  const send = (target:string) => invoke('transfer',location,['one.txt'],{...side,path:target})
+  expect((await send(child)).ok).toBe(true)
+  expect(await readFile(path.join(child,'one.txt'),'utf8')).toBe('drop')
+  await mkdir(path.join(child,'unseen'))
+  expect((await send(path.join(child,'unseen'))).ok).toBe(false)
+  expect((await send(path.join(localStart,'one.txt'))).ok).toBe(false)
 })

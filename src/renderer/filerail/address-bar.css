@@ -1,0 +1,32 @@
+.fr-address {
+  display: flex;
+  align-items: center;
+  flex: 1 1 90px;
+  min-width: 0;
+  position: relative;
+  border: 1px solid var(--control-border);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.fr-address:focus-within { border-color: var(--accent); }
+.fr-address input {
+  flex: 1; width: 0; min-width: 0; height: 23px; padding: 0 5px;
+  border: 0; outline: 0; color: var(--text); background: transparent;
+  font: 12px ui-monospace, monospace; text-overflow: ellipsis;
+}
+.fr-address input:focus { text-overflow: clip; }
+.fr-address .fr-address-toggle {
+  display: grid; place-items: center; width: 21px; height: 23px; min-height: 0; padding: 0;
+  border: 0; box-shadow: none; color: var(--muted); background: transparent;
+}
+.fr-address-menu {
+  position: absolute; z-index: 3; top: calc(100% + 2px); left: 0;
+  min-width: 100%; width: max-content; max-width: min(50cqw, 480px); max-height: 225px;
+  overflow: auto; padding: 2px; border: 1px solid var(--control-border); border-radius: 3px;
+  color: var(--text); background: var(--surface); box-shadow: 0 4px 12px #0003;
+}
+.fr-address-menu [role="option"] {
+  padding: 4px 6px; font: 12px ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap;
+  cursor: pointer;
+}
+.fr-address-menu [aria-selected="true"], .fr-address-menu [role="option"]:hover { background: var(--selected-control); }

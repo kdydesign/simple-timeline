@@ -62,6 +62,8 @@ import "./flat-glass.css";
 import "./planrail.css";
 import "./forest-crystal.css";
 import "./workrail.css";
+const HomeFileRail = lazy(() => import('./filerail/HomeFileRail'))
+const FileRailConflicts = lazy(() => import('./filerail/FileRailConflicts'))
 const FileRail = lazy(() => import('./filerail/FileRail'))
 const DeviceRail = lazy(() => import('./devicerail/DeviceRail').then(({DeviceRail}) => ({default:DeviceRail})))
 const PostRail = lazy(() => import('./postrail/PostRail').then(({PostRail}) => ({default:PostRail})))
@@ -101,6 +103,7 @@ export function App({
   const [postRailResult,setPostRailResult]=useState<PostRailResultTarget|null>(null);
   const [openedPostRail, setOpenedPostRail] = useState(tool === 'postrail');
   const postrail = usePostRail((tool === 'home' && postVisible) || openedPostRail);
+  const [fileWidgetHost, setFileWidgetHost] = useState<HTMLDivElement | null>();
   const [openedFileRail, setOpenedFileRail] = useState(tool === 'filerail');
   const [openedTermRail, setOpenedTermRail] = useState(tool === 'termrail');
   const [runtimeVersion, setRuntimeVersion] = useState<string>();
@@ -844,7 +847,7 @@ export function App({
       {warning&&<div className="toast warning-toast" role="alert">{warning.message}</div>}
       <div className="toast" hidden={!!warning} role="status" aria-live="polite">{timeline.phase === "ready" && !timeline.error && !formError ? notice : ""}</div>
       </div>
-      {tool === "home" && <Home showPlan={planVisible} showNode={visible('node')}
+      {tool === "home" && <Home fileWidgetRef={window.fileRail && visible('filerail') ? setFileWidgetHost : undefined} showPlan={planVisible} showNode={visible('node')}
         deviceWidget={deviceVisible && <DeviceWidget rail={deviceRail} onOpenSsh={sshVisible ? openDeviceSsh : undefined}
           onOpen={()=>selectTool('devicerail')}/>}
         postrail={postVisible ? postrail : undefined} onPostRail={()=>selectTool("postrail")}
@@ -866,6 +869,10 @@ export function App({
             } else dockButton.current?.focus();
           });
         }}/>}
+      {window.fileRail && (openedFileRail || fileWidgetHost !== undefined) && <Suspense fallback={null}>
+        {fileWidgetHost !== undefined && <HomeFileRail host={fileWidgetHost}/>}
+        <FileRailConflicts/>
+      </Suspense>}
       {openedPostRail && <Suspense fallback={tool === "postrail" ? <div role="status">{tr("PostRail 여는 중…")}</div> : null}>
         <PostRail postrail={postrail} active={tool === "postrail"} onDirtyChange={setPostRailDirty} resultTarget={postRailResult} onResultOpened={()=>setPostRailResult(null)}/>
       </Suspense>}
@@ -873,7 +880,7 @@ export function App({
         <DeviceRail rail={deviceRail} onOpenSsh={sshVisible ? openDeviceSsh : undefined}/>
       </Suspense>}
       {openedFileRail && <div className="workrail-file-seat" hidden={tool !== 'filerail'} inert={tool !== 'filerail'}>
-        <Suspense fallback={<div role="status">{tr('FileRail 여는 중…')}</div>}><FileRail active={tool === 'filerail'}/></Suspense>
+        <Suspense fallback={<div role="status">{tr('FileRail 여는 중…')}</div>}><FileRail active={tool === 'filerail'} sharedConflicts/></Suspense>
       </div>}
       {openedTermRail && <Suspense fallback={tool === "termrail" ? <div role="status">{tr("TermRail 여는 중…")}</div> : null}>
         <TermRail active={tool === "termrail"} deviceTarget={deviceSsh} onDeviceOpened={()=>setDeviceSsh(null)} />
