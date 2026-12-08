@@ -203,9 +203,16 @@ describe('immutable update bundles', () => {
     await expect(catalog.importBundle(await bundle(dir, { content: 'changed installer' }))).rejects.toThrow(/immutable/i)
     expect((await catalog.publish()).publicationId).not.toBe(before.publicationId)
   })
-  it('refuses publishing a different host version or source and suspends it on changed host startup', async () => {
-    const { dir, catalog } = await setup(); await catalog.importBundle(await bundle(dir, { version: '0.9.0' })); await expect(catalog.publish()).rejects.toThrow(/host/i)
-    await catalog.importBundle(await bundle(dir)); await catalog.publish()
+  it('refuses to publish a bundle whose version differs from the host', async () => {
+    const { dir, catalog } = await setup()
+    await catalog.importBundle(await bundle(dir, { version: '0.9.0' }))
+    await expect(catalog.publish()).rejects.toThrow(/host/i)
+    expect(catalog.status().publication).toBeNull()
+  })
+  it('suspends publication when a host restarts with a different source', async () => {
+    const { dir, catalog } = await setup()
+    await catalog.importBundle(await bundle(dir))
+    await catalog.publish()
     const reopened = await UpdateCatalog.open({ root: join(dir, 'updates'), hostId: 'host-1', hostVersion: '0.8.0', hostSourceSha: 'b'.repeat(40) })
     expect(reopened.status().publication).toBeNull(); await expect(reopened.publish()).rejects.toThrow(/host/i)
   })

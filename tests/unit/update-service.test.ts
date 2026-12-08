@@ -288,8 +288,15 @@ it('rechecks a newly selected receiver endpoint even if an old request is still 
  await service.setSharing(f.context)
  const old=service.check()
  await service.setSharing({...f.context,publisher:{...publisher,isPublisher:false},connection:{...f.context.connection!,token:'new',trust:{...f.context.connection!.trust,hostId:'new-host'}}})
+ // Wait for the automatic recheck to commit its result without triggering another check.
+ const available=new Promise<void>(resolve=>{
+  const unsubscribe=service.subscribe(state=>{
+   if(state.connected&&state.phase==='available'){unsubscribe();resolve()}
+  })
+ })
  release();await old
- await vi.waitFor(()=>expect(service.getState()).toMatchObject({phase:'available',connected:true,canDownload:true}))
+ await available
+ expect(service.getState()).toMatchObject({phase:'available',connected:true,canDownload:true})
 })
 it('drops a file selection completed after the local publisher changes',async()=>{
  const f=await fixture();await f.service.dispose()
