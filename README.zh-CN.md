@@ -9,7 +9,7 @@
 
 <h3 align="center">在同一个 Windows 工具箱中管理团队日程、开发环境和测试设备</h3>
 
-<p align="center"><img src="docs/readme/workspace-overview.webp" width="960" alt="六种工具汇聚在同一个工作空间。Home、PlanRail、NodeRail、TermRail、PostRail 和 DeviceRail 各自指向中央标有 Work 的任务。"></p>
+<p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="六种工具汇聚在同一个工作空间。Home、PlanRail、NodeRail、TermRail、PostRail 和 DeviceRail 各自指向中央标有 Work 的任务。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
