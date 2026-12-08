@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Dialog } from 'radix-ui'
 import type { NodeEnvironment as Environment } from '../../shared/node-management'
@@ -43,8 +44,10 @@ function EnvironmentPicker({ node, open, onOpenChange, onReturnFocus }: {
     <Dialog.Portal>
       <Dialog.Overlay className="workrail-dialog-overlay" />
       <Dialog.Content className="workrail-dialog" onCloseAutoFocus={event => { event.preventDefault(); onReturnFocus() }}>
-        <Dialog.Title>관리 환경 선택</Dialog.Title>
-        <Dialog.Description>Node 버전을 관리할 Windows 또는 WSL2 환경을 선택하세요.</Dialog.Description>
+        <Dialog.Title>{tr("관리 환경 선택")}</Dialog.Title>
+        <Dialog.Description>{node.state?.platform === 'darwin'
+          ? tr('이 Mac에서 사용할 Node 관리자를 선택하세요. 다음 실행에도 같은 관리자를 사용합니다.')
+          : tr("Node 버전을 관리할 Windows 또는 WSL2 환경을 선택하세요.")}</Dialog.Description>
         {environments?.error && <p role="alert">{environments.error.message}</p>}
         {(node.controlError ?? node.state?.error) && <p role="alert">{(node.controlError ?? node.state?.error)?.message}</p>}
         <ul className="workrail-environment-list">
@@ -54,12 +57,12 @@ function EnvironmentPicker({ node, open, onOpenChange, onReturnFocus }: {
               onClick={() => void select(environment)}>
               <strong>{environment.kind === 'wsl2' ? 'WSL2 · ' + environment.label : environment.label}</strong>
               <span>{environment.kind === 'wsl2'
-                ? environment.running ? environment.user ?? '기본 사용자 확인 전' : '종료됨 · 기본 사용자 확인 전'
-                : environment.id === environments.selectedId ? '현재 관리 환경' : '로컬 환경'}</span>
+                ? environment.running ? environment.user ?? tr("기본 사용자 확인 전") : tr("종료됨 · 기본 사용자 확인 전")
+                : environment.id === environments.selectedId ? tr("현재 관리 환경") : tr("로컬 환경")}</span>
             </button>
           </li>)}
         </ul>
-        <Dialog.Close type="button" className="workrail-control" disabled={!!node.environmentPending}>닫기</Dialog.Close>
+        <Dialog.Close type="button" className="workrail-control" disabled={!!node.environmentPending}>{tr("닫기")}</Dialog.Close>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
@@ -74,16 +77,16 @@ export function EnvironmentActions({ node, onEnvironment }: { node: NodeManageme
   if (!canSelect && !stopped && environments.status !== 'error') return null
   return <div className="workrail-environment-actions">
     {canSelect && <button type="button" className="workrail-control" disabled={node.busy || node.catalogPending}
-      onClick={onEnvironment}>{environment ? '환경 변경' : '환경 선택'}</button>}
+      onClick={onEnvironment}>{environment ? tr("환경 변경") : tr("환경 선택")}</button>}
     {stopped && <button type="button" className="workrail-control workrail-primary" disabled={node.busy}
-      onClick={() => void node.changeEnvironment({ kind: 'start' })}>환경 시작</button>}
+      onClick={() => void node.changeEnvironment({ kind: 'start' })}>{tr("환경 시작")}</button>}
     {environments.status === 'error' && <button type="button" className="workrail-control" disabled={!nodeCanRecheck(node)}
-      onClick={() => void node.refresh()}>다시 확인</button>}
+      onClick={() => void node.refresh()}>{tr("다시 확인")}</button>}
   </div>
 }
 
 export function EnvironmentName({ node }: { node: NodeManagement }) {
-  return <span>{nodeEnvironmentLabel(node)}{node.environment?.kind === 'wsl2' && !node.environment.running && ' · 종료됨'}</span>
+  return <span>{nodeEnvironmentLabel(node)}{node.environment?.kind === 'wsl2' && !node.environment.running && tr(" · 종료됨")}</span>
 }
 
 export function ManagerBadge({ node }: { node: NodeManagement }) {

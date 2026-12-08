@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import type {Terminal} from '@xterm/xterm'
 import {attachTerminal, initialStatus, type TerminalStatus} from './terminal-session'
@@ -41,7 +42,7 @@ function LoginPrompt({active, onLogin, onStartup}: {
     setUsername(null)
   }
 
-  if (submitted) return <span role="status">인증 중…</span>
+  if (submitted) return <span role="status">{tr("인증 중…")}</span>
   const password = username !== null
   return <form className="termrail-login" onSubmit={submit} autoComplete="off">
     <label>
@@ -57,24 +58,24 @@ function LoginPrompt({active, onLogin, onStartup}: {
       setSubmitted(true)
       setFileError(false)
       void onStartup().catch(() => {setSubmitted(false); setFileError(true)})
-    }}>시작 파일로 로그인</button>}
-    {fileError && <p role="alert">시작 파일로 로그인할 수 없습니다. 직접 로그인하거나 서버의 시작 파일을 확인하세요.</p>}
+    }}>{tr("시작 파일로 로그인")}</button>}
+    {fileError && <p role="alert">{tr("시작 파일로 로그인할 수 없습니다. 직접 로그인하거나 서버의 시작 파일을 확인하세요.")}</p>}
   </form>
 }
 
 function HostKeyPrompt({status, trust, onClose}: {status: TerminalStatus; trust(): Promise<void>; onClose(): void}) {
   const [submitted, setSubmitted] = useState(false)
-  return <section className="termrail-host-key" aria-label="SSH 호스트 키 확인">
-    <strong>{status.previousFingerprint ? '서버의 호스트 키가 변경되었습니다.' : '처음 연결하는 서버입니다.'}</strong>
+  return <section className="termrail-host-key" aria-label={tr("SSH 호스트 키 확인")}>
+    <strong>{status.previousFingerprint ? tr("서버의 호스트 키가 변경되었습니다.") : tr("처음 연결하는 서버입니다.")}</strong>
     <span>{status.host}:{status.port}</span>
-    {status.previousFingerprint && <span>기존 지문 {status.previousFingerprint}</span>}
-    <span>서버 지문 {status.fingerprint}</span>
-    <span>서버 관리자가 제공한 지문과 일치하는지 확인하세요.</span>
+    {status.previousFingerprint && <span>{tr("기존 지문")} {status.previousFingerprint}</span>}
+    <span>{tr("서버 지문")} {status.fingerprint}</span>
+    <span>{tr("서버 관리자가 제공한 지문과 일치하는지 확인하세요.")}</span>
     <div>
-      <button type="button" onClick={onClose}>거부</button>
+      <button type="button" onClick={onClose}>{tr("거부")}</button>
       <button type="button" disabled={submitted || !status.fingerprint}
         onClick={() => {setSubmitted(true); void trust()}}>
-        {status.previousFingerprint ? '변경된 키 신뢰' : '키 신뢰'}
+        {status.previousFingerprint ? tr("변경된 키 신뢰") : tr("키 신뢰")}
       </button>
     </div>
   </section>
@@ -92,7 +93,7 @@ function SessionPane({sessionId, startupId, active, onClose, onEnded}: PaneProps
   useEffect(() => {
     const host = mount.current!
     if (!api) {
-      setError('SSH 연결 서비스를 사용할 수 없습니다.')
+      setError(tr("SSH 연결 서비스를 사용할 수 없습니다."))
       return
     }
     const attachment = attachTerminal(api, sessionId, host, (next, truncated) => {
@@ -118,21 +119,21 @@ function SessionPane({sessionId, startupId, active, onClose, onEnded}: PaneProps
   }, [active, status.phase])
 
   const connected = !error && status.phase === 'connected'
-  const pendingMessage = status.phase === 'authenticating' ? '인증 중…'
-    : status.phase === 'opening-shell' ? '터미널 여는 중…' : '연결 중…'
+  const pendingMessage = status.phase === 'authenticating' ? tr("인증 중…")
+    : status.phase === 'opening-shell' ? tr("터미널 여는 중…") : tr("연결 중…")
   const ended = status.phase === 'closed' || status.phase === 'failed' || !!error
   useEffect(() => {if (ended) onEnded?.()}, [ended, onEnded])
-  const handleActionError = () => setError('SSH 연결 요청을 처리할 수 없습니다.')
+  const handleActionError = () => setError(tr("SSH 연결 요청을 처리할 수 없습니다."))
   return <div ref={root} className="termrail-console" data-state={error ? 'failed' : status.phase}
     data-terminal-input={connected ? '' : undefined} tabIndex={-1}>
     <div ref={mount} className="termrail-xterm" style={{visibility: connected || ended ? 'visible' : 'hidden'}} />
-    {truncated && <small className="termrail-transcript-note">최근 출력부터 표시합니다.</small>}
+    {truncated && <small className="termrail-transcript-note">{tr("최근 출력부터 표시합니다.")}</small>}
     {connected && status.startupInput && <small className="termrail-console-status" role="status">
-      {status.startupInput === 'sending' ? '시작 파일 전송 중'
-        : '시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.'}
+      {status.startupInput === 'sending' ? tr("시작 파일 전송 중")
+        : tr("시작 파일 입력을 중단했습니다. 장비 화면을 확인하고 터미널에서 직접 입력하세요.")}
     </small>}
     {ended ? <div className="termrail-console-status" role="status">
-      {error || status.message || (status.phase === 'closed' ? '연결이 종료되었습니다.' : '서버에 연결하지 못했습니다.')}
+      {error || status.message || (status.phase === 'closed' ? tr("연결이 종료되었습니다.") : tr("서버에 연결하지 못했습니다."))}
     </div> : !connected && <div className="termrail-console-prompt">
       {status.phase === 'login'
         ? <LoginPrompt active={active} onStartup={startupId ? () => api!.startProfile(sessionId, startupId) : undefined}

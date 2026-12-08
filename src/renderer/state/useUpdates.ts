@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import type {UpdateApi,UpdateState} from '../../shared/updates'
@@ -43,13 +44,13 @@ export function useUpdates(api:UpdateApi|undefined=window.timelineUpdates){
  useEffect(()=>{
   alive.current=true;if(!api)return
   const off=api.onChange(accept)
-  void api.getState().then(result=>{if(!alive.current)return;if(result.ok)accept(result.data);else if(!latest.current)setError(result.error.message)}).catch(()=>{if(alive.current&&!latest.current)setError('업데이트 상태를 읽지 못했습니다.')})
+  void api.getState().then(result=>{if(!alive.current)return;if(result.ok)accept(result.data);else if(!latest.current)setError(result.error.message)}).catch(()=>{if(alive.current&&!latest.current)setError(tr("업데이트 상태를 읽지 못했습니다."))})
   return()=>{alive.current=false;off()}
  },[api,accept])
  const run=useCallback(async(...[action,deviceId]:[UpdateAction]|['setPublisher',string|null])=>{
   if(!api||pending.current.has(action)||(action!=='cancel'&&pending.current.size))return
   pending.current.add(action);setBusy(true);setError(null)
-  try{const result=await (action==='setPublisher'?api.setPublisher(deviceId):api[action]());if(alive.current){if(result.ok)accept(result.data);else setError(result.error.message)}}catch{if(alive.current)setError('업데이트 작업 결과를 확인하지 못했습니다. 다시 시도해 주세요.')}
+  try{const result=await (action==='setPublisher'?api.setPublisher(deviceId):api[action]());if(alive.current){if(result.ok)accept(result.data);else setError(result.error.message)}}catch{if(alive.current)setError(tr("업데이트 작업 결과를 확인하지 못했습니다. 다시 시도해 주세요."))}
   finally{pending.current.delete(action);if(alive.current)setBusy(pending.current.size>0)}
  },[api,accept])
  return{state,error,busy,run,acknowledgeOpen:async(token:string)=>{const result=await api?.acknowledgeOpen(token);if(result?.ok)accept(result.data)}}

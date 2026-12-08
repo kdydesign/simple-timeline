@@ -1,0 +1,75 @@
+name: macOS arm64
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      distribution:
+        description: Build signed and notarized distribution artifacts
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  development:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Verify Mac Node adapters and platform-specific update handling
+        run: npm run test:unit -- tests/unit/node-mac.test.ts tests/unit/update-bundle.test.ts tests/unit/update-installer.test.ts
+      - run: npm run dist:mac:dev
+      - run: node scripts/testing/macos-packaged-smoke.mjs artifacts/macos-development
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkRail-macOS-arm64-development-${{ github.sha }}
+          path: |
+            artifacts/macos-development/*.dmg
+            artifacts/macos-development/*.dmg.sha256
+          if-no-files-found: error
+
+  distribution:
+    if: github.event_name == 'workflow_dispatch' && inputs.distribution && github.ref == 'refs/heads/main'
+    needs: development
+    runs-on: macos-15
+    environment: macos-distribution
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Prepare the notary credential in the disposable runner keychain
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: xcrun notarytool store-credentials WorkRailNotary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD"
+      - name: Build, notarize and verify the DMG and application ZIP
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEYCHAIN_PROFILE: WorkRailNotary
+        run: npm run dist:mac
+      - run: node scripts/testing/macos-packaged-smoke.mjs release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkRail-macOS-arm64-${{ github.sha }}
+          path: |
+            release/*.dmg
+            release/*.dmg.sha256
+            release/*-update.zip
+            release/*-update.zip.sha256
+          if-no-files-found: error

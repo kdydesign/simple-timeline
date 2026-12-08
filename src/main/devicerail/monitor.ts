@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {deviceServices} from '../../shared/device-rail'
 import type {DeviceHealth, DeviceObservation, DeviceProbeAxis as Axis, RailDevice} from '../../shared/device-rail'
 import {axisAlertsEnabled, probeAxes, sameProbeTarget, serviceForAxis} from './probe-target'
@@ -12,12 +13,12 @@ export interface ProbeResult {
 
 function failed(error: Error, signal: AbortSignal): ProbeResult {
   const code = (error as NodeJS.ErrnoException).code ?? ''
-  let detail = '연결에 실패했습니다.'
-  if (signal.aborted || code === 'ETIMEDOUT') detail = '응답 대기 시간이 초과되었습니다.'
-  else if (code === 'ECONNREFUSED') detail = '연결이 거부되었습니다.'
-  else if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') detail = '호스트 이름을 확인할 수 없습니다.'
-  else if (/CERT|TLS|SSL|SELF_SIGNED|VERIFY_LEAF|ISSUER/.test(code)) detail = 'TLS 연결 또는 인증서 검증에 실패했습니다.'
-  else if (code === 'ECONNRESET') detail = '원격 장비에서 연결을 닫았습니다.'
+  let detail = tr("연결에 실패했습니다.")
+  if (signal.aborted || code === 'ETIMEDOUT') detail = tr("응답 대기 시간이 초과되었습니다.")
+  else if (code === 'ECONNREFUSED') detail = tr("연결이 거부되었습니다.")
+  else if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') detail = tr("호스트 이름을 확인할 수 없습니다.")
+  else if (/CERT|TLS|SSL|SELF_SIGNED|VERIFY_LEAF|ISSUER/.test(code)) detail = tr("TLS 연결 또는 인증서 검증에 실패했습니다.")
+  else if (code === 'ECONNRESET') detail = tr("원격 장비에서 연결을 닫았습니다.")
   return {ok:false, detail}
 }
 
@@ -30,13 +31,13 @@ function socketProbe(host: string, port: number, signal: AbortSignal, ssh: boole
     }
     socket.on('error', error => finish(failed(error, signal)))
     if (!ssh) {
-      socket.once('connect', () => finish({ok:true, detail:'TCP 연결 성공'}))
+      socket.once('connect', () => finish({ok:true, detail:tr("TCP 연결 성공")}))
       return
     }
 
     // An SSH server can emit informational lines before its identification.
     // Stop reading as soon as that identification arrives, before authentication.
-    const invalid = {ok:false, detail:'SSH 프로토콜 응답을 확인하지 못했습니다.'}
+    const invalid = {ok:false, detail:tr("SSH 프로토콜 응답을 확인하지 못했습니다.")}
     let pending = ''
     let consumed = 0
     socket.on('data', chunk => {
@@ -48,7 +49,7 @@ function socketProbe(host: string, port: number, signal: AbortSignal, ssh: boole
         if (consumed > 8192 || line.startsWith('HTTP/')) return finish(invalid)
         if (line.startsWith('SSH-')) {
           const valid = newline + 1 <= 255 && /^SSH-(?:2\.0|1\.99)-[!-~]+(?: [ -~]*)?$/.test(line)
-          return finish(valid ? {ok:true, detail:'SSH 프로토콜 응답 확인'} : invalid)
+          return finish(valid ? {ok:true, detail:tr("SSH 프로토콜 응답 확인")} : invalid)
         }
         pending = pending.slice(newline + 1)
       }
@@ -71,7 +72,7 @@ export function probeHttp(url: string, signal: AbortSignal): Promise<ProbeResult
   return new Promise(resolve => {
     const request = get(url, {signal, agent:false, rejectUnauthorized:true}, response => {
       const code = response.statusCode ?? 0
-      const auth = code === 401 ? ' · 인증 필요' : code === 403 ? ' · 권한 없음' : ''
+      const auth = code === 401 ? tr(" · 인증 필요") : code === 403 ? tr(" · 권한 없음") : ''
       resolve({ok:code >= 200 && code < 300, detail:`HTTP ${code}${auth}`})
       response.destroy()
     })
@@ -88,7 +89,7 @@ function probeAxis(device: RailDevice, axis: Axis, signal: AbortSignal): Promise
   const check = serviceForAxis(device, axis)?.check
   if (check?.kind === 'tcp') return probeTcp(device.host, check.port, signal)
   if (check?.kind === 'http') return probeHttp(check.url, signal)
-  throw Error('제품 서비스 검사가 설정되지 않았습니다.')
+  throw Error(tr("제품 서비스 검사가 설정되지 않았습니다."))
 }
 
 function initial(unconfigured = false): DeviceObservation {
@@ -148,7 +149,7 @@ export class DeviceMonitor {
 
   health(id: string): DeviceHealth {
     const entry = this.entries.get(id)
-    if (!entry) throw Error('장비를 찾을 수 없습니다.')
+    if (!entry) throw Error(tr("장비를 찾을 수 없습니다."))
     const configured = deviceServices(entry.device)
     const services = Object.fromEntries(configured.map(({id}) => [id, {...entry.observations.get(`service:${id}`)!}]))
     return {ssh:{...entry.observations.get('ssh')!}, services, service:configured.length ? services[configured[0].id] : initial(true)}
@@ -248,7 +249,7 @@ export class DeviceMonitor {
     try {
       result = await this.probe(device, axis, signal)
     } catch {
-      result = {ok:false, detail:'상태를 확인할 수 없습니다.'}
+      result = {ok:false, detail:tr("상태를 확인할 수 없습니다.")}
     }
     if (controller.signal.aborted) return
     const now = Date.now()

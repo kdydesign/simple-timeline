@@ -1,0 +1,135 @@
+{
+  "workrail-start": {
+    "intro": "Home shows today’s schedules and the development environment on this Mac. Reopen a hidden window from the Dock or the WorkRail menu bar icon."
+  },
+  "workrail-home": {
+    "steps": {
+      "3": {
+        "title": "Check the Mac environment",
+        "text": "Home and NodeRail use the same nvm-sh or nodenv environment. Open its version directory with the folder button and check progress in Node operations."
+      }
+    }
+  },
+  "home-node": {
+    "intro": "Home and NodeRail share the selected Node manager on this Mac. Home lists up to five installed versions with the active version first.",
+    "steps": {
+      "0": {
+        "title": "Choose a manager",
+        "text": "A single installed nvm-sh or nodenv manager is selected automatically. If both are installed, your first choice is saved for this user. Open NodeRail for the full installed list."
+      },
+      "1": {
+        "title": "Verify in a new terminal",
+        "text": "Select Use, open a new terminal and check node --version. Project .nvmrc or .node-version files and running processes are preserved."
+      }
+    }
+  },
+  "node-management": {
+    "steps": {
+      "0": {
+        "title": "Choose the Mac environment",
+        "text": "WorkRail finds nvm-sh and nodenv on Apple Silicon. It selects a sole manager automatically and remembers your choice if both exist. If neither exists, open the official nvm installation guide and refresh after setup."
+      }
+    }
+  },
+  "node-environments": {
+    "title": "Choose nvm-sh or nodenv on Mac",
+    "intro": "WorkRail detects managers available to the current user on Apple Silicon. Home and NodeRail use the same choice.",
+    "steps": {
+      "0": {
+        "title": "Choose an installed manager",
+        "text": "Look for nvm-sh or nodenv in the environment selector. With one manager selection is automatic. With two, choose the one to manage; your choice persists across restarts."
+      },
+      "1": {
+        "title": "Install a missing manager",
+        "text": "Open the official nvm installation guide and install it for the current user. Check shell initialization, then refresh the environment in NodeRail."
+      },
+      "2": {
+        "title": "Check nodenv capabilities",
+        "text": "Installing Node through nodenv needs the node-build plugin. Use changes the user default and preserves the project’s .node-version."
+      }
+    }
+  },
+  "node-install": {
+    "title": "Install Node and set the Mac default",
+    "steps": {
+      "0": {
+        "title": "Install for Apple Silicon",
+        "text": "Choose a version from the official list and click Install. WorkRail uses the selected Mac manager. nodenv requires node-build for installation."
+      },
+      "1": {
+        "title": "Verify installation",
+        "text": "Check the log and installed list. On failure, check the manager path, access to the official server and write permission on the version directory."
+      },
+      "2": {
+        "title": "Set the default",
+        "text": "Click Use beside an installed version. Check node --version in a new terminal. A project with .nvmrc or .node-version may select its own version."
+      },
+      "3": {
+        "title": "Recheck an uncertain result",
+        "text": "After the operation, refresh the environment and ensure the selected manager initializes in a new terminal. Already running Node processes retain their versions."
+      }
+    }
+  },
+  "node-operation-log": {
+    "steps": {
+      "0": {
+        "title": "Copy diagnostics",
+        "text": "Use Copy diagnostics to copy the Mac manager’s history and failure code."
+      }
+    }
+  },
+  "notifications-mute": {
+    "intro": "Click the WorkRail menu bar icon to pause notifications on this Mac."
+  },
+  "window-tray": {
+    "title": "Mac windows, menu bar and login items",
+    "intro": "Closing the window leaves WorkRail running. Choose Quit from the WorkRail menu to end the app.",
+    "steps": {
+      "0": {
+        "title": "Reopen the window",
+        "text": "Closing keeps edits, sync and notifications active. Click WorkRail in the Dock or choose Open from its menu bar icon."
+      },
+      "1": {
+        "title": "Use the menu bar",
+        "text": "Click WorkRail to check status and version, open at login or mute notifications. If startup is blocked, allow WorkRail in System Settings → Login Items."
+      },
+      "2": {
+        "title": "Quit the app",
+        "text": "Press ⌘Q or choose Quit. WorkRail finishes pending saves and discards unsaved edits. Notifications, synchronization and hosting stop."
+      }
+    }
+  },
+  "installation": {
+    "intro": "On Apple Silicon, install WorkRail from its DMG. The application bundle and user data are stored separately.",
+    "steps": {
+      "0": {
+        "title": "Install from the DMG",
+        "text": "On macOS 13 Ventura or later, open the WorkRail DMG for Apple Silicon, drag WorkRail into Applications and launch the installed copy."
+      },
+      "1": {
+        "title": "Install a team update",
+        "text": "When the distributor offers the macOS arm64 package, use UPDATE to receive it. Installation verifies the signed application. Save drafts first and check the version after relaunch."
+      }
+    }
+  },
+  "ssh-clipboard": {
+    "steps": {
+      "0": {
+        "title": "Copy terminal output",
+        "text": "Drag to select and release to copy, or press ⌘C with text selected. Ctrl+C remains the terminal interrupt for a remote process."
+      },
+      "1": {
+        "title": "Paste in the target pane",
+        "text": "Focus the target terminal and press ⌘V, or use a secondary click. Check the text before pressing Enter."
+      }
+    }
+  },
+  "postrail-library": {
+    "steps": {
+      "1": {
+        "title": "Duplicate a request",
+        "text": "Duplicate from its menu, or copy with ⌘C and paste into another group with ⌘V. The built-in index resets to 1; custom keys keep their copied values."
+      }
+    }
+  }
+}

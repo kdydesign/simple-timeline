@@ -7,14 +7,14 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>日本語</strong></p>
 
-<h3 align="center">チームの予定、開発環境、テスト機器をひとつにまとめた Windows ツールキット</h3>
+<h3 align="center">チームの予定、開発環境、テスト機器をひとつにまとめた デスクトップツールキット</h3>
 
 <p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard、Schedule Manager、Node Version Manager、SSH Terminal、API Testing Tool、Device Status から中央の Work に矢印が集まる図。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -29,10 +29,16 @@
 | --- | --- |
 | **Home** | 今日の予定を締め切り順に確認し、Node.js の切り替え、お気に入りのリクエストの実行、機器への SSH 接続を行えます。 |
 | **PlanRail** | 設計・開発・QA の日程をガントチャートやカレンダーで管理し、選んだプロジェクトを承認済みのメンバーと共有できます。 |
-| **NodeRail** | Windows の nvm または WSL2 の nodenv で Node.js をインストールし、使用するバージョンを切り替えられます。 |
+| **NodeRail** | Windows の nvm-windows、WSL2 の nodenv、Apple Silicon の nvm・nodenv で Node.js を管理できます。 |
 | **TermRail** | SSH セッションを並べて表示できます。レイアウトを保存すれば、同じサーバーの組み合わせをまとめて開けます。 |
 | **PostRail** | REST リクエストを保存し、環境を選んで応答を確認できます。POST を繰り返すときは送信ごとに値を変えられます。 |
 | **DeviceRail** | SSH と個々の HTTP(S)・TCP サービスを別々に確認し、ターミナルを開いたり、保存した機器用マクロを実行したりできます。 |
+
+## 1.9.0 の表示言語と Mac 対応
+
+共通設定の言語タブで日本語、英語、韓国語、簡体字中国語を選べます。新規インストールはシステムの言語を使います。1.8.3 のプロファイルは更新後も韓国語で開きます。
+
+Apple Silicon Mac の初回インストールには DMG を使用します。Mac と Windows のどちらもチームの配布 PC に指定できます。Mac アプリの自動更新には正式に署名されたビルドが必要です。[配布方針（韓国語）](docs/release/policy.md)
 
 ## Windows にインストールする
 

@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {randomUUID} from 'node:crypto'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -13,20 +14,20 @@ type Axis = DeviceProbeAxis
 export class DeviceInputError extends Error {}
 
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DeviceInputError('장비 설정을 확인하세요.')
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DeviceInputError(tr("장비 설정을 확인하세요."))
   return value as Record<string, unknown>
 }
 
 function text(value: unknown, label: string, limit: number, required = false): string {
   if (typeof value !== 'string' || value.includes('\0') || value.length > limit || (required && !value.trim())) {
-    throw new DeviceInputError(`${label} 항목을 확인하세요. 최대 ${limit}자까지 입력할 수 있습니다.`)
+    throw new DeviceInputError(tr("{0} 항목을 확인하세요. 최대 {1}자까지 입력할 수 있습니다.", tr(label), limit))
   }
   return value
 }
 
 function port(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 65535) {
-    throw new DeviceInputError('포트는 1부터 65535 사이의 정수로 입력하세요.')
+    throw new DeviceInputError(tr("포트는 1부터 65535 사이의 정수로 입력하세요."))
   }
   return value
 }
@@ -36,12 +37,12 @@ function check(input: unknown): DeviceCheck {
   if (config.kind === 'none') return {kind:'none'}
   if (config.kind === 'tcp') return {kind:'tcp', port:port(config.port)}
   if (config.kind === 'http') {
-    const url = text(config.url, '주소', 8192, true).trim()
+    const url = text(config.url, "주소", 8192, true).trim()
     const error = deviceServiceUrlError(url)
     if (error) throw new DeviceInputError(error)
     return {kind:'http', url}
   }
-  throw new DeviceInputError('제품 서비스 검사 방식을 확인하세요.')
+  throw new DeviceInputError(tr("제품 서비스 검사 방식을 확인하세요."))
 }
 
 function namedServices(value: Record<string, unknown>, creatingIds: boolean): NamedDeviceService[] {
@@ -49,58 +50,58 @@ function namedServices(value: Record<string, unknown>, creatingIds: boolean): Na
     const previous = check(value.service)
     return previous.kind === 'none' ? [] : [{id:'legacy', name:'제품 서비스', check:previous, alertsEnabled:value.alertsEnabled === true}]
   }
-  if (!Array.isArray(value.services)) throw new DeviceInputError('제품 서비스 목록을 확인하세요.')
+  if (!Array.isArray(value.services)) throw new DeviceInputError(tr("제품 서비스 목록을 확인하세요."))
   const ids = new Set<string>()
   const names = new Set<string>()
   return value.services.map(input => {
     const item = object(input)
-    const id = text(item.id === undefined ? '' : item.id, '서비스 ID', 128, !creatingIds) || randomUUID()
-    if (!id.trim()) throw new DeviceInputError('서비스 ID를 확인하세요.')
-    const name = text(item.name, '서비스 이름', 256, true).trim()
-    if (ids.has(id) || names.has(name)) throw new DeviceInputError('동일한 제품 서비스가 중복되어 있습니다.')
+    const id = text(item.id === undefined ? '' : item.id, "서비스 ID", 128, !creatingIds) || randomUUID()
+    if (!id.trim()) throw new DeviceInputError(tr("서비스 ID를 확인하세요."))
+    const name = text(item.name, "서비스 이름", 256, true).trim()
+    if (ids.has(id) || names.has(name)) throw new DeviceInputError(tr("동일한 제품 서비스가 중복되어 있습니다."))
     ids.add(id)
     names.add(name)
     const target = check(item.check)
-    if (target.kind === 'none') throw new DeviceInputError('제품 서비스 검사 방식을 확인하세요.')
-    if (item.alertsEnabled !== undefined && typeof item.alertsEnabled !== 'boolean') throw new DeviceInputError('서비스 알림 설정을 확인하세요.')
+    if (target.kind === 'none') throw new DeviceInputError(tr("제품 서비스 검사 방식을 확인하세요."))
+    if (item.alertsEnabled !== undefined && typeof item.alertsEnabled !== 'boolean') throw new DeviceInputError(tr("서비스 알림 설정을 확인하세요."))
     return {id, name, check:target, alertsEnabled:item.alertsEnabled === true}
   })
 }
 
 export function definition(input: unknown, creatingIds: boolean): RailDevice {
   const value = object(input)
-  const host = text(value.host, '호스트', 253, true).trim()
+  const host = text(value.host, "호스트", 253, true).trim()
   const invalid = hostError(host)
   if (invalid) throw new DeviceInputError(invalid)
-  if (typeof value.favorite !== 'boolean' || !Array.isArray(value.macros)) throw new DeviceInputError('장비 설정을 확인하세요.')
-  if (value.alertsEnabled !== undefined && typeof value.alertsEnabled !== 'boolean') throw new DeviceInputError('장비 알림 설정을 확인하세요.')
+  if (typeof value.favorite !== 'boolean' || !Array.isArray(value.macros)) throw new DeviceInputError(tr("장비 설정을 확인하세요."))
+  if (value.alertsEnabled !== undefined && typeof value.alertsEnabled !== 'boolean') throw new DeviceInputError(tr("장비 알림 설정을 확인하세요."))
   const ids = new Set<string>()
   const macros: DeviceMacro[] = value.macros.map(input => {
     const macro = object(input)
-    let id = text(macro.id, '매크로 ID', 128, !creatingIds)
+    let id = text(macro.id, "매크로 ID", 128, !creatingIds)
     if (!id) id = randomUUID()
-    if (ids.has(id)) throw new DeviceInputError('동일한 매크로가 중복되어 있습니다.')
+    if (ids.has(id)) throw new DeviceInputError(tr("동일한 매크로가 중복되어 있습니다."))
     ids.add(id)
     if (macro.requiresStartup !== undefined && typeof macro.requiresStartup !== 'boolean')
-      throw new DeviceInputError('시작 파일 설정을 확인하세요.')
+      throw new DeviceInputError(tr("시작 파일 설정을 확인하세요."))
     let startup: DeviceMacro['startup']
     if (macro.startup !== undefined) {
       const ref = object(macro.startup)
-      const refId = text(ref.id, '시작 파일 ID', 36, true)
-      const name = text(ref.name, '시작 파일명', 255, true)
+      const refId = text(ref.id, "시작 파일 ID", 36, true)
+      const name = text(ref.name, "시작 파일명", 255, true)
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(refId) ||
-          /[\/\\\r\n]/u.test(name) || macro.requiresStartup) throw new DeviceInputError('시작 파일 설정을 확인하세요.')
+          /[\/\\\r\n]/u.test(name) || macro.requiresStartup) throw new DeviceInputError(tr("시작 파일 설정을 확인하세요."))
       startup = {id:refId, name}
     }
-    return {id, name:text(macro.name, '매크로 이름', 256, true).trim(),
-      commands:text(macro.commands, '명령', 65536, !startup && !macro.requiresStartup),
+    return {id, name:text(macro.name, "매크로 이름", 256, true).trim(),
+      commands:text(macro.commands, "명령", 65536, !startup && !macro.requiresStartup),
       ...(startup ? {startup} : macro.requiresStartup ? {requiresStartup:true} : {})}
   })
   const services = namedServices(value, creatingIds)
   return {
-    id:text(value.id, '장비 ID', 128), name:text(value.name, '장비 이름', 256, true).trim(),
+    id:text(value.id, "장비 ID", 128), name:text(value.name, "장비 이름", 256, true).trim(),
     host, port:port(value.port), services, service:services[0]?.check ?? {kind:'none'}, favorite:value.favorite, alertsEnabled:value.alertsEnabled ?? false,
-    location:text(value.location, '위치', 512).trim(), description:text(value.description, '설명', 16384), macros,
+    location:text(value.location, "위치", 512).trim(), description:text(value.description, "설명", 16384), macros,
   }
 }
 
@@ -133,7 +134,7 @@ export class DeviceStore {
             DROP TABLE old_device_alerts`)
         }
         this.db.exec('PRAGMA user_version = 3')
-      } else if (version !== 3) throw Error('지원하지 않는 DeviceRail 저장 형식입니다.')
+      } else if (version !== 3) throw Error(tr("지원하지 않는 DeviceRail 저장 형식입니다."))
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.close()
@@ -143,9 +144,9 @@ export class DeviceStore {
 
   read(): RailDevice[] {
     return this.db.prepare('SELECT id, definition FROM devices ORDER BY rowid').all().map(row => {
-      if (typeof row.definition !== 'string') throw Error('저장한 장비를 읽을 수 없습니다.')
+      if (typeof row.definition !== 'string') throw Error(tr("저장한 장비를 읽을 수 없습니다."))
       const device = definition(JSON.parse(row.definition), false)
-      if (!device.id || device.id !== row.id) throw Error('저장한 장비 ID를 확인할 수 없습니다.')
+      if (!device.id || device.id !== row.id) throw Error(tr("저장한 장비 ID를 확인할 수 없습니다."))
       return device
     })
   }
@@ -161,7 +162,7 @@ export class DeviceStore {
   private write(device: RailDevice): RailDevice {
     if (device.id) {
       const old = this.db.prepare('SELECT definition FROM devices WHERE id = ?').get(device.id)
-      if (typeof old?.definition !== 'string') throw new DeviceInputError('수정할 장비를 찾을 수 없습니다.')
+      if (typeof old?.definition !== 'string') throw new DeviceInputError(tr("수정할 장비를 찾을 수 없습니다."))
       const previous = definition(JSON.parse(old.definition), false)
       this.db.prepare('UPDATE devices SET definition = ? WHERE id = ?').run(JSON.stringify(device), device.id)
       for (const axis of probeAxes(previous)) {
@@ -177,7 +178,7 @@ export class DeviceStore {
   setFavorite(id: string, favorite: boolean) {
     const result = this.db.prepare("UPDATE devices SET definition = json_set(definition, '$.favorite', json(?)) WHERE id = ?")
       .run(JSON.stringify(favorite), id)
-    if (!result.changes) throw new DeviceInputError('수정할 장비를 찾을 수 없습니다.')
+    if (!result.changes) throw new DeviceInputError(tr("수정할 장비를 찾을 수 없습니다."))
   }
 
   recordObservations(deviceId: string, results: Partial<Record<Axis, ProbeResult>>, canNotify: boolean, claimId: string = randomUUID()): Axis[] {
@@ -226,7 +227,7 @@ export class DeviceStore {
   }
 
   remove(id: string) {
-    if (!this.db.prepare('DELETE FROM devices WHERE id = ?').run(id).changes) throw new DeviceInputError('삭제할 장비를 찾을 수 없습니다.')
+    if (!this.db.prepare('DELETE FROM devices WHERE id = ?').run(id).changes) throw new DeviceInputError(tr("삭제할 장비를 찾을 수 없습니다."))
   }
 
   close() {

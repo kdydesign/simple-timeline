@@ -33,8 +33,8 @@ test.describe('Home launch', () => {
 
     await dock.getByRole('button', { name: 'NodeRail' }).click()
     await expect(page.getByRole('main', { name: 'NodeRail' })).toBeVisible()
-    if (process.platform !== 'win32' || process.arch !== 'x64') {
-      await expect(page.getByText('Node 관리는 Windows x64에서 사용할 수 있습니다.')).toBeVisible()
+    if (!(process.platform === 'win32' && process.arch === 'x64' || process.platform === 'darwin' && process.arch === 'arm64')) {
+      await expect(page.getByText('Node 관리는 Apple Silicon Mac과 Windows x64에서 사용할 수 있습니다.')).toBeVisible()
     }
     await page.screenshot({ path: info.outputPath('workrail-node.png') })
     await page.getByRole('button', { name: '설정', exact: true }).click()

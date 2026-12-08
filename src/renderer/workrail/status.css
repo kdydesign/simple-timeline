@@ -2,6 +2,7 @@
   flex: none;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   min-height: 39px;
   padding: 4px 14px;
@@ -17,7 +18,7 @@
 .planrail-connection .icon, .connection-unknown { width: 15px; height: 15px; flex: none; color: var(--workrail-status-error); }
 .planrail-connection[data-connected="true"] .icon { color: var(--workrail-status-green); }
 .connection-unknown { display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; }
-.planrail-policy { flex: none; margin-inline-start: auto; }
+.planrail-policy { max-width: 100%; overflow-wrap: anywhere; margin-inline-start: auto; }
 .policy-icon { position: relative; display: inline-flex; width: 16px; height: 16px; color: var(--muted); flex: none; }
 .policy-icon svg { width: 16px; height: 16px; }
 .policy-icon [data-muted-mark] { position: absolute; inset: 0; stroke: currentColor; stroke-width: 2; fill: none; }

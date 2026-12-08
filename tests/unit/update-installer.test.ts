@@ -1,3 +1,4 @@
+import {macArchive} from '../fixtures/mac-update-archive'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -148,4 +149,41 @@ it('ordinary UPDATE rollback after freezing releases editing when there is no ma
  await expect(update.install({...f,current:()=>current})).rejects.toThrow('Update trust changed')
  expect(wasBlocked).toBe(true);expect(released).toBe(1);expect(barrier.blocked()).toBe(false)
  await expect(barrier.run(()=> 'saved after rollback')).resolves.toBe('saved after rollback')
+})
+
+it.each(['verified','signature-error'] as const)('sends the private Mac feed through native signature verification (%s)',async outcome=>{
+ const {EventEmitter}=await import('node:events')
+ const {prepareMacInstaller}=await import('../../src/main/updates/installer')
+ const f=await fixture(),file=f.publication.manifest.files[0]
+ Object.assign(f.publication.manifest,{platform:'darwin',arch:'arm64',signed:true})
+ file.name='WorkRail-mac-arm64.zip'
+ const bytes=await macArchive(false)
+ file.size=bytes.length
+ file.sha256=createHash('sha256').update(bytes).digest('hex')
+ file.sha512=createHash('sha512').update(bytes).digest('base64')
+ await writeFile(join(f.directory,file.name),bytes)
+ const events:string[]=[]
+ const native=Object.assign(new EventEmitter(),{
+   url:'',setFeedURL({url}:{url:string}){this.url=url},
+   checkForUpdates(){events.push('check')},
+   quitAndInstall(){events.push('quit')}
+ })
+ const prepared=await prepareMacInstaller({...f,current:()=>true},native)
+ cleanup.push(()=>prepared.dispose())
+ await prepared.validate();expect(events).toEqual([])
+ const handoff=prepared.handoff()
+ await vi.waitFor(()=>expect(events).toEqual(['check']))
+ const metadata=await (await fetch(native.url)).json()
+ expect(new URL(metadata.url).origin).toBe(new URL(native.url).origin)
+ expect(Buffer.from(await (await fetch(metadata.url)).arrayBuffer())).toEqual(bytes)
+ if(outcome==='signature-error'){
+   native.emit('error',Error('Signature verification failed'))
+   await expect(handoff).rejects.toThrow('Signature verification failed')
+   expect(events).toEqual(['check'])
+ }else{
+   native.emit('update-downloaded')
+   await handoff
+   expect(events).toEqual(['check','quit'])
+ }
+ expect(native.listenerCount('update-downloaded')).toBe(0)
 })

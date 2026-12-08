@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { createTestAppCleanup } from './electron-cleanup';
 const require = createRequire(resolve('package.json'));
 
-export async function launchMember(info: TestInfo, fault='sharing'): Promise<Desktop & { dispose(): Promise<void> }> {
+export async function launchMember(info: TestInfo, fault='sharing'): Promise<Desktop & { restart(mode?: 'terminate'): Promise<void>; dispose(): Promise<void> }> {
   const profile = await mkdtemp(join(tmpdir(), 'simple-timeline-member-'));
   const launch = async () => {
     const began = Date.now(), env = {...process.env};
@@ -19,7 +19,11 @@ export async function launchMember(info: TestInfo, fault='sharing'): Promise<Des
     await openPlanrail(page);
     return {app,page,stopApp:createTestAppCleanup(app),launchMs:Date.now()-began,launchedAt:began};
   };
-  const desktop = {...await launch(), profile, async restart() { await desktop.app.close(); Object.assign(desktop,await launch()); }, async dispose() {
+  const desktop = {...await launch(), profile, async restart(mode?: 'terminate') {
+    if (mode === 'terminate') await desktop.stopApp();
+    else await desktop.app.close();
+    Object.assign(desktop, await launch());
+  }, async dispose() {
     await desktop.stopApp();
     await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
   }};

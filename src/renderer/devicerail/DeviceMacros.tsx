@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { ChevronRight, KeyRound, Pencil, Play, Plus, Trash2, Unplug } from 'lucide-react'
 import { useState, type FormEvent, type Ref } from 'react'
 import type { DeviceMacro, DeviceMacroRun, RailDevice } from '../../shared/device-rail'
@@ -5,9 +6,9 @@ import { DeviceTime } from './DeviceStatus'
 import { deviceError, type DeviceRailController } from './useDeviceRail'
 
 export const phaseLabels: Record<DeviceMacroRun['phase'], string> = {
-  connecting: '연결 중', 'host-key': '호스트 키 확인', login: '로그인 대기', running: '실행 중',
-  input: '입력 대기', 'debug-password': '디버그 비밀번호 대기',
-  succeeded: '성공', failed: '실패', uncertain: '결과 확인 필요', cancelled: '취소됨',
+  get connecting() { return tr("연결 중") }, get 'host-key'() { return tr("호스트 키 확인") }, get login() { return tr("로그인 대기") }, get running() { return tr("실행 중") },
+  get input() { return tr("입력 대기") }, get 'debug-password'() { return tr("디버그 비밀번호 대기") },
+  get succeeded() { return tr("성공") }, get failed() { return tr("실패") }, get uncertain() { return tr("결과 확인 필요") }, get cancelled() { return tr("취소됨") },
 }
 function active(run: DeviceMacroRun) {
   return run.finishedAt === undefined
@@ -33,22 +34,22 @@ function RunAuth({ rail, run }: { rail: DeviceRailController; run: DeviceMacroRu
     } catch (cause) { setError(deviceError(cause)) }
     finally { setPassword(''); setBusy(false) }
   }
-  return <form className="device-auth" onSubmit={respond} aria-label={trust ? '호스트 키 확인' : '매크로 로그인'}>
-    <strong><KeyRound size={14} aria-hidden="true"/>{trust ? (run.previousFingerprint ? '호스트 키 변경' : '호스트 키 확인') : '매크로 로그인'}</strong>
+  return <form className="device-auth" onSubmit={respond} aria-label={trust ? tr("호스트 키 확인") : tr("매크로 로그인")}>
+    <strong><KeyRound size={14} aria-hidden="true"/>{trust ? (run.previousFingerprint ? tr("호스트 키 변경") : tr("호스트 키 확인")) : tr("매크로 로그인")}</strong>
     <p>{run.deviceName} <span className="device-mono">{endpoint(run.host, run.port)}</span></p>
     {trust ? <>
-      {run.previousFingerprint && <p>이전 지문 <code>{run.previousFingerprint}</code></p>}
-      <p>현재 지문 <code>{run.fingerprint}</code></p>
-      <p>장비 관리자가 제공한 지문과 일치하는지 확인하세요.</p>
+      {run.previousFingerprint && <p>{tr("이전 지문")} <code>{run.previousFingerprint}</code></p>}
+      <p>{tr("현재 지문")} <code>{run.fingerprint}</code></p>
+      <p>{tr("장비 관리자가 제공한 지문과 일치하는지 확인하세요.")}</p>
     </> : <>
-      <label>SSH 계정<input required maxLength={256} autoCapitalize="none" autoComplete="off" spellCheck={false} value={username} onChange={e => setUsername(e.target.value)}/></label>
-      <label>비밀번호<input type="password" maxLength={4096} autoComplete="off" value={password} onChange={e => setPassword(e.target.value)}/></label>
+      <label>{tr("SSH 계정")}<input required maxLength={256} autoCapitalize="none" autoComplete="off" spellCheck={false} value={username} onChange={e => setUsername(e.target.value)}/></label>
+      <label>{tr("비밀번호")}<input type="password" maxLength={4096} autoComplete="off" value={password} onChange={e => setPassword(e.target.value)}/></label>
     </>}
     {error && <p className="device-error" role="alert">{error}</p>}
     <div className="device-action-bar">
-      <button type="button" className="workrail-control" disabled={busy} onClick={e => { void respond(e, true) }}>취소</button>
+      <button type="button" className="workrail-control" disabled={busy} onClick={e => { void respond(e, true) }}>{tr("취소")}</button>
       <button type="submit" className="workrail-control workrail-primary" disabled={busy || (trust ? !run.fingerprint : !username.trim())}>
-        {trust ? '지문 승인' : '로그인'}
+        {trust ? tr("지문 승인") : tr("로그인")}
       </button>
     </div>
   </form>
@@ -71,29 +72,29 @@ function ShellInput({ rail, run }: { rail: DeviceRailController; run: DeviceMacr
     catch (cause) { setError(deviceError(cause)) }
     finally { setBusy(false) }
   }
-  const label = secret ? '디버그 비밀번호' : '일반 명령 한 줄'
+  const label = secret ? tr("디버그 비밀번호") : tr("일반 명령 한 줄")
   return <form className="device-auth" aria-label={phaseLabels[run.phase]} onSubmit={event => {
     event.preventDefault()
     void send(secret ? 'password' : 'line')
   }}>
     <strong>{phaseLabels[run.phase]}</strong>
-    {run.promptOutput && <pre className="device-code" aria-label="마지막 장비 출력">{run.promptOutput}</pre>}
+    {run.promptOutput && <pre className="device-code" aria-label={tr("마지막 장비 출력")}>{run.promptOutput}</pre>}
     {run.message && <p>{run.message}</p>}
-    {secret && <p>시작 파일에 비밀번호가 있으면 해당 줄을 제거하고 다시 첨부하세요.</p>}
+    {secret && <p>{tr("시작 파일에 비밀번호가 있으면 해당 줄을 제거하고 다시 첨부하세요.")}</p>}
     <label>{label}<input key={String(secret)} type={secret ? 'password' : 'text'} autoComplete="off" autoCapitalize="none"
       spellCheck={false} maxLength={4096} value={value} onChange={event => setValue(event.target.value)}/></label>
     {error && <p className="device-error" role="alert">{error}</p>}
     <div className="device-action-bar">
       <button type="submit" className="workrail-control workrail-primary" disabled={busy || !value || !run.inputToken}>
-        {secret ? '비밀번호 보내기' : '한 줄 보내기'}
+        {secret ? tr("비밀번호 보내기") : tr("한 줄 보내기")}
       </button>
       {run.phase === 'input' && <button type="button" className="workrail-control" disabled={busy}
         onClick={() => { setValue(''); setManualSecret(!manualSecret) }}>
-        {manualSecret ? '일반 명령 입력' : '비밀번호 입력'}
+        {manualSecret ? tr("일반 명령 입력") : tr("비밀번호 입력")}
       </button>}
       {!secret && run.canConfirmReady && <button type="button" className="workrail-control" disabled={busy}
-        onClick={() => void send('ready')}>셸 준비 확인</button>}
-      <button type="button" className="workrail-control" disabled={busy} onClick={() => void send('cancel')}>취소</button>
+        onClick={() => void send('ready')}>{tr("셸 준비 확인")}</button>}
+      <button type="button" className="workrail-control" disabled={busy} onClick={() => void send('cancel')}>{tr("취소")}</button>
     </div>
   </form>
 }
@@ -101,7 +102,7 @@ function ShellInput({ rail, run }: { rail: DeviceRailController; run: DeviceMacr
 function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyExpanded: boolean }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
   const phase = phaseLabels[run.phase]
-  const code = run.exitCode != null ? '종료 코드 ' + run.exitCode : undefined
+  const code = run.exitCode != null ? tr("종료 코드 ") + run.exitCode : undefined
   const messageIncludesPhase = run.message === phase || run.message?.endsWith(' · ' + phase)
   const outcome = [messageIncludesPhase ? undefined : phase, code, run.message !== code ? run.message : undefined]
     .filter(Boolean).join(' · ')
@@ -114,18 +115,18 @@ function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyE
     </summary>
     {expanded && <div className="device-result-body">
       <dl className="device-result-meta">
-        <div className="device-result-target"><dt>대상</dt><dd>
+        <div className="device-result-target"><dt>{tr("대상")}</dt><dd>
           <strong>{run.deviceName}</strong>
           <span className="device-mono">{endpoint(run.host, run.port)}</span>
-          {run.account && <span>계정 {run.account}</span>}
+          {run.account && <span>{tr("계정")} {run.account}</span>}
         </dd></div>
-        <div><dt>시작</dt><dd><DeviceTime at={run.startedAt}/></dd></div>
-        {run.finishedAt != null && <div><dt>종료</dt><dd><DeviceTime at={run.finishedAt}/></dd></div>}
-        <div className="device-result-outcome"><dt>실행 결과</dt><dd>{outcome}</dd></div>
+        <div><dt>{tr("시작")}</dt><dd><DeviceTime at={run.startedAt}/></dd></div>
+        {run.finishedAt != null && <div><dt>{tr("종료")}</dt><dd><DeviceTime at={run.finishedAt}/></dd></div>}
+        <div className="device-result-outcome"><dt>{tr("실행 결과")}</dt><dd>{outcome}</dd></div>
       </dl>
-      <h5>표준 출력</h5><pre className="device-code" data-empty={!run.stdout}>{run.stdout || '출력 없음'}</pre>
-      <h5>표준 오류</h5><pre className="device-code" data-empty={!run.stderr}>{run.stderr || '출력 없음'}</pre>
-      {run.truncated && <p>출력이 길어 일부만 표시합니다.</p>}
+      <h5>{tr("표준 출력")}</h5><pre className="device-code" data-empty={!run.stdout}>{run.stdout || tr("출력 없음")}</pre>
+      <h5>{tr("표준 오류")}</h5><pre className="device-code" data-empty={!run.stderr}>{run.stderr || tr("출력 없음")}</pre>
+      {run.truncated && <p>{tr("출력이 길어 일부만 표시합니다.")}</p>}
     </div>}
   </details>
 }
@@ -133,7 +134,7 @@ function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyE
 function RunHistory({ runs }: { runs: DeviceMacroRun[] }) {
   const [previousResults] = useState(() => new Set(runs.filter(run => !active(run)).map(run => run.id)))
   if (!runs.length) return null
-  return <section className="device-run-history" aria-label="매크로 실행 기록">
+  return <section className="device-run-history" aria-label={tr("매크로 실행 기록")}>
     {runs.map(run => <RunResult key={run.id} run={run} initiallyExpanded={!previousResults.has(run.id)}/>)}
   </section>
 }
@@ -161,32 +162,31 @@ export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
     try { await rail.perform(api => api.disconnect(device.id)) }
     catch (cause) { setError(deviceError(cause)) }
   }
-  return <section aria-label="장비 매크로">
-    <header className="device-section-head"><h4>매크로</h4>
+  return <section aria-label={tr("장비 매크로")}>
+    <header className="device-section-head"><h4>{tr("매크로")}</h4>
       <button ref={addButtonRef} className="workrail-link" type="button" disabled={savingFavorite} onClick={() => edit()}>
-        <Plus size={13} aria-hidden="true"/>매크로 추가
-      </button>
+        <Plus size={13} aria-hidden="true"/>{tr("매크로 추가")}</button>
     </header>
     {(state?.account || pending?.phase === 'connecting') && <div className="device-session">
-      <span>{state?.account ? state.account + ' · 연결됨' : '연결 중'}</span>
-      <button type="button" className="workrail-link" onClick={() => void disconnect()}><Unplug size={12} aria-hidden="true"/>연결 해제</button>
+      <span>{state?.account ? state.account + tr(" · 연결됨") : tr("연결 중")}</span>
+      <button type="button" className="workrail-link" onClick={() => void disconnect()}><Unplug size={12} aria-hidden="true"/>{tr("연결 해제")}</button>
     </div>}
     {device.macros.length ? <ul className="device-macro-list">{device.macros.map(macro =>
       <li key={macro.id} className="device-macro-row">
-        <span className="device-macro-name">{macro.name}{macro.requiresStartup && <small className="device-sub">시작 파일 다시 선택</small>}</span>
-        <button type="button" aria-label={macro.name + ' 수정'} title={macro.name + ' 수정'} className="device-icon-button"
+        <span className="device-macro-name">{macro.name}{macro.requiresStartup && <small className="device-sub">{tr("시작 파일 다시 선택")}</small>}</span>
+        <button type="button" aria-label={tr("{0} 수정", macro.name)} title={tr("{0} 수정", macro.name)} className="device-icon-button"
           disabled={savingFavorite} onClick={() => edit(macro)}><Pencil size={14} aria-hidden="true"/></button>
-        <button type="button" aria-label={macro.name + ' 삭제'} title={macro.name + ' 삭제'} className="device-icon-button"
+        <button type="button" aria-label={tr("{0} 삭제", macro.name)} title={tr("{0} 삭제", macro.name)} className="device-icon-button"
           disabled={savingFavorite} onClick={() => remove(macro)}><Trash2 size={14} aria-hidden="true"/></button>
-        <button type="button" className="workrail-control workrail-primary" aria-label={device.name + ' ' + macro.name + ' 실행'}
+        <button type="button" className="workrail-control workrail-primary" aria-label={tr("{0} {1} 실행", device.name, macro.name)}
           aria-disabled={sending || pending?.macroId === macro.id || undefined}
           tabIndex={sending || pending?.macroId === macro.id ? -1 : undefined}
-          disabled={Boolean(pending && pending.macroId !== macro.id) || macro.requiresStartup} onClick={() => void start(macro)}><Play size={12} aria-hidden="true"/>실행</button>
+          disabled={Boolean(pending && pending.macroId !== macro.id) || macro.requiresStartup} onClick={() => void start(macro)}><Play size={12} aria-hidden="true"/>{tr("실행")}</button>
         {pending?.macroId === macro.id && (pending.phase === 'host-key' || pending.phase === 'login') &&
           <RunAuth key={pending.id + pending.phase} rail={rail} run={pending}/>}
         {pending?.macroId === macro.id && (pending.phase === 'input' || pending.phase === 'debug-password') &&
           <ShellInput key={pending.id + pending.phase + pending.inputToken} rail={rail} run={pending}/>}
-      </li>)}</ul> : <p className="device-sub">저장한 매크로가 없습니다.</p>}
+      </li>)}</ul> : <p className="device-sub">{tr("저장한 매크로가 없습니다.")}</p>}
     {error && <p className="device-error" role="alert">{error}</p>}
     <RunHistory key={device.id} runs={runs}/>
   </section>

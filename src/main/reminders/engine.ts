@@ -1,3 +1,4 @@
+import {tr,formatBusinessDate} from '../../shared/locale'
 import type {Project, Schedule} from '../../shared/types'
 import {dueReminders,localClock} from '../../domain/reminder'
 import {toOrdinal} from '../../domain/date'
@@ -57,8 +58,9 @@ export function createReminderEngine(o:Options) {
      for(const item of claimed)retryKeys.delete(item.key)
      if(!claimed.length)continue
      const days=toOrdinal(claimed[0].targetDate)-toOrdinal(localClock(now).date)
-     const kinds=claimed.map(c=>c.kind==='start'?'시작':'종료').join('·')
-     const message={title:`${project.name} / ${schedule.name}`,body:`${days===0?'오늘':`${days}일 후`} ${kinds} · ${claimed[0].targetDate}`}
+     const kinds=claimed.map(c=>c.kind==='start'?tr('시작'):tr('종료')).join('·')
+     const when=days===0?tr('오늘'):days===1?tr('1일 후'):tr('{0}일 후',days)
+     const message={title:`${project.name} / ${schedule.name}`,body:tr('{0} {1} · {2}',when,kinds,formatBusinessDate(claimed[0].targetDate))}
      let state:'submitted'|'failed'|'unknown'='unknown'
      try{state=await o.send(message,()=>{if(!stopped)o.onClick(schedule.id)},()=>{
       if(stopped)return

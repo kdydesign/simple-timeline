@@ -7,14 +7,14 @@
 
 <p align="center"><a href="README.md">English</a> · <strong>한국어</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a></p>
 
-<h3 align="center">팀 일정과 개발 환경, 테스트 장비를 한곳에서 관리하는 Windows 툴킷</h3>
+<h3 align="center">팀 일정과 개발 환경, 테스트 장비를 한곳에서 관리하는 데스크톱 툴킷</h3>
 
 <p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard, Schedule Manager, Node Version Manager, SSH Terminal, API Testing Tool, Device Status에서 나온 화살표가 중앙의 Work로 모이는 그림."></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -29,10 +29,16 @@
 | --- | --- |
 | **Home** | 마감이 가까운 오늘의 일정 확인, Node.js 버전 전환, 즐겨찾는 요청 실행과 장비 SSH 접속 |
 | **PlanRail** | 설계·개발·QA 일정을 간트와 달력으로 보고, 선택한 프로젝트를 승인된 팀원과 공유 |
-| **NodeRail** | Windows의 nvm 또는 WSL2의 nodenv로 Node.js 버전을 설치하고 전환 |
+| **NodeRail** | Windows의 nvm-windows, WSL2의 nodenv, Apple Silicon의 nvm·nodenv로 Node.js 버전을 관리 |
 | **TermRail** | 여러 SSH 세션을 나란히 열고 자주 쓰는 서버 조합과 화면 배치를 저장 |
 | **PostRail** | REST 요청을 저장하고 환경별로 응답을 확인하거나, 회차별로 값을 바꿔 POST 반복 전송 |
 | **DeviceRail** | 장비의 SSH와 각 HTTP(S)·TCP 서비스를 따로 확인하고, 터미널을 열거나 저장한 매크로 실행 |
+
+## 1.9.0 표시 언어와 Mac 지원
+
+**공통 설정 → 언어 → 표시 언어**에서 한국어·영어·일본어·중국어 간체를 선택합니다. 신규 설치는 시스템 언어를 따르고, 1.8.3 프로필은 업데이트 후 한국어로 열립니다.
+
+Apple Silicon Mac은 DMG로 처음 설치합니다. 팀 배포 PC는 Mac과 Windows 모두 사용할 수 있고, Mac 앱의 자동 업데이트에는 정식 서명된 빌드가 필요합니다. [패키지와 서명 안내](docs/release/policy.md)
 
 ## Windows에 설치하기
 

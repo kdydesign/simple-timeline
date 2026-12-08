@@ -1,3 +1,4 @@
+import {macArchive} from '../fixtures/mac-update-archive'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,11 +18,12 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(p => rm(p, { recur
 async function root() { const p = await mkdtemp(join(tmpdir(), 'planrail-update-')); roots.push(p); return p }
 const sha = 'a'.repeat(40)
 function digest(b: Buffer, algorithm: string, encoding: 'hex' | 'base64') { return createHash(algorithm).update(b).digest(encoding) }
-async function bundle(dir: string, options: { version?: string; installer?: string; content?: string; mutate?: (files: Map<string, Buffer>, manifest: any) => void; extra?: [string, Buffer][] } = {}) {
-  const version = options.version ?? '0.8.0', name = options.installer ?? `Planrail-${version}.exe`, exe = Buffer.from(options.content ?? 'MZ test installer'), block = Buffer.from('blockmap')
+async function bundle(dir: string, options: { mac?: boolean; intel?:boolean; appVersion?:string; appId?:string; version?: string; installer?: string; content?: string; mutate?: (files: Map<string, Buffer>, manifest: any) => void; extra?: [string, Buffer][] } = {}) {
+  const version = options.version ?? '0.8.0', name = options.installer ?? (options.mac ? `WorkRail-${version}-mac-arm64-${sha}.zip` : `Planrail-${version}.exe`), exe = options.mac ? await macArchive(!!options.intel,options.appVersion??version,options.appId) : Buffer.from(options.content ?? 'MZ test installer'), block = Buffer.from('blockmap')
   const metadata = Buffer.from(`version: ${version}\nfiles:\n  - url: ${name}\n    sha512: ${digest(exe, 'sha512', 'base64')}\n    size: ${exe.length}\npath: ${name}\nsha512: ${digest(exe, 'sha512', 'base64')}\nreleaseDate: '2026-11-11T00:00:00.000Z'\n`)
-  const files = new Map<string, Buffer>([[name, exe], [name + '.blockmap', block], ['latest.yml', metadata]])
+  const files = new Map<string, Buffer>([[name, exe], [name + '.blockmap', block], [options.mac ? 'latest-mac.yml' : 'latest.yml', metadata]])
   const manifest = { schemaVersion: 1, appId: 'com.kdydesign.simpletimeline', version, platform: 'win32', arch: 'x64', installerType: 'nsis', installScope: 'per-user', sourceSha: sha, signed: false, validationUpdateOnly: false, files: [...files].map(([name, bytes], i) => ({ id: ['installer', 'blockmap', 'metadata'][i], name, size: bytes.length, sha256: digest(bytes, 'sha256', 'hex'), sha512: digest(bytes, 'sha512', 'base64') })) }
+  if (options.mac) Object.assign(manifest,{platform:'darwin',arch:'arm64',installerType:'zip',installScope:'applications',signed:true})
   options.mutate?.(files, manifest)
   files.set('release-manifest.json', Buffer.from(JSON.stringify(manifest)))
   files.set(name + '.sha256', Buffer.from([...files].map(([n, b]) => `${digest(b, 'sha256', 'hex')}  ${n}\n`).join('')))
@@ -99,6 +101,34 @@ describe('immutable update bundles', () => {
       await expect(readUpdateStatus({ ...connection, localAddress: '127.0.0.2' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
       await expect(readUpdateStatus({ ...connection, trust: await createHostIdentity(randomUUID()) })).rejects.toMatchObject({ code: 'TLS_UNTRUSTED' })
       await expect(pinnedRequest({ ...connection, path: '/v1/snapshot' })).rejects.toMatchObject({ status: 404 })
+      await catalog.importBundle(await bundle(dir,{mac:true}))
+      await catalog.publish(identity.pin)
+      const target='darwin-arm64' as const
+      const mac=(await readUpdateStatus({...connection,target})).publication!
+      expect(mac.manifest.platform).toBe('darwin')
+      const artifact=mac.manifest.files.find(f=>f.id==='installer')!
+      const zip=join(dir,'received.zip')
+      await downloadUpdateFile({...connection,target,releaseId:mac.releaseId,file:artifact,destination:zip})
+      expect(digest(await readFile(zip),'sha256','hex')).toBe(artifact.sha256)
+      await expect(downloadUpdateFile({...connection,releaseId:mac.releaseId,file:artifact,destination:join(dir,'wrong')})).rejects.toMatchObject({code:'REPLACED'})
+      const receiverOptions={
+        root:join(dir,'mac-receiver'),version:'0.7.0',target,
+        install:async()=> 'dirty' as const,
+      }
+      const member={role:'member' as const,connected:true,connection}
+      const receiver=await createUpdateService(receiverOptions)
+      try{
+        await receiver.setSharing(member)
+        await receiver.check()
+        await receiver.download()
+        expect(receiver.getState()).toMatchObject({phase:'waiting',requiresExplicitInstall:true})
+      }finally{await receiver.dispose()}
+      const restored=await createUpdateService(receiverOptions)
+      try{
+        await restored.setSharing(member)
+        await restored.check()
+        expect(restored.getState()).toMatchObject({phase:'waiting',version:'0.8.0',canInstall:true})
+      }finally{await restored.dispose()}
       server.setAcl([])
       await expect(readUpdateStatus(connection)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     } finally { await server.stop() }
@@ -235,4 +265,52 @@ describe('immutable update bundles', () => {
     expect(compareStableVersions('0.8.0', '0.8.0')).toBe(0)
     expect(() => compareStableVersions('01.0.0', '1.0.0')).toThrow()
   })
+})
+
+it('publishes matching Windows and Apple Silicon packages together, preserving the Windows 1.8.3 feed after restart', async () => {
+  const { dir, catalog } = await setup()
+  await catalog.importBundle(await bundle(dir))
+  await catalog.importBundle(await bundle(dir, {mac:true}))
+  await catalog.publish()
+  const restored = await UpdateCatalog.open({ root: join(dir, 'updates'), hostId: 'host-1', hostVersion: '0.8.0', hostSourceSha: sha })
+  const win = restored.wireStatus().publication!
+  const mac = restored.wireStatus(undefined,'darwin-arm64').publication!
+  expect(win.manifest.platform).toBe('win32')
+  expect(mac.manifest.platform).toBe('darwin')
+  expect(mac.releaseId).not.toBe(win.releaseId)
+  await restored.withdraw()
+  expect(restored.wireStatus(undefined,'darwin-arm64').publication).toBeNull()
+  expect(restored.wireStatus().publication).toBeNull()
+})
+it.each(['unsigned','wrong-name','metadata'])('refuses invalid Mac bundle %s', async reason => {
+  const {dir,catalog} = await setup()
+  const zip=await bundle(dir,{mac:true,mutate(_files,m){
+    if(reason==='unsigned') m.signed=false
+    if(reason==='wrong-name') m.files[0].name='WorkRail-intel.zip'
+    if(reason==='metadata') m.files[2].name='latest.yml'
+  }})
+  await expect(catalog.importBundle(zip)).rejects.toThrow()
+})
+
+it('refuses a Mac ZIP containing an Intel executable under a valid arm64 manifest',async()=>{
+ const {dir,catalog}=await setup()
+ await expect(catalog.importBundle(await bundle(dir,{mac:true,intel:true}))).rejects.toThrow(/architecture/i)
+})
+it('opens the Windows 1.8.3 disk catalog without moving existing files or resetting the published identity',async()=>{
+ const {dir,catalog}=await setup()
+ await catalog.importBundle(await bundle(dir))
+ const release=await catalog.publish()
+ const disk=join(dir,'updates','catalog.json')
+ await writeFile(disk,JSON.stringify({schemaVersion:1,revision:1,current:{releaseId:release.releaseId,manifest:release.manifest},candidate:null,publication:release,fingerprints:{'0.8.0':release.releaseId}}))
+ const restored=await UpdateCatalog.open({ root: join(dir, 'updates'), hostId: 'host-1', hostVersion: '0.8.0', hostSourceSha: sha })
+ expect(restored.wireStatus().publication).toEqual(release)
+ expect(restored.wireStatus(undefined,'darwin-arm64').publication).toBeNull()
+ await restored.importBundle(await bundle(dir,{mac:true}))
+ await restored.publish()
+ expect(restored.wireStatus().publication?.releaseId).toBe(release.releaseId)
+})
+
+it.each([{appVersion:'0.7.0'},{appId:'com.example.other'}])('rejects a wrapped Mac application with the wrong bundle identity %j',async mismatch=>{
+ const {dir,catalog}=await setup()
+ await expect(catalog.importBundle(await bundle(dir,{mac:true,...mismatch}))).rejects.toThrow(/identity/i)
 })

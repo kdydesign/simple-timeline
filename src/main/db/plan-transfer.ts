@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {randomUUID, createHash} from 'node:crypto'
 import {DomainValidationError} from '../../domain/error'
 import {normalizeName, normalizeColor} from '../../domain/normalize'
@@ -12,7 +13,7 @@ interface FileSchedule {id:string; name:string; startDate:string; endDate:string
 interface FileProject {id:string; name:string; color:string; schedules:FileSchedule[]}
 const format = 'workrail-planrail'
 export const planFileLimit = 8 * 1024 * 1024
-function invalid(message = '올바른 PlanRail 프로젝트 JSON 파일을 선택하세요.'): never {
+function invalid(message = tr("올바른 PlanRail 프로젝트 JSON 파일을 선택하세요.")): never {
   throw new DomainValidationError('file',message)
 }
 export function addPlanTransferIds(db:DatabaseHandle) {
@@ -73,7 +74,7 @@ function schedulesByProject(snapshot:TimelineSnapshot) {
   return result
 }
 export function validateSelection(value:unknown): string[] {
-  if (!Array.isArray(value) || !value.length || !value.every(id=>typeof id==='string') || new Set(value).size!==value.length) return invalid('프로젝트를 선택하세요.')
+  if (!Array.isArray(value) || !value.length || !value.every(id=>typeof id==='string') || new Set(value).size!==value.length) return invalid(tr("프로젝트를 선택하세요."))
   return value
 }
 export function encodePlanFile(db:DatabaseHandle, repo:Repository, selected:unknown):string {
@@ -85,13 +86,13 @@ export function encodePlanFile(db:DatabaseHandle, repo:Repository, selected:unkn
     const projectsMap = mappings(db,'projects'), schedulesMap = mappings(db,'schedules')
     const projects = ids.map(id=>{
       const p = eligible.get(id)
-      if (!p) return invalid('내보낼 수 있는 프로젝트를 다시 선택하세요.')
+      if (!p) return invalid(tr("내보낼 수 있는 프로젝트를 다시 선택하세요."))
       return {id:projectsMap.exportId(id),name:p.name,color:p.color,schedules:(schedules.get(id)??[]).map(s=>({
         id:schedulesMap.exportId(s.id),name:s.name,startDate:s.startDate,endDate:s.endDate,reminder:s.reminder,
       }))}
     })
     const json = JSON.stringify({format,version:1,projects},null,2)
-    if (Buffer.byteLength(json)>planFileLimit) return invalid('파일 크기가 8 MiB를 넘습니다. 더 적은 프로젝트를 선택하세요.')
+    if (Buffer.byteLength(json)>planFileLimit) return invalid(tr("파일 크기가 8 MiB를 넘습니다. 더 적은 프로젝트를 선택하세요."))
     return json
   })()
 }
@@ -127,7 +128,7 @@ export function applyPlanFile(db:DatabaseHandle,repo:Repository,pending:ReturnTy
     const state = currentProjects(db,repo), scheduleIds = mappings(db,'schedules')
     for (const p of projects) {
       const match = state.match(p.id)
-      if (match.status==='unavailable' || match.revision!==pending.revisions.get(p.id)) return invalid('프로젝트가 변경되었습니다. 파일을 다시 선택하세요.')
+      if (match.status==='unavailable' || match.revision!==pending.revisions.get(p.id)) return invalid(tr("프로젝트가 변경되었습니다. 파일을 다시 선택하세요."))
       const values = {name:p.name,color:p.color,participants:match.project?.participants??[]}
       const project = match.project ? repo.updateProject({...values,id:match.project.id}) : repo.createProject(values)
       if (!match.project) state.ids.bind(project.id,p.id)
@@ -136,7 +137,7 @@ export function applyPlanFile(db:DatabaseHandle,repo:Repository,pending:ReturnTy
         const id = scheduleIds.byFile.get(s.id)
         const input = {name:s.name,startDate:s.startDate,endDate:s.endDate,reminder:s.reminder}
         if (id) {
-          if (!previous.has(id)) return invalid('다른 프로젝트에 연결된 일정이 있습니다.')
+          if (!previous.has(id)) return invalid(tr("다른 프로젝트에 연결된 일정이 있습니다."))
           repo.updateSchedule({...input,id})
         } else {
           const added = repo.createSchedule({...input,projectId:project.id})

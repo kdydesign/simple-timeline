@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { localizeNodeError, localizeNodeState } from '../../shared/node-diagnostics'
+import { getLocale, tr } from '../../shared/locale'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { missingMacNodeManager } from '../../shared/node-management'
 import type { NodeManagementApi, NodeManagementError, NodeManagementResult, NodeManagementState } from '../../shared/node-management'
 
 export type NodeMutation = { kind: 'install' | 'use'; version: string } | { kind: 'install-manager'; version: null } | {kind:'remove-standalone';version:null;confirmationId:string}
@@ -7,7 +10,7 @@ type EnvironmentRequest = 'select' | 'start'
 
 const unavailable: NodeManagementError = {
   code: 'ipc-unavailable',
-  message: 'Node 관리 응답을 확인하지 못했습니다. 다시 검사해 주세요.',
+  get message() { return tr("Node 관리 응답을 확인하지 못했습니다. 다시 검사해 주세요.") },
 }
 
 interface MutationFailure {
@@ -294,8 +297,9 @@ export function useNodeManagement(active: boolean, api: NodeManagementApi | unde
   }
   async function openManager(kind: 'folder' | 'release') {
     const current = connection.current
-    const expectedId = state?.environments?.selectedId
-    if (!api || !current || !expectedId || current.snapshot?.environments?.selectedId !== expectedId ||
+    const selected = state?.environments?.selectedId
+    const expectedId = kind === 'release' && missingMacNodeManager(state) ? 'mac:nvm' : selected
+    if (!api || !current || !expectedId || current.snapshot?.environments?.selectedId !== selected ||
         current.opener || current.recheck || current.environmentPending || current.mutation || busy || workLocked(current.snapshot)) return
     const token = Symbol()
     current.opener = token
@@ -318,9 +322,14 @@ export function useNodeManagement(active: boolean, api: NodeManagementApi | unde
   }
 
   const error = mutationFailure?.error ?? readError
-  return { state, error, controlError, openingMaintenance, maintenanceError, recoveryError: mutationFailure?.recoveryError,
+  const locale = getLocale()
+  const displayed = useMemo(() => state && localizeNodeState(state), [state, locale])
+  const baseline = useMemo(() => operationBaseline && localizeNodeState(operationBaseline), [operationBaseline, locale])
+  return { state: displayed, error: error && localizeNodeError(error), controlError: controlError && localizeNodeError(controlError), openingMaintenance,
+    maintenanceError: maintenanceError && tr(maintenanceError), recoveryError: mutationFailure?.recoveryError && localizeNodeError(mutationFailure.recoveryError),
     available: !!api, mutation, busy, refresh, catalogPending, refreshCatalog, mutate, openMaintenance,
-    logVisibility, showOperationLog, operationBaseline, recheckPending, openingManager, folderError, releaseError,
+    logVisibility, showOperationLog, operationBaseline: baseline, recheckPending, openingManager,
+    folderError: folderError && tr(folderError), releaseError: releaseError && tr(releaseError),
     openManagerFolder: () => openManager('folder'), openManagerRelease: () => openManager('release'),
     environment, environmentPending, changeEnvironment, cancelPending, cancelOperation }
 }

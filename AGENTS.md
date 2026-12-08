@@ -2,7 +2,7 @@
 
 ## 프로젝트
 
-WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRail SSH 터미널, PostRail REST 요청과 DeviceRail 장비 상태·매크로를 제공하는 Windows 팀 도구. Electron + React + SQLite.
+WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRail SSH 터미널, PostRail REST 요청과 DeviceRail 장비 상태·매크로를 제공하는 데스크톱 팀 도구. Electron + React + SQLite.
 사용자와 한국어로 소통한다. Teams·모바일은 범위 밖이며 현재 구현·인수 상태는 아래 문서에서 확인한다.
 
 ## 시작 순서
@@ -41,12 +41,13 @@ WorkRail — PlanRail 일정·사내 LAN 공유, NodeRail 버전 관리, TermRai
 | 타입 / 날짜 단위 검사 | `npm run typecheck` / `npm run test:unit -- tests/unit/date.test.ts --reporter=dot` |
 | 저장소 완료 검사 | `node scripts/harness/run.mjs verify` |
 | 앱 전체 검사 | `npm run verify:app` (Linux headless: `xvfb-run -a npm run verify:app`) |
+| Apple Silicon DMG | macOS 13 이상에서 `npm run dist:mac:dev` (개발용), `npm run dist:mac` (Developer ID 배포용). [인증·산출물](docs/release/policy.md#apple-silicon-패키지) |
 | Windows x64 설치본 | `npm run dist:win` (clean checkout, 기존 출력 없는 Windows 환경) |
 
 `npm run dev`는 일반 사용자 DB를 사용한다. `npm run dev:member`는 지속되는 개발 멤버 프로필을 사용하므로 자동 테스트는 여전히 일회성 프로필을 쓴다. 일회성 확인은 [프로필 격리 절차](docs/harness/validation.md)를 따른다.
 Electron sandbox를 끄지 않는다. 앱 검사를 겹쳐 실행하면 artifact 정리가 충돌하므로 순차 실행한다.
 검사 순서·시간 제한·플랫폼 준비는 [검증 안내](docs/harness/validation.md)를 따른다.
-패키지 검사는 실제 AppData·방화벽을 사용하므로 기존 프로필 없는 일회성 Windows CI VM에서만 실행한다.
+Windows 패키지 검사는 실제 AppData·방화벽을 사용하므로 기존 프로필 없는 일회성 Windows CI VM에서만 실행한다.
 신규 설치 기본값은 경로 인수 없이 확인하고, 업데이트는 등록된 기존 경로에서 검증한다. [설치 경로와 아이콘 기준](docs/superpowers/specs/2026-11-28-workrail-ui-install-design.md)
 
 ## 완료 기준
@@ -61,7 +62,7 @@ Electron sandbox를 끄지 않는다. 앱 검사를 겹쳐 실행하면 artifact
 - 요청 범위의 변경만 커밋한다. 별도 제한이 없으면 사용자의 상시 지시에 따라 검증 후 `main`에 직접 커밋·push하고 성공 여부를 보고한다.
   PR 생성·PR 승인 요청을 기본 절차로 사용하지 않는다. 자동 merge, 강제 push, 사용자 변경 폐기는 하지 않는다.
   원격이 앞서 있으면 최신 변경을 확인·통합하고 다시 검증한 뒤 일반 push한다.
-- 현재 두 workflow는 문서만 push해도 실행된다. 사용자가 CI 실행을 금지하면 push·workflow 수동 실행·재실행을 하지 않고 로컬 변경·커밋까지만 진행한다.
+- 앱·하네스·Mac 개발 빌드 workflow는 문서만 push해도 실행된다. 사용자가 CI 실행을 금지하면 push·workflow 수동 실행·재실행을 하지 않고 로컬 변경·커밋까지만 진행한다.
   로컬 검사까지 금지한 요청과 구분하고, 미실행 항목과 미push 상태를 보고한다. CI를 피하려고 workflow 설정을 임의로 바꾸지 않는다.
 
 ## 문서·지침 유지

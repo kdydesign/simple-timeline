@@ -29,7 +29,7 @@ export function createWindow(preload: string, url: string, onShown?: () => void,
   window.webContents.once('preload-error', () => { startup?.mark('preload-failed'); reveal() })
   window.webContents.once('render-process-gone', () => { startup?.mark('renderer-exited'); reveal() })
   window.once('show', () => onShown?.())
-  window.setMenu(null)
+  if (process.platform !== 'darwin') window.setMenu(null)
   installTermWindows(window, url, icon)
   window.webContents.on('will-navigate', (event, next) => {
     if (next !== url) event.preventDefault()

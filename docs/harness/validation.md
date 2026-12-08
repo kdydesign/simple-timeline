@@ -11,6 +11,7 @@ TermRail 단위·E2E 검사는 PATH의 OpenSSH `ssh-keygen`으로 일회성 Ed25
 | 문서·에이전트 지침 | `node scripts/harness/run.mjs verify` + 변경한 경로·명령의 실제 대상 확인 | 저장소 구조·참조·상태 일관성. 문장 내용의 진실성은 별도 대조 |
 | 순수 날짜·정렬·시각화 계산 중 반복 확인 | `npm run test:unit -- tests/unit/date.test.ts --reporter=dot` (날짜 검사 예) | 지정 단위 검사. 제품 변경의 최종 통합 검사를 대체하지 않음 |
 | 제품 코드 | `npm run verify:app` | 타입·release 정적 검사·3개 TZ unit·UI·build·Electron native·E2E |
+| Apple Silicon 패키지 | `npm run dist:mac:dev` 또는 인증서를 사용한 `npm run dist:mac` | 마운트한 DMG의 앱·SQLite·소스 신원 검사. 정식 빌드에서는 ZIP 내부 앱, Gatekeeper·스테이플 티켓도 확인. [CI 실기 범위](../release/policy.md#apple-silicon-패키지) |
 | Windows 설치본 | clean Windows에서 `npm run dist:win`, 이어 `npm run dist:win:test-update`; CI의 `scripts/release/build-legacy.ps1`은 고정0.2.1 fixture 생성 | 실제 NSIS 산출물과 소스 SHA·해시. 설치 실행 성공은 별도 검사 |
 | 패키지 설치 lifecycle | 일회성 Windows CI VM의 `npm run test:packaged` | 실제 제품 앱·설치·차단 후 오프라인 동작·업데이트·제거/재설치, 실제 updater 인계·자동 재실행(0.8.0 추가·실행 결과 별도) |
 | 사용자 PC | [실기 양식](../release/manual-checklist.md) | 사용자가 실행·보고한 항목만. [기존 MVP 인수 범위](../release/user-acceptance.md) 유지 |

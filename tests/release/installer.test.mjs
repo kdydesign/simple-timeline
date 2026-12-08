@@ -27,7 +27,7 @@ test('window, tray, title bar, installer and Windows shell use the same icon set
   assert.ok(c.files.includes('resources/icon.ico'), 'package the native Windows icon referenced by main')
   assert.equal(c.nsis.installerIcon,c.win.icon)
   assert.equal(c.nsis.uninstallerIcon,c.win.icon)
-  assert.ok(c.extraResources.some(r=>r.from===c.win.icon && r.to==='${env.ST_SHELL_ICON_NAME}'))
+  assert.ok(c.win.extraResources.some(r=>r.from===c.win.icon && r.to==='${env.ST_SHELL_ICON_NAME}'))
   const ico=readFileSync(c.win.icon)
   assert.equal(shellIconName,`WorkRail-${createHash('sha256').update(ico).digest('hex')}.ico`)
   const {default:config}=await import('../../electron.vite.config.mts')
@@ -78,7 +78,7 @@ test('manual installer embeds a fail-closed exact identity gate and shared start
  for(const token of ['GetProcessTimes','QueryFullProcessImageName','OpenProcessToken','WindowsIdentity','TerminateProcess','WaitForSingleObject','0.8.0','--planrail-install-exit','--planrail-install-target'])assert.ok(helper.includes(token),token)
  assert.doesNotMatch(helper,/taskkill|Stop-Process|ExecutionPolicy|RunAs/i)
  const c=load(readFileSync('electron-builder.yml','utf8'))
- assert.ok(c.extraResources.some(r=>r.from==='resources/windows/login-startup.ps1'))
+ assert.ok(c.win.extraResources.some(r=>r.from==='resources/windows/login-startup.ps1'))
 })
 test('updater HTTP redaction uses the external runtime registry shared with electron-updater',async()=>{
  const {default:config}=await import('../../electron.vite.config.mts')
@@ -95,4 +95,36 @@ test('Start icon repair runs outside NSIS and preserves the existing app shortcu
   for (const operation of ['System.AppUserModel.ID', 'link.TargetPath', 'link.IconLocation = location', 'link.Save()', 'SHChangeNotify'])
     assert.ok(helper.includes(operation), operation)
   assert.doesNotMatch(helper, /link\.(TargetPath|Description|Arguments)\s*=/)
+})
+
+test('registers English as the NSIS fallback and localizes every WorkRail installer message', () => {
+  const config = load(readFileSync('electron-builder.yml', 'utf8'))
+  assert.deepEqual(config.nsis.installerLanguages, ['en_US', 'ko_KR', 'ja_JP', 'zh_CN'])
+  assert.equal(config.nsis.displayLanguageSelector, false)
+  const installer = readFileSync(config.nsis.include, 'utf8')
+  const translations = readFileSync('scripts/release/installer-languages.nsh', 'utf8')
+  for (const [, key] of installer.matchAll(/\$\((WorkRail\w+)\)/g)) {
+    for (const language of ['ENGLISH', 'KOREAN', 'JAPANESE', 'SIMPCHINESE'])
+      assert.ok(translations.includes('LangString ' + key + ' ${LANG_' + language + '}'), key + ' ' + language)
+  }
+})
+
+test('macOS distribution checks the Developer ID team using an inline codesign requirement for the app and DMG', () => {
+  const script = readFileSync('scripts/release/build-macos.mjs', 'utf8')
+  // A bare requirement argument is interpreted as a filename by codesign(1).
+  assert.match(script, /const requirement = `=anchor apple generic and certificate leaf\[field\.1\.2\.840\.113635\.100\.6\.1\.13\] exists and certificate leaf\[subject\.OU\] = "\$\{team\}"`/)
+  assert.match(script, /\['-R', requirement\]\), appPath\]/)
+  assert.match(script, /'--strict', '-R', requirement, dmg\]/)
+})
+
+test('macOS declares Apple Silicon DMG and ZIP targets, the four localizations, and loopback access', () => {
+  const { mac, dmg } = load(readFileSync('electron-builder.yml', 'utf8'))
+  assert.deepEqual(mac.target, [{ target: 'dmg', arch: ['arm64'] }, { target: 'zip', arch: ['arm64'] }])
+  assert.equal(dmg.writeUpdateInfo, false, 'the Mac LAN feed must refer only to the application ZIP')
+  assert.equal(mac.minimumSystemVersion, '13.0')
+  assert.deepEqual(mac.extendInfo.CFBundleLocalizations, ['en', 'ko', 'ja', 'zh-Hans'])
+  assert.deepEqual(mac.extendInfo.NSAppTransportSecurity, { NSAllowsLocalNetworking: true })
+  for (const language of mac.extendInfo.CFBundleLocalizations) {
+    assert.match(readFileSync(`resources/macos/locales/${language}.lproj/InfoPlist.strings`, 'utf8'), /"NSLocalNetworkUsageDescription" = ".+";/)
+  }
 })

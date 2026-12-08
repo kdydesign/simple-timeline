@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {Plus, Save} from 'lucide-react'
@@ -12,7 +13,7 @@ import './termrail.css'
 
 function load() {
   try {return {library: readLibrary(localStorage.getItem(libraryKey)), error: ''}}
-  catch {return {library: {profiles: [], layouts: []} as Library, error: '저장된 서버와 레이아웃을 읽을 수 없습니다.'}}
+  catch {return {library: {profiles: [], layouts: []} as Library, error: tr("저장된 서버와 레이아웃을 읽을 수 없습니다.")}}
 }
 
 type DeviceTarget = {requestId: string; name: string; host: string; port: number}
@@ -41,7 +42,7 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
   useEffect(() => {
     if (initial.error) return
     const savedIds = initial.library.profiles.flatMap(profile => profile.startup ? [profile.startup.id] : [])
-    void window.termRailSsh?.recoverStartup(savedIds).catch(() => report('이전 편집 창의 시작 파일을 정리할 수 없습니다.'))
+    void window.termRailSsh?.recoverStartup(savedIds).catch(() => report(tr("이전 편집 창의 시작 파일을 정리할 수 없습니다.")))
   }, [initial])
   useEffect(() => {if (!active) {
     setMenu(open => open?.anchor.ownerDocument === document ? null : open)
@@ -62,7 +63,7 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     setTabAction(null)
     if (choices.length > 1) {
       const rect = anchor.getBoundingClientRect()
-      setMenu({anchor, label: name + '에 연결할 서버 선택', x:rect.left, y:rect.bottom,
+      setMenu({anchor, label: name + tr("에 연결할 서버 선택"), x:rect.left, y:rect.bottom,
         items:choices.map(profile => [profile.name, () => desk.connect(profile)])})
     } else if (choices.length) desk.connect(choices[0])
     else {
@@ -91,12 +92,12 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
   function persist(next: Library) {
     if (initial.error) throw Error(initial.error)
     try {localStorage.setItem(libraryKey, JSON.stringify(next))}
-    catch {throw Error('서버와 레이아웃을 저장할 수 없습니다.')}
+    catch {throw Error(tr("서버와 레이아웃을 저장할 수 없습니다."))}
     setLibrary(next)
     const retained = new Set(next.profiles.map(profile => profile.startup?.id))
     for (const profile of library.profiles) {
       if (profile.startup && !retained.has(profile.startup.id))
-        void window.termRailSsh?.discardStartup(profile.startup.id).catch(() => report('기존 시작 파일을 삭제할 수 없습니다.'))
+        void window.termRailSsh?.discardStartup(profile.startup.id).catch(() => report(tr("기존 시작 파일을 삭제할 수 없습니다.")))
     }
   }
   function saveProfile(profile: Profile, connect: boolean) {
@@ -143,11 +144,11 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     const title = desk.title(tab)
     const commands = context(anchor => {
       const items: CommandMenuState['items'] = floating ? [] : [
-        ['별도 창으로 열기', () => desk.detach(tab.id)],
-        ['작업 이름 변경…', () => setTabAction({kind:'rename', id:tab.id, name:tab.workName, anchor})],
-        ['전체 작업 배치 저장…', () => setEditor({kind:'layout', name:title, anchor})],
+        [tr("별도 창으로 열기"), () => desk.detach(tab.id)],
+        [tr("작업 이름 변경…"), () => setTabAction({kind:'rename', id:tab.id, name:tab.workName, anchor})],
+        [tr("전체 작업 배치 저장…"), () => setEditor({kind:'layout', name:title, anchor})],
       ]
-      return [...items, ['작업 탭 닫기', () => requestClose([tab], anchor)], ['전체 닫기', () => requestClose(local, anchor)]]
+      return [...items, [tr("작업 탭 닫기"), () => requestClose([tab], anchor)], [tr("전체 닫기"), () => requestClose(local, anchor)]]
     })
     const chosen = floating || tab.id === selected
     return <div role="presentation" className="termrail-work-tab" key={tab.id} data-selected={chosen}>
@@ -160,7 +161,7 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
             if (next.id !== selected) {focusTabList.current = true; desk.selected(next.id)}
           } else commands.onKeyDown(event)
         }}>{title}</button>
-      <button type="button" className="termrail-close-tab" aria-label={title + ' 작업 탭 닫기'}
+      <button type="button" className="termrail-close-tab" aria-label={tr("{0} 작업 탭 닫기", title)}
         onClick={event => requestClose([tab], event.currentTarget)}>×</button>
     </div>
   }
@@ -178,11 +179,11 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
   return <>
     <section aria-label="TermRail" inert={!active} className="termrail">
       <aside className="termrail-sidebar">
-        <div className="termrail-side-head">서버<button type="button" aria-label="서버 추가" onClick={e => setEditor({kind: 'add', anchor: e.currentTarget})}><Plus size={13} aria-hidden="true"/><span>추가</span></button></div>
+        <div className="termrail-side-head">{tr("서버")}<button type="button" aria-label={tr("서버 추가")} onClick={e => setEditor({kind: 'add', anchor: e.currentTarget})}><Plus size={13} aria-hidden="true"/><span>{tr("추가")}</span></button></div>
         <div className="termrail-servers">{library.profiles.map(profile => {
           const commands = context(anchor => [
-            ['서버 수정…', () => setEditor({kind: 'edit', profile, anchor})],
-            ['서버 삭제…', () => setEditor({kind: 'delete', profile, anchor})],
+            [tr("서버 수정…"), () => setEditor({kind: 'edit', profile, anchor})],
+            [tr("서버 삭제…"), () => setEditor({kind: 'delete', profile, anchor})],
           ])
           return <button key={profile.id} type="button" title={profile.name} draggable {...commands}
             onDoubleClick={() => desk.connect(profile)} onKeyDown={e => {
@@ -193,17 +194,17 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
               e.dataTransfer.effectAllowed = 'copy'
             }}>{profile.name}</button>
         })}</div>
-        <div className="termrail-side-head termrail-layout-title">레이아웃<button aria-label="레이아웃 저장" type="button"
-          onClick={e => setEditor({kind: 'layout', name: current ? desk.title(current) : '', anchor: e.currentTarget})}><Save size={13} aria-hidden="true"/><span>저장</span></button></div>
+        <div className="termrail-side-head termrail-layout-title">{tr("레이아웃")}<button aria-label={tr("레이아웃 저장")} type="button"
+          onClick={e => setEditor({kind: 'layout', name: current ? desk.title(current) : '', anchor: e.currentTarget})}><Save size={13} aria-hidden="true"/><span>{tr("저장")}</span></button></div>
         <div className="termrail-layouts">{library.layouts.map(saved =>
           <button key={saved.name} type="button" title={saved.name} onClick={() => {report(''); desk.replace(saved.layout)}}>{saved.name}</button>)}</div>
       </aside>
       <div className="termrail-work">
         <div className="termrail-tabs">
-          <div role="tablist" aria-label="작업 탭">{tabs.map((tab, index) => workTab(tab, index, tabs))}</div>
-          <button type="button" ref={addTab} className="termrail-add-tab" aria-label="서버 선택" aria-haspopup="menu" onClick={e => {
+          <div role="tablist" aria-label={tr("작업 탭")}>{tabs.map((tab, index) => workTab(tab, index, tabs))}</div>
+          <button type="button" ref={addTab} className="termrail-add-tab" aria-label={tr("서버 선택")} aria-haspopup="menu" onClick={e => {
             const anchor = e.currentTarget
-            popup(e, [['새 터미널…', () => setEditor({kind: 'connect', anchor})],
+            popup(e, [[tr("새 터미널…"), () => setEditor({kind: 'connect', anchor})],
               ...library.profiles.map((p): [string, () => void] => [p.name, () => desk.connect(p)])])
           }}>＋</button>
         </div>
@@ -211,14 +212,14 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
         {tabs.map(tab => <div role="tabpanel" id={'stage-' + tab.id} aria-labelledby={'tab-' + tab.id} key={tab.id}
           className="termrail-stage" hidden={tab !== current}>{stage(tab, active && tab === current)}</div>)}
       </div>
-      {notice && <div role="alert" className="termrail-notice">{notice}<button type="button" aria-label="안내 닫기" onClick={() => report('')}>×</button></div>}
+      {notice && <div role="alert" className="termrail-notice">{notice}<button type="button" aria-label={tr("안내 닫기")} onClick={() => report('')}>×</button></div>}
       {active && tabOverlays(document)}
       {editor && active && <WorkspaceDialog report={report} editor={editor} profiles={library.profiles} close={() => setEditor(null)}
         saveProfile={saveProfile} saveLayout={saveLayout} temporaryProfiles={editor.kind === 'layout' ? desk.temporaryProfiles() : undefined}
         removeProfile={profile => persist({...library, profiles: library.profiles.filter(p => p.id !== profile.id)})}/>}
     </section>
     {windows.map(entry => createPortal(<>
-      <div className="termrail-tabs"><div role="tablist" aria-label="작업 탭">{workTab(entry.tab, 0, [entry.tab], true)}</div></div>
+      <div className="termrail-tabs"><div role="tablist" aria-label={tr("작업 탭")}>{workTab(entry.tab, 0, [entry.tab], true)}</div></div>
       <div role="tabpanel" className="termrail-stage" id={'stage-' + entry.tab.id} aria-labelledby={'tab-' + entry.tab.id}>
         {stage(entry.tab, true)}
       </div>

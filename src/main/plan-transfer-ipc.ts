@@ -1,3 +1,4 @@
+import {tr} from '../shared/locale'
 import {randomUUID} from 'node:crypto'
 import {rename,unlink,writeFile} from 'node:fs/promises'
 import {dialog,ipcMain,type BrowserWindow} from 'electron'
@@ -28,31 +29,31 @@ export function registerPlanTransfer(window:BrowserWindow,url:string,storage:()=
           return null
         }
         if (command==='apply' && args.length===2) {
-          if (!pending || pending.preview.token!==args[0]) throw new DomainValidationError('file','파일을 다시 선택하세요.')
+          if (!pending || pending.preview.token!==args[0]) throw new DomainValidationError('file',tr("파일을 다시 선택하세요."))
           const count = applyPlanFile(db,repository,pending,args[1])
           pending=undefined
           await changed()
           return count
         }
-        if (picking) throw new DomainValidationError('file','열린 파일 선택 창을 확인하세요.')
+        if (picking) throw new DomainValidationError('file',tr("열린 파일 선택 창을 확인하세요."))
         picking=true
         try {
           if (command==='pick' && !args.length) {
             pending=undefined
-            const file = await dialog.showOpenDialog(window,{title:'프로젝트 JSON 가져오기',properties:['openFile'],filters})
+            const file = await dialog.showOpenDialog(window,{title:tr('프로젝트 JSON 가져오기'),properties:['openFile'],filters})
             if (file.canceled || !file.filePaths.length) return null
             const bytes = await readBounded(file.filePaths[0],planFileLimit).catch(()=>{
-              throw new DomainValidationError('file','읽을 수 있는 8 MiB 이하의 프로젝트 JSON 파일을 선택하세요.')
+              throw new DomainValidationError('file',tr("읽을 수 있는 8 MiB 이하의 프로젝트 JSON 파일을 선택하세요."))
             })
             let json:string
             try { json=new TextDecoder('utf-8',{fatal:true}).decode(bytes) }
-            catch { throw new DomainValidationError('file','UTF-8 형식의 JSON 파일을 선택하세요.') }
+            catch { throw new DomainValidationError('file',tr("UTF-8 형식의 JSON 파일을 선택하세요.")) }
             ready()
             pending=previewPlanFile(db,repository,parsePlanFile(json))
             return pending.preview
           }
           if (command==='export' && args.length===1) {
-            const file = await dialog.showSaveDialog(window,{title:'프로젝트 JSON 내보내기',defaultPath:'planrail-projects.json',filters})
+            const file = await dialog.showSaveDialog(window,{title:tr('프로젝트 JSON 내보내기'),defaultPath:'planrail-projects.json',filters})
             if (file.canceled || !file.filePath) return false
             ready()
             const json=encodePlanFile(db,repository,args[0])

@@ -9,16 +9,19 @@ export const updatesGuardReply = 'updates:guard-reply'
 export interface UpdateGuardRequest { requestId: string; action: 'freeze' | 'release' }
 export type UpdateFileId = 'installer' | 'blockmap' | 'metadata' | 'guide'
 export interface UpdateFile { id: UpdateFileId; name: string; size: number; sha256: string; sha512: string }
-export interface UpdateManifest {
+export const UPDATE_TARGETS = ['win32-x64','darwin-arm64'] as const
+export type UpdateTarget = typeof UPDATE_TARGETS[number]
+export function updateTarget(platform: string, arch: string): UpdateTarget | null {
+  return UPDATE_TARGETS.find(target => target === `${platform}-${arch}`) ?? null
+}
+export type UpdateManifest = (
+  | { platform:'win32'; arch:'x64'; installerType:'nsis'; installScope:'per-user'; signed:false }
+  | { platform:'darwin'; arch:'arm64'; installerType:'zip'; installScope:'applications'; signed:true }
+) & {
   schemaVersion: 1
   appId: typeof UPDATE_APP_ID
   version: string
-  platform: 'win32'
-  arch: 'x64'
-  installerType: 'nsis'
-  installScope: 'per-user'
   sourceSha: string
-  signed: false
   validationUpdateOnly: false
   files: UpdateFile[]
 }
@@ -42,6 +45,13 @@ export interface UpdatePublisher {
   isPublisher: boolean
 }
 /** Renderer snapshots contain display data and allowed actions only, never paths or credentials. */
+export interface UpdateTargetSummary {
+  target: UpdateTarget
+  current: string | null
+  candidate: string | null
+  published: string | null
+  candidateBytes: number
+}
 export interface UpdateState {
   publisher?: UpdatePublisher
   installedVersion?: string
@@ -61,7 +71,7 @@ export interface UpdateState {
   canRetry: boolean
   canInstall: boolean
   error: UpdateErrorCode | null
-  host: { importing: boolean; currentVersion: string | null; candidateVersion: string | null; candidateBytes: number; publishing: boolean; canPublish: boolean } | null
+  host: { targets?: UpdateTargetSummary[]; importing: boolean; currentVersion: string | null; candidateVersion: string | null; candidateBytes: number; publishing: boolean; canPublish: boolean } | null
 }
 export function updateRole(context: Pick<UpdateState, 'role' | 'publisher'>) {
   if (context.publisher) return context.publisher.isPublisher ? 'publisher' : 'receiver'

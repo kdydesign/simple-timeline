@@ -7,14 +7,14 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ko.md">한국어</a> · <strong>简体中文</strong> · <a href="README.ja.md">日本語</a></p>
 
-<h3 align="center">在同一个 Windows 工具箱中管理团队日程、开发环境和测试设备</h3>
+<h3 align="center">在同一个 桌面工具箱中管理团队日程、开发环境和测试设备</h3>
 
 <p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Dashboard、Schedule Manager、Node Version Manager、SSH Terminal、API Testing Tool 和 Device Status 各自指向中央的 Work。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -29,10 +29,16 @@
 | --- | --- |
 | **Home** | 按截止时间查看当天的日程、切换 Node.js 版本、执行收藏的请求，或通过 SSH 连接收藏的设备。 |
 | **PlanRail** | 在甘特图和日历中安排设计、开发及测试，把选定的项目共享给已获批准的成员。 |
-| **NodeRail** | 通过 Windows 上的 nvm 或 WSL2 中的 nodenv 安装和切换 Node.js 版本。 |
+| **NodeRail** | 通过 Windows 上的 nvm-windows、WSL2 中的 nodenv，或 Apple 芯片 Mac 上的 nvm 和 nodenv 管理 Node.js。 |
 | **TermRail** | 并排打开多个 SSH 会话，保存布局，下次一次打开同一组服务器。 |
 | **PostRail** | 保存 REST 请求，选择环境并检查响应。重复发送 POST 时可为每次请求使用不同的值。 |
 | **DeviceRail** | 分别检查 SSH 及各项 HTTP(S) 或 TCP 服务，打开终端或运行已保存的设备宏。 |
+
+## 1.9.0 的显示语言与 Mac 支持
+
+在通用设置的语言标签页中可选择简体中文、英语、韩语或日语。新安装默认跟随系统语言，1.8.3 用户升级后会继续使用韩语。
+
+Apple 芯片 Mac 首次安装使用 DMG。Mac 和 Windows 电脑均可作为团队分发电脑。Mac 应用自动更新需要正式签名的构建。[分发说明（韩文）](docs/release/policy.md)
 
 ## 在 Windows 上安装
 

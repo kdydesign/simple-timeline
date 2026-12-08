@@ -1,3 +1,5 @@
+import { formatLocaleDate, tr } from '../../shared/locale'
+import { missingMacNodeManager } from '../../shared/node-management'
 import { CalendarDays, FolderOpen } from 'lucide-react'
 import { toOrdinal } from '../../domain/date'
 import { useMemo, type ReactNode } from 'react'
@@ -17,14 +19,11 @@ import './home.css'
 const maxSchedules = 10
 const maxNodeVersions = 5
 type OpenNode = (target: 'overview' | 'installed') => void
-const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
-const todayFormat = (date: string) => {
-  // setFullYear preserves four-digit business dates earlier than 0100.
-  const [year, month, day] = date.split('-').map(Number)
-  const value = new Date()
-  value.setFullYear(year, month - 1, day)
-  return dateFormat.format(value)
+function homeDate(date: string, options: Intl.DateTimeFormatOptions) {
+  return formatLocaleDate(new Date(date + 'T00:00:00Z'), {...options, timeZone: 'UTC'})
 }
+const headingDate = {year:'numeric', month:'long', day:'numeric', weekday:'long'} as const
+const scheduleDate = {month:'short', day:'numeric'} as const
 
 export function Home({ date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
   date: string
@@ -68,21 +67,21 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
   return (
     <main className="workrail-screen workrail-home" aria-label="Home">
       <div className="workrail-page-heading">
-        <time dateTime={date}>{todayFormat(date)}</time>
+        <time dateTime={date}>{homeDate(date, headingDate)}</time>
       </div>
       <div className="workrail-home-grid">
         <section className="workrail-surface workrail-today" aria-labelledby="workrail-today-heading">
           <header className="workrail-card-heading">
-            <h3 id="workrail-today-heading"><CalendarDays aria-hidden="true" size={18} />오늘의 일정</h3>
+            <h3 id="workrail-today-heading"><CalendarDays aria-hidden="true" size={18} />{tr("오늘의 일정")}</h3>
           </header>
-          {phase === 'loading' && <p className="workrail-muted" aria-live="polite">일정을 조회하고 있습니다…</p>}
+          {phase === 'loading' && <p className="workrail-muted" aria-live="polite">{tr("일정을 조회하고 있습니다…")}</p>}
           {scheduleStale && (
             <div className="workrail-message">
-              <p role="alert">{snapshot ? '마지막으로 조회한 일정입니다. ' : ''}{timelineError?.message ?? '일정을 확인하지 못했습니다.'}</p>
-              <button type="button" className="workrail-control" onClick={onRefresh}>일정 다시 조회</button>
+              <p role="alert">{snapshot ? tr("마지막으로 조회한 일정입니다. ") : ''}{timelineError?.message ?? tr("일정을 확인하지 못했습니다.")}</p>
+              <button type="button" className="workrail-control" onClick={onRefresh}>{tr("일정 다시 조회")}</button>
             </div>
           )}
-          {sharingStale && <p className="workrail-note">마지막으로 동기화한 공유 일정을 표시합니다.</p>}
+          {sharingStale && <p className="workrail-note">{tr("마지막으로 동기화한 공유 일정을 표시합니다.")}</p>}
           {today.length > 0 && (
             <ul className="workrail-schedule-list" aria-labelledby="workrail-today-heading">
               {today.slice(0, maxSchedules).map(schedule => {
@@ -93,13 +92,13 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
                     <div className="workrail-schedule-name">
                       <strong>{schedule.name}</strong>
                       <span>{project?.name}{project && ' · '}
-                        <time dateTime={schedule.startDate}>{schedule.startDate.slice(5).replace('-', '.')}</time>{schedule.startDate !== schedule.endDate && <> – <time dateTime={schedule.endDate}>{schedule.endDate.slice(5).replace('-', '.')}</time></>}
+                        <time dateTime={schedule.startDate}>{homeDate(schedule.startDate, scheduleDate)}</time>{schedule.startDate !== schedule.endDate && <> – <time dateTime={schedule.endDate}>{homeDate(schedule.endDate, scheduleDate)}</time></>}
                       </span>
                     </div>
                     <div className="workrail-schedule-badges">
-                      {schedule.sharing || project?.sharing ? <span className="sharing-badge">공유</span> : <span className="workrail-tag">개인</span>}
+                      {schedule.sharing || project?.sharing ? <span className="sharing-badge">{tr("공유")}</span> : <span className="workrail-tag">{tr("개인")}</span>}
                       <span className="workrail-tag workrail-schedule-due" data-due-today={daysLeft === 0 || undefined}>
-                        {daysLeft === 0 ? '오늘 마감' : daysLeft + '일 남음'}
+                        {daysLeft === 0 ? tr("오늘 마감") : daysLeft === 1 ? tr("1일 남음") : tr("{0}일 남음", daysLeft)}
                       </span>
                     </div>
                   </li>
@@ -107,40 +106,40 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
               })}
             </ul>
           )}
-          {phase === 'ready' && today.length === 0 && <p className="workrail-muted">오늘의 일정이 없습니다.</p>}
-          {today.length > maxSchedules && <p className="workrail-muted">오늘 일정 {today.length}개 중 처음 {maxSchedules}개를 표시합니다.</p>}
-          <button type="button" className="workrail-control workrail-primary workrail-home-plan-link" onClick={onPlanrail}>PlanRail에서 전체 일정 보기</button>
+          {phase === 'ready' && today.length === 0 && <p className="workrail-muted">{tr("오늘의 일정이 없습니다.")}</p>}
+          {today.length > maxSchedules && <p className="workrail-muted">{tr("오늘 일정 {0}개 중 처음 {1}개를 표시합니다.", today.length, maxSchedules)}</p>}
+          <button type="button" className="workrail-control workrail-primary workrail-home-plan-link" onClick={onPlanrail}>{tr("PlanRail에서 전체 일정 보기")}</button>
         </section>
         <section className="workrail-surface workrail-home-node" aria-labelledby="workrail-home-node-heading">
           <header className="workrail-card-heading">
-            <h3 id="workrail-home-node-heading">내 개발 환경</h3>
+            <h3 id="workrail-home-node-heading">{tr("내 개발 환경")}</h3>
             <ManagerFolderButton node={node} />
           </header>
           {node.folderError && <p className="workrail-note" role="alert">{node.folderError}</p>}
-          {state?.supported === false ? <p className="workrail-muted">{platformScope}</p> : (
+          {state?.supported === false ? <p className="workrail-muted">{tr(platformScope)}</p> : (
             <>
               <div className="workrail-active">
-                <span>{ready ? selected + ' · ' + (previous ? '작업 전 확인한 Node' : nodeDefaultVersion(node) ? '기본 Node' : '현재 사용 중인 Node')
-                  : node.environment && !node.environment.running ? selected + ' · 종료됨' : selected}</span>
+                <span>{ready ? selected + ' · ' + (previous ? tr("작업 전 확인한 Node") : nodeDefaultVersion(node) ? tr("기본 Node") : tr("현재 사용 중인 Node"))
+                  : node.environment && !node.environment.running ? selected + tr(" · 종료됨") : selected}</span>
                 <strong>{nodeActiveVersionLabel(inventory)}</strong>
               </div>
               <div className="workrail-home-environment-actions">
                 {ready && state?.manager.status !== 'checking' && state?.checkedAt && !nodeInspectionStale(inventory) &&
                   <div className="workrail-manager-line">
                     <ManagerBadge node={inventory} />
-                    {state.activeSource === 'standalone' && <span className="workrail-tag">기존 Node 설치</span>}
+                    {state.activeSource === 'standalone' && <span className="workrail-tag">{tr("기존 Node 설치")}</span>}
                   </div>}
                 <EnvironmentActions node={node} onEnvironment={onEnvironment} />
               </div>
               {envError && <p className="workrail-note">{envError.message}</p>}
               {ready && state?.checkedAt && <div className="workrail-summary-line">
-                <span>설치된 버전</span>
-                <strong>{inventoryKnown ? state.installedVersions.length + '개' : '확인할 수 없음'}</strong>
+                <span>{tr("설치된 버전")}</span>
+                <strong>{inventoryKnown ? tr("{0}개", state.installedVersions.length) : tr("확인할 수 없음")}</strong>
               </div>}
-              {ready && !!state?.conflicts.length && <p className="workrail-note">Node 환경 충돌 {state.conflicts.length}건을 확인해 주세요.</p>}
+              {ready && !!state?.conflicts.length && <p className="workrail-note">{tr("Node 환경 충돌 {0}건을 확인해 주세요.", state.conflicts.length)}</p>}
             </>
           )}
-          <button type="button" className="workrail-control workrail-primary workrail-home-node-link" onClick={() => onNode('overview')}>NodeRail 열기</button>
+          <button type="button" className="workrail-control workrail-primary workrail-home-node-link" onClick={() => onNode('overview')}>{tr("NodeRail 열기")}</button>
         </section>
         <div className="workrail-home-summaries">
           <SharingWidget onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />
@@ -156,14 +155,14 @@ export function Home({ date, snapshot, phase, timelineError, sharing, sharingErr
 function ManagerFolderButton({ node }: { node: NodeManagement }) {
   const { environment, state } = node
   const wsl = environment?.kind === 'wsl2'
-  const name = (environment ? nodeEnvironmentLabel(node) + ' ' + (wsl ? 'nodenv' : 'nvm') + ' ' : '') + 'Node 버전 저장 폴더 열기'
-  const reason = wsl && !environment.running ? '환경 시작 후 열 수 있습니다'
-    : state?.supported === false ? platformScope
-    : !environment ? '관리 환경을 먼저 선택해 주세요'
-    : node.openingManager || node.recheckPending || node.catalogPending || node.busy ? '진행 중인 작업이 끝난 후 열 수 있습니다'
+  const name = (environment ? nodeEnvironmentLabel(node) + (environment.kind === 'macos' ? '' : wsl ? ' nodenv' : ' nvm') + ' ' : '') + tr("Node 버전 저장 폴더 열기")
+  const reason = wsl && !environment.running ? tr("환경 시작 후 열 수 있습니다")
+    : state?.supported === false ? tr(platformScope)
+    : !environment ? tr("관리 환경을 먼저 선택해 주세요")
+    : node.openingManager || node.recheckPending || node.catalogPending || node.busy ? tr("진행 중인 작업이 끝난 후 열 수 있습니다")
     : !nodeEnvironmentReady(node) || !state?.checkedAt || nodeInspectionStale(node) || (wsl && !environment.user)
-      ? '환경을 확인한 후 열 수 있습니다'
-    : state.manager.status !== 'ready' ? '설치된 관리자를 확인한 후 열 수 있습니다' : null
+      ? tr("환경을 확인한 후 열 수 있습니다")
+    : state.manager.status !== 'ready' ? tr("설치된 관리자를 확인한 후 열 수 있습니다") : null
   return <NodeTooltip trigger={
     <span className="workrail-folder-target" role={reason ? 'group' : undefined} tabIndex={reason ? 0 : undefined}
       aria-label={reason ? name + ' · ' + reason : undefined}>
@@ -187,11 +186,11 @@ function HomeNodeWidget({ node, inventory, working, onNode }: { node: NodeManage
       {!working && <NodeOperationStatus node={node} showLogs />}
       {!working && hasMessages && <div className="workrail-widget-recovery">
         <button type="button" className="workrail-control" disabled={!nodeCanRecheck(node) || node.recheckPending}
-          onClick={() => void node.refresh()}>다시 확인</button>
-        <button type="button" className="workrail-link" onClick={() => onNode('overview')}>NodeRail에서 자세히 보기</button>
+          onClick={() => void node.refresh()}>{tr("다시 확인")}</button>
+        <button type="button" className="workrail-link" onClick={() => onNode('overview')}>{tr("NodeRail에서 자세히 보기")}</button>
       </div>}
       <HomeWidgetFooter tool="node" onOpen={() => onNode('installed')}>
-        {nodeInventoryKnown(inventory) && '설치된 버전 ' + inventory.state!.installedVersions.length + '개'}
+        {nodeInventoryKnown(inventory) && tr("설치된 버전 {0}개", inventory.state!.installedVersions.length)}
       </HomeWidgetFooter>
     </div>
     {working && <NodeOperationOverlay node={node} />}
@@ -200,24 +199,26 @@ function HomeNodeWidget({ node, inventory, working, onNode }: { node: NodeManage
 
 function HomeVersionList({ node }: { node: NodeManagement }) {
   const { state } = node
+  if (missingMacNodeManager(state)) return <p className="workrail-muted">{tr('NodeRail에서 nvm 설치 안내를 확인하세요.')}</p>
   if (!nodeEnvironmentReady(node)) {
-    return <p className="workrail-muted">{state?.supported === false ? platformScope : node.environment && !node.environment.running
-      ? '환경을 시작하면 설치된 버전을 확인할 수 있습니다.' : '관리 환경을 확인하면 설치된 버전을 표시합니다.'}</p>
+    return <p className="workrail-muted">{state?.supported === false ? tr(platformScope) : node.environment && !node.environment.running
+      ? tr("환경을 시작하면 설치된 버전을 확인할 수 있습니다.") : tr("관리 환경을 확인하면 설치된 버전을 표시합니다.")}</p>
   }
   if (!nodeInventoryKnown(node)) {
-    return <p className="workrail-muted">{nodeCapabilityReason(state, 'list') ?? (state?.checkedAt ? unknownInventory : '설치된 버전을 확인하고 있습니다…')}</p>
+    return <p className="workrail-muted">{nodeCapabilityReason(state, 'list') ?? (state?.checkedAt ? tr(unknownInventory) : tr("설치된 버전을 확인하고 있습니다…"))}</p>
   }
   const versions = nodeInstalledVersions(node)
-  if (!versions.length) return <p className="workrail-muted">설치된 버전이 없습니다.</p>
+  if (!versions.length) return <p className="workrail-muted">{tr("설치된 버전이 없습니다.")}</p>
   const wsl = node.environment?.kind === 'wsl2'
   const useReason = nodeCapabilityReason(state, 'use')
   return <>
-    <ul className="workrail-widget-versions" aria-label="설치된 버전">
+    <ul className="workrail-widget-versions" aria-label={tr("설치된 버전")}>
       {versions.slice(0, maxNodeVersions).map(version => <li key={version}>
         <strong>{version}</strong><NodeVersionAction node={node} version={version} />
       </li>)}
     </ul>
     {useReason && <p className="workrail-muted">{useReason}</p>}
-    {wsl && <p className="workrail-muted">프로젝트의 .node-version 설정은 유지됩니다.</p>}
+    {node.environment?.kind === 'macos' && <p className="workrail-muted">{tr('프로젝트의 .nvmrc와 .node-version은 유지됩니다.')}</p>}
+    {wsl && <p className="workrail-muted">{tr("프로젝트의 .node-version 설정은 유지됩니다.")}</p>}
   </>
 }

@@ -1,3 +1,4 @@
+import {getLocale} from '../../shared/locale'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import type { EventEmitter } from 'node:events'
@@ -79,7 +80,7 @@ export function createNodeMaintenanceController(options: MaintenancePreparation 
   async function launch() {
     const prepared = await prepareMaintenance(options).catch(error => { throw preparationFailure(error) })
     const session = randomBytes(32).toString('hex')
-    const child = spawn(prepared.executable, [prepared.appDirectory, `--workrail-maintenance-session=${session}`], {
+    const child = spawn(prepared.executable, [prepared.appDirectory, `--workrail-maintenance-session=${session}`, `--workrail-language=${getLocale()}`], {
       cwd: prepared.directory, env: cleanMaintenanceEnvironment(process.env),
       detached: true, shell: false, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: false,
     })
@@ -110,6 +111,9 @@ export function createNodeMaintenanceController(options: MaintenancePreparation 
   }
 
   return {
+    updateLocale() {
+      if (running?.child.connected) running.child.send({type:'language', session:running.session, locale:getLocale()}, () => {})
+    },
     isActive: () => active,
     getState: () => state,
     open(): Promise<MaintenanceReady> {

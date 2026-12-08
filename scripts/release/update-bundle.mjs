@@ -19,14 +19,22 @@ async function hashFile(path, maximum = GiB) {
 /** Build from electron-builder output only; synthetic lifecycle installers never become distributable ZIPs. */
 export async function createUpdateBundle({ directory, manifest: input }) {
   if (input.validationUpdateOnly !== false) throw new Error('Validation fixture cannot produce a production update ZIP')
-  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(input.version) || !/^[a-f0-9]{40}$/.test(input.sourceSha) || input.arch !== 'x64' || input.signed !== false || !basename(input.installer) || !input.installer.endsWith('.exe')) throw new Error('Invalid production release identity')
-  const entries = [['installer', input.installer], ['blockmap', input.installer + '.blockmap'], ['metadata', 'latest.yml']]
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(input.version) || !/^[a-f0-9]{40}$/.test(input.sourceSha) || !basename(input.installer)) throw new Error('Invalid production release identity')
+  const mac = input.platform === 'darwin'
+  const stem = `WorkRail-${input.version}-${mac ? 'mac-arm64' : 'win-x64'}-${input.sourceSha}`
+  if (mac) {
+    if (input.arch !== 'arm64' || input.signed !== true || input.installer !== stem + '.zip') throw new Error('Invalid signed macOS arm64 release')
+  } else if ((input.platform !== undefined && input.platform !== 'win32') || input.arch !== 'x64' || input.signed !== false || !input.installer.endsWith('.exe')) {
+    throw new Error('Invalid Windows x64 release')
+  }
+  const metadata = mac ? 'latest-mac.yml' : 'latest.yml'
+  const entries = [['installer', input.installer], ['blockmap', input.installer + '.blockmap'], ['metadata', metadata]]
   try { await lstat(join(directory, 'USER-GUIDE.ko.md')); entries.push(['guide', 'USER-GUIDE.ko.md']) } catch (error) { if (error.code !== 'ENOENT') throw error }
   const files = []
   for (const [id, name] of entries) files.push({ id, name, ...await hashFile(join(directory, name), id === 'metadata' || id === 'guide' ? MiB : GiB) })
-  const installer = files[0], latest = load(await readFile(join(directory, 'latest.yml'), 'utf8'), { schema: JSON_SCHEMA })
+  const installer = files[0], latest = load(await readFile(join(directory, metadata), 'utf8'), { schema: JSON_SCHEMA })
   if (!latest || (latest.releaseDate !== undefined && typeof latest.releaseDate !== 'string') || Object.keys(latest).some(k => !['version', 'path', 'sha512', 'files', 'releaseDate'].includes(k)) || latest.version !== input.version || latest.path !== installer.name || latest.sha512 !== installer.sha512 || !Array.isArray(latest.files) || latest.files.length !== 1 || Object.keys(latest.files[0] ?? {}).some(k => !['url', 'sha512', 'size'].includes(k)) || latest.files[0]?.url !== installer.name || latest.files[0]?.sha512 !== installer.sha512 || latest.files[0]?.size !== installer.size) throw new Error('Release metadata does not match installer')
-  const manifest = { ...input, schemaVersion: 1, appId: 'com.kdydesign.simpletimeline', platform: 'win32', installerType: 'nsis', installScope: 'per-user', sha256: installer.sha256, bytes: installer.size, files }
+  const manifest = { ...input, schemaVersion: 1, appId: 'com.kdydesign.simpletimeline', platform: mac ? 'darwin' : 'win32', installerType: mac ? 'zip' : 'nsis', installScope: mac ? 'applications' : 'per-user', sha256: installer.sha256, bytes: installer.size, files }
   await writeFile(join(directory, 'release-manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   const manifestHash = await hashFile(join(directory, 'release-manifest.json'), MiB)
   const checksums = files.map(f => `${f.sha256}  ${f.name}\n`).join('') + `${manifestHash.sha256}  release-manifest.json\n`
@@ -34,7 +42,7 @@ export async function createUpdateBundle({ directory, manifest: input }) {
   await writeFile(join(directory, checksumName), checksums)
   const names = [...files.map(f => f.name), 'release-manifest.json', checksumName].sort()
   if (files.reduce((sum, f) => sum + f.size, manifestHash.size + Buffer.byteLength(checksums)) > 2 * GiB) throw new Error('Release expansion limit exceeded')
-  const zipPath = join(directory, `WorkRail-${input.version}-win-x64-${input.sourceSha}-update.zip`), temporary = `${zipPath}.${randomUUID()}.tmp`, zip = new ZipFile()
+  const zipPath = join(directory, `${stem}-update.zip`), temporary = `${zipPath}.${randomUUID()}.tmp`, zip = new ZipFile()
   try {
     const writing = pipeline(zip.outputStream, createWriteStream(temporary, { flags: 'wx' }))
     zip.on('error', error => zip.outputStream.destroy(error))

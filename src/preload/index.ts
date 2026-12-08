@@ -116,3 +116,14 @@ contextBridge.exposeInMainWorld('workrailNodeManagement', {
     return () => ipcRenderer.removeListener(nodeManagementChanged, listener)
   },
 } satisfies NodeManagementApi)
+
+import type {LocaleApi, LocaleState} from '../shared/locale-preference'
+contextBridge.exposeInMainWorld('workrailLocale', {
+  read: () => ipcRenderer.invoke('workrail:locale', 'read'),
+  save: preference => ipcRenderer.invoke('workrail:locale', 'save', preference),
+  onChange: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, state: LocaleState) => callback(state)
+    ipcRenderer.on('workrail:locale-changed', listener)
+    return () => ipcRenderer.removeListener('workrail:locale-changed', listener)
+  },
+} satisfies LocaleApi)

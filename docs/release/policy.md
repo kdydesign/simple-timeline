@@ -1,4 +1,4 @@
-# Windows 배포 정책
+# 데스크톱 배포 정책
 
 ## 제품 버전
 
@@ -8,11 +8,28 @@
 
 버전별 요약을 쓰고 변경 사항과 사용 안내를 **공통 → Home → PlanRail → NodeRail → TermRail → PostRail → DeviceRail** 순서로 묶는다. 변경된 메뉴만 표시하고, 각 항목에는 기존 변경 유형을 붙인다. 여러 메뉴를 연결하는 작업은 사용자가 시작하는 메뉴에 한 번 기록한다. 설치·트레이 등 앱 전체에 적용되는 변경은 공통에 둔다. 과거 기록을 정리할 때는 당시 제품명, 기본값, 제한과 사용 안내를 보존한다. [작성 예시와 분류 기준](../superpowers/specs/2026-12-01-help-release-1.6.1-design.md)
 
-## 배포 범위
+## Apple Silicon 패키지
+
+대상은 Apple Silicon(arm64), macOS 13 Ventura 이상이다. 정식 빌드는 소스 SHA를 파일명과 앱 메타데이터에 넣으며 서명·공증된 결과를 확인한다. Mac 제품 빌드에는 해당 CPU에서 실행 중인 저장소 지정 Node, Xcode 명령줄 도구, 깨끗한 체크아웃과 비어 있는 출력 폴더가 필요하다.
+
+| 목적 | 명령과 결과 |
+| --- | --- |
+| 내부 개발 확인 | `npm run dist:mac:dev`는 ad hoc 서명한 앱과 `*-development.dmg`를 `artifacts/macos-development`에 만든다. |
+| 첫 설치용 DMG와 LAN 업데이트 | `npm run dist:mac`는 `release/`에 Developer ID 서명과 공증을 받은 DMG, 앱 ZIP, `latest-mac.yml`, 블록맵, `*-update.zip` 및 SHA-256을 만든다. 팀 배포 PC에는 `*-update.zip`을 가져온다. |
+
+정식 빌드에서는 키체인에 Developer ID Application 인증서와 개인 키를 준비하고 `APPLE_TEAM_ID`를 지정한다. `xcrun notarytool store-credentials`로 등록한 프로필 이름을 `APPLE_KEYCHAIN_PROFILE`로 전달한다. 빌더는 앱을 먼저 서명·공증하고, DMG도 별도로 서명·공증하고 티켓을 붙인다. 마운트한 DMG 내부와 압축을 푼 ZIP 내부의 앱 ID·버전·SHA·arm64 실행 파일·SQLite 모듈·서명과 티켓을 확인한다.
+
+Apple Silicon Actions 개발 작업은 DMG를 `/Applications`에 설치하고 일회성 사용자 프로필에 프로젝트를 저장한 뒤 Dock 재열기와 앱 재실행 후 조회를 검사한다. 정식 작업은 `main`에서 수동 실행의 `distribution`을 선택하면 시작한다. `macos-distribution` 환경에 `MAC_CERTIFICATE_P12`(base64 PKCS#12), `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`를 등록한다. 작업 결과는 Actions artifact로 전달한다. [Mac workflow](../../.github/workflows/macos.yml)
+
+실기 인수에서는 Finder 설치와 Gatekeeper, 터미널·장비 연결, Keychain·알림·로컬 네트워크 권한, 로그인 항목, 잠자기 후 복귀를 확인한다. 실제 Developer ID로 서명한 연속 두 버전을 사용해 Windows·Mac 배포 PC별 LAN 업데이트, 재실행과 기존 데이터 보존을 확인하고 OS 버전·CPU·소스 SHA와 함께 기록한다.
+
+## Windows 배포 범위
 
 WorkRail 1.2.0의 신규 설치는 Windows 사용자별 프로그램 폴더 아래 `Workrail`을 기본으로 사용한다. 일반 경로는 `%LOCALAPPDATA%\Programs\Workrail`이다. 수동·LAN 업데이트는 등록된 기존 설치 경로를 이어 쓰며 앱 ID와 `Planrail.exe`를 보존한다. [확정한 설치·아이콘 기준](../superpowers/specs/2026-11-28-workrail-ui-install-design.md)
 
-현재 설치·배포 기준은 다음과 같다.
+1.9.0 Windows 설치기는 운영체제의 언어에 따라 영어·한국어·일본어·중국어 간체 안내를 표시하고, 지원 언어가 없으면 영어로 표시한다. 무인 업데이트는 언어 선택 창을 열지 않는다.
+
+현재 Windows 설치·배포 기준은 다음과 같다.
 
 - 대상: Windows 11 x64. Windows Server CI는 자동 검증 환경이며 Windows 11 실기 확인을 대신하지 않는다.
 - 설치: 현재 사용자용 NSIS. 관리자 권한을 요구하지 않는다. 고정 appId는 `com.kdydesign.simpletimeline`이다.

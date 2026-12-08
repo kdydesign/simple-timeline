@@ -7,14 +7,14 @@
 
 <p align="center"><strong>English</strong> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a></p>
 
-<h3 align="center">One Windows toolkit for team schedules, development environments and test devices.</h3>
+<h3 align="center">One desktop toolkit for team schedules, development environments and test devices.</h3>
 
 <p align="center"><img src="docs/readme/workspace-overview.webp" width="1200" alt="One workspace. Six tools point to Work: Dashboard, Schedule Manager, Node Version Manager, SSH Terminal, API Testing Tool, Device Status."></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases/tag/v1.8.3"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.8.3"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 1.9.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -29,10 +29,16 @@ On release day, check what is due, switch to the project's Node.js version, send
 | --- | --- |
 | **Home** | See deadlines in order, switch Node.js versions, run a favorite request or open SSH for a favorite device. |
 | **PlanRail** | Plan design, development and QA on a Gantt chart or calendar. Share selected projects with approved teammates. |
-| **NodeRail** | Install and select Node.js versions using nvm on Windows or nodenv in WSL2. |
+| **NodeRail** | Manage Node.js with nvm-windows, nodenv in WSL2, or nvm and nodenv on Apple Silicon. |
 | **TermRail** | Open SSH sessions side by side. Save a layout to reopen a set of servers together. |
 | **PostRail** | Save REST requests, choose an environment and inspect responses. Repeat a POST with a different value on each run. |
 | **DeviceRail** | Check SSH and each device's HTTP(S) or TCP services separately. Open an SSH terminal or run a saved device macro. |
+
+## Display language and Mac support in 1.9.0
+
+Open **General settings → Language → Display language** to choose English, Korean, Japanese or Simplified Chinese. New installations follow your system language. Existing 1.8.3 profiles open in Korean after upgrading.
+
+Apple Silicon builds use a DMG for first installation. Your team’s distribution PC can be a Mac or a Windows PC. Automatic updates on Mac require an officially signed Mac build. [Build and distribution policy (Korean)](docs/release/policy.md)
 
 ## Install on Windows
 

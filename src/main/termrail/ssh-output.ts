@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 // Absolute byte offsets let a new renderer replay bounded history while the SSH channel stays open.
 export class SshOutput {
   private readonly history = Buffer.alloc(256 * 1024)
@@ -17,7 +18,7 @@ export class SshOutput {
 
   acknowledge(cursor: number) {
     if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > this.end)
-      throw new Error('잘못된 터미널 출력 위치입니다.')
+      throw new Error(tr("잘못된 터미널 출력 위치입니다."))
     this.consumed = Math.max(this.consumed, cursor)
   }
 

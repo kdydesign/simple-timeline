@@ -1,9 +1,11 @@
 import { addSensitiveFieldPattern } from 'builder-util-runtime/out/httpExecutor'
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { join } from 'node:path'
+import { once, type EventEmitter } from 'node:events'
+import {validateMacArchive} from './mac-archive'
 import { hashUpdateFile } from './bundle'
 import { createLoopbackFeed } from './feed'
-import type { UpdatePublication } from '../../shared/updates'
+import {updateTarget, type UpdatePublication } from '../../shared/updates'
 export function createMutationBarrier(){
  let locked=false,shutdownLatched=false;const active=new Set<Promise<unknown>>()
  const blocked=()=>locked||shutdownLatched
@@ -74,9 +76,59 @@ export async function prepareUpdater(input:InstallInput,updater:UpdaterAdapter,h
   return {validate,cacheFiles:paths,handoff:handoff??(()=>updater.quitAndInstall(true,true)),dispose}
  }catch(e){await dispose();throw e}
 }
+interface NativeMacUpdater extends EventEmitter {
+ setFeedURL(options:{url:string;serverType:'default'}):void
+ checkForUpdates():void
+ quitAndInstall():void
+}
+/** Squirrel.Mac verifies the staged app against the running application's signing requirement. */
+export async function prepareMacInstaller(input:InstallInput,updater:NativeMacUpdater):Promise<PreparedInstaller>{
+ const file=input.publication.manifest.files.find(f=>f.id==='installer')!
+ const validate=async()=>{
+  const hash=await hashUpdateFile(join(input.directory,file.name),file.size)
+  if(hash.size!==file.size||hash.sha256!==file.sha256||hash.sha512!==file.sha512)throw Error('Mac update integrity failed')
+ }
+ await validate()
+ await validateMacArchive(join(input.directory,file.name),input.publication.manifest.version)
+ return {
+  validate,
+  async handoff(){
+   if(!input.current()||input.signal?.aborted)throw Error('Install preparation cancelled')
+   const feed=await createLoopbackFeed(input)
+   const controller=new AbortController()
+   const timeout=setTimeout(()=>controller.abort(),30*60*1000)
+   const cancel=()=>controller.abort()
+   input.signal?.addEventListener('abort',cancel,{once:true})
+   try{
+    if(!input.current()||input.signal?.aborted)throw Error('Install preparation cancelled')
+    updater.setFeedURL({url:feed.url+'release.json',serverType:'default'})
+    // Subscribe before the check. Native signature errors reject the promise.
+    const downloaded=once(updater,'update-downloaded',{signal:controller.signal})
+    void downloaded.catch(()=>{})
+    updater.checkForUpdates()
+    await downloaded
+    if(!input.current()||input.signal?.aborted)throw Error('Update trust changed')
+    updater.quitAndInstall()
+   }finally{
+    controller.abort()
+    clearTimeout(timeout)
+    input.signal?.removeEventListener('abort',cancel)
+    await feed.close()
+   }
+  },
+  async dispose(){},
+ }
+}
 /** Uses protected 6.8.11 NSIS extension points to remove the library's elevation fallback. */
 export async function prepareProductionInstaller(input:InstallInput):Promise<PreparedInstaller>{
- if(process.platform!=='win32'||process.arch!=='x64')throw Error('Windows x64 required')
+ const manifest=input.publication.manifest
+ const target=updateTarget(process.platform,process.arch)
+ if(!target||updateTarget(manifest.platform,manifest.arch)!==target)throw Error('Update platform mismatch')
+ if(target==='darwin-arm64'){
+  if(!manifest.signed)throw Error('Signed Mac application required')
+  const {autoUpdater}=await import('electron')
+  return prepareMacInstaller(input,autoUpdater)
+ }
  const {NsisUpdater}=await import('electron-updater')
  class PerUserUpdater extends NsisUpdater {
   launch:Promise<void>|undefined

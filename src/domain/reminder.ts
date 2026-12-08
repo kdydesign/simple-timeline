@@ -1,3 +1,4 @@
+import {tr} from '../shared/locale'
 import type { ReminderSettings, Schedule } from '../shared/types'
 import { DomainValidationError } from './error'
 import { fromOrdinal, toOrdinal } from './date'
@@ -7,10 +8,10 @@ export function normalizeReminder(value:unknown,startDate:string,endDate:string)
   if(!value || typeof value!=='object' || Array.isArray(value))throw new DomainValidationError('reminder')
   const v=value as Record<string,unknown>
   if(Object.keys(v).length!==4 || Object.keys(v).some(k=>!['daysBefore','time','start','end'].includes(k)))throw new DomainValidationError('reminder')
-  if(typeof v.daysBefore!=='number' || !Number.isInteger(v.daysBefore) || v.daysBefore<0 || v.daysBefore>365)throw new DomainValidationError('daysBefore','알림은 0~365일 전의 정수로 입력해 주세요.')
-  if(typeof v.time!=='string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time))throw new DomainValidationError('reminderTime','알림 시각은 00:00~23:59로 입력해 주세요.')
+  if(typeof v.daysBefore!=='number' || !Number.isInteger(v.daysBefore) || v.daysBefore<0 || v.daysBefore>365)throw new DomainValidationError('daysBefore',tr("알림은 0~365일 전의 정수로 입력해 주세요."))
+  if(typeof v.time!=='string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time))throw new DomainValidationError('reminderTime',tr("알림 시각은 00:00~23:59로 입력해 주세요."))
   if(typeof v.start!=='boolean'||typeof v.end!=='boolean')throw new DomainValidationError('reminder')
-  if((v.start && toOrdinal(startDate)-v.daysBefore<1)||(v.end && toOrdinal(endDate)-v.daysBefore<1))throw new DomainValidationError('daysBefore','알림 날짜가 0001-01-01 이전입니다. 알림 설정을 먼저 조정해 주세요.')
+  if((v.start && toOrdinal(startDate)-v.daysBefore<1)||(v.end && toOrdinal(endDate)-v.daysBefore<1))throw new DomainValidationError('daysBefore',tr("알림 날짜가 0001-01-01 이전입니다. 알림 설정을 먼저 조정해 주세요."))
   return {daysBefore:v.daysBefore,time:v.time,start:v.start,end:v.end}
 }
 export interface ReminderOccurrence {key:string;scheduleId:string;kind:'start'|'end';targetDate:string;dueDate:string;daysBefore:number;time:string}

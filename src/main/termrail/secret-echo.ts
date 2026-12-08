@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 // A PTY can echo a password one byte at a time. Keep a matching prefix out of
 // scrollback until a mismatch proves it belongs to ordinary device output.
 export class SecretEcho {
@@ -7,7 +8,7 @@ export class SecretEcho {
   private escape?: 'start' | 'csi' | 'osc' | 'osc-end'
 
   constructor(secret: string) {
-    if (!secret.length) throw Error('비밀번호를 입력하세요.')
+    if (!secret.length) throw Error(tr("비밀번호를 입력하세요."))
     this.secret = Buffer.from(secret)
     this.fallback = new Uint32Array(this.secret.length)
     for (let i = 1, prefix = 0; i < this.secret.length; i++) {

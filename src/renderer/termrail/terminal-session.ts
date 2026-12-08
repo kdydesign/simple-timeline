@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
 import {bindTerminalClipboard} from './terminal-clipboard'
@@ -96,7 +97,7 @@ class SessionTerminal {
     if (this.disposed) return
     this.bridgeFailed = true
     this.term.options.disableStdin = true
-    this.status = {...this.status, phase: 'failed', message: '터미널 세션에 접근할 수 없습니다.'}
+    this.status = {...this.status, phase: 'failed', message: tr("터미널 세션에 접근할 수 없습니다.")}
     this.listener?.(this.status, this.truncated)
     clearTimeout(this.timer)
   }

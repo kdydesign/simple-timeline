@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {randomUUID} from 'node:crypto'
 import {StringDecoder} from 'node:string_decoder'
 import type {ClientChannel} from 'ssh2'
@@ -76,7 +77,7 @@ export class InteractiveMacroShell {
     this.filePlayback = new PostLoginFile(startup.body, {
       writable: () => this.writable(),
       send: (line, written) => this.send(line, {written}),
-      stopped: () => this.complete('uncertain','남은 시작 파일 입력을 전송하지 못했습니다.'),
+      stopped: () => this.complete('uncertain',tr("남은 시작 파일 입력을 전송하지 못했습니다.")),
       done: () => {
         this.filePlayback = undefined
         const prompt = this.readyAfterFile
@@ -86,7 +87,7 @@ export class InteractiveMacroShell {
           return this.playBody(run,body)
         }
         this.startupUsername = undefined
-        if (prompt) this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
+        if (prompt) this.complete('uncertain',tr("장비 프롬프트 복귀 · 명령 결과 확인 필요"))
         else if (isStartupPasswordPrompt(this.lastLine())) this.wait('debug-password',false)
         else this.armManual()
       },
@@ -105,14 +106,14 @@ export class InteractiveMacroShell {
     this.filePlayback = new PostLoginFile(body, {
       writable: () => this.writable(),
       send: (line,written) => this.send(line,{written}),
-      stopped: () => this.complete('uncertain','남은 셸 명령을 전송하지 못했습니다.'),
+      stopped: () => this.complete('uncertain',tr("남은 셸 명령을 전송하지 못했습니다.")),
       done: () => {
         this.filePlayback = undefined
         this.sentRun = run
         this.run = undefined
         // A completed write acknowledges delivery to SSH, not execution by the device.
         // Keep this PTY available for late output until the next run or disconnect.
-        this.events.finish('uncertain','셸 명령 전송 완료 · 장비 결과 확인 필요')
+        this.events.finish('uncertain',tr("셸 명령 전송 완료 · 장비 결과 확인 필요"))
       },
     })
     this.filePlayback.start()
@@ -123,7 +124,7 @@ export class InteractiveMacroShell {
     if (this.channel.readableLength || this.channel.stderr.readableLength) return false
     if (!run || run.id !== runId || !run.inputToken || run.inputToken !== token || this.closed) return false
     if (action === 'cancel') {
-      this.complete('cancelled','사용자가 매크로 실행을 취소했습니다.')
+      this.complete('cancelled',tr("사용자가 매크로 실행을 취소했습니다."))
       return true
     }
     if (action === 'password' && (run.phase === 'debug-password' || run.phase === 'input')) {
@@ -137,7 +138,7 @@ export class InteractiveMacroShell {
     if (run.phase !== 'input') return false
     if (action === 'ready' && run.canConfirmReady) {
       this.afterPassword = false
-      this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
+      this.complete('uncertain',tr("장비 프롬프트 복귀 · 명령 결과 확인 필요"))
       return true
     }
     if (action === 'line' && validLine(value)) {
@@ -165,7 +166,7 @@ export class InteractiveMacroShell {
     }
     const last = this.lastLine()
     if (this.afterPassword && (denied || isStartupPasswordPrompt(last))) {
-      return this.complete('failed','디버그 인증이 거부되었습니다.')
+      return this.complete('failed',tr("디버그 인증이 거부되었습니다."))
     }
     const signal = this.prompt.push(chunk)
     const promptReady = signal === 'prompt' && !error && !this.channel.readableLength && !this.channel.stderr.readableLength
@@ -193,7 +194,7 @@ export class InteractiveMacroShell {
       return
     }
     if (promptReady && !this.prompt.bareShell && !this.afterPassword && (!this.preparedPrompt || last === this.preparedPrompt)) {
-      return this.complete('uncertain','장비 프롬프트 복귀 · 명령 결과 확인 필요')
+      return this.complete('uncertain',tr("장비 프롬프트 복귀 · 명령 결과 확인 필요"))
     }
     this.wait('input',!question.test(last))
   }
@@ -213,8 +214,8 @@ export class InteractiveMacroShell {
     run.inputToken = randomUUID()
     run.promptOutput = this.safeTail.slice(-2048)
     run.canConfirmReady = ready
-    run.message = phase === 'debug-password' ? '장비가 디버그 비밀번호를 요청했습니다.'
-      : '장비 출력을 확인하고 다음 입력을 선택하세요.'
+    run.message = phase === 'debug-password' ? tr("장비가 디버그 비밀번호를 요청했습니다.")
+      : tr("장비 출력을 확인하고 다음 입력을 선택하세요.")
     this.events.changed()
   }
 
@@ -231,7 +232,7 @@ export class InteractiveMacroShell {
     password?:boolean; hideEcho?:boolean; written?:() => void
   } = {}) {
     if (!this.events.authorized()) {
-      return this.complete('failed','호스트 키를 확인할 수 없습니다. 다시 연결하세요.')
+      return this.complete('failed',tr("호스트 키를 확인할 수 없습니다. 다시 연결하세요."))
     }
     this.previousPrompt = this.lastLine()
     this.previousLine = password ? undefined : line.trim()
@@ -291,8 +292,8 @@ export class InteractiveMacroShell {
   private lost(error?:Error) {
     if (this.closed) return
     if (!this.run) return this.dispose()
-    const status = this.run.exitCode === undefined ? '연결 종료' : '셸 종료 코드 ' + this.run.exitCode
-    this.complete('uncertain',error ? this.events.errorText(error) : status + ' · 결과 확인 필요',true)
+    const status = this.run.exitCode === undefined ? tr("연결 종료") : tr("셸 종료 코드 ") + this.run.exitCode
+    this.complete('uncertain',error ? this.events.errorText(error) : status + tr(" · 결과 확인 필요"),true)
   }
 
   dispose() {

@@ -1,0 +1,135 @@
+{
+  "workrail-start": {
+    "intro": "Home 显示今天的日程和此 Mac 的开发环境。可从程序坞或菜单栏中的 WorkRail 重新打开隐藏窗口。"
+  },
+  "workrail-home": {
+    "steps": {
+      "3": {
+        "title": "检查 Mac 环境",
+        "text": "Home 和 NodeRail 共用同一 nvm-sh 或 nodenv 环境。点击文件夹按钮打开版本目录，在 Node 操作中查看进度。"
+      }
+    }
+  },
+  "home-node": {
+    "intro": "Home 和 NodeRail 共用此 Mac 上选定的 Node 管理器。Home 最多显示五个已安装版本，当前版本在首位。",
+    "steps": {
+      "0": {
+        "title": "选择管理器",
+        "text": "若仅安装了 nvm-sh 或 nodenv 之一则自动选择。两者都有时首次选择会保存到本用户设置。打开 NodeRail 可查看所有已安装版本。"
+      },
+      "1": {
+        "title": "在新终端中核对",
+        "text": "选择使用，打开新终端运行 node --version。项目的 .nvmrc 或 .node-version 以及正在运行的进程保持不变。"
+      }
+    }
+  },
+  "node-management": {
+    "steps": {
+      "0": {
+        "title": "选择 Mac 环境",
+        "text": "WorkRail 检测 Apple Silicon 上的 nvm-sh 和 nodenv。只有一个时自动选择，两者都有时记住选择。均未安装时打开 nvm 官方安装指南，安装后重新检查。"
+      }
+    }
+  },
+  "node-environments": {
+    "title": "在 Mac 上选择 nvm-sh 或 nodenv",
+    "intro": "WorkRail 检测当前用户在 Apple Silicon Mac 上可用的管理器。Home 和 NodeRail 使用同一选择。",
+    "steps": {
+      "0": {
+        "title": "选择已有管理器",
+        "text": "在环境选择器中查找 nvm-sh 或 nodenv。仅一个时自动选择；两者都有时请选择一个，重启后仍会保留。"
+      },
+      "1": {
+        "title": "没有管理器时",
+        "text": "打开 nvm 官方安装指南，为当前用户安装。检查 shell 的初始化设置，然后在 NodeRail 中重新检查环境。"
+      },
+      "2": {
+        "title": "检查 nodenv 功能",
+        "text": "通过 nodenv 安装 Node 需要 node-build 插件。“使用”更改用户默认版本，保留项目的 .node-version。"
+      }
+    }
+  },
+  "node-install": {
+    "title": "在 Mac 上安装 Node 并设置默认版本",
+    "steps": {
+      "0": {
+        "title": "为 Apple Silicon 安装",
+        "text": "在官方列表中选择版本并点击安装。WorkRail 使用选定的 Mac 管理器，nodenv 安装需要 node-build。"
+      },
+      "1": {
+        "title": "核实安装",
+        "text": "检查日志和已安装列表。失败时请核对管理器路径、官方服务器连接和版本目录写权限。"
+      },
+      "2": {
+        "title": "设置默认版本",
+        "text": "点击已安装版本旁的使用，在新终端中运行 node --version。含 .nvmrc 或 .node-version 的项目可能选择项目自己的版本。"
+      },
+      "3": {
+        "title": "重新检查不确定的结果",
+        "text": "操作结束后重新检查环境，并确认新终端正确初始化所选管理器。已运行的 Node 进程保留原版本。"
+      }
+    }
+  },
+  "node-operation-log": {
+    "steps": {
+      "0": {
+        "title": "复制诊断",
+        "text": "使用复制诊断，复制 Mac 管理器的操作记录和失败代码。"
+      }
+    }
+  },
+  "notifications-mute": {
+    "intro": "点击菜单栏的 WorkRail 图标可暂停此 Mac 上的通知。"
+  },
+  "window-tray": {
+    "title": "Mac 窗口、菜单栏和登录项",
+    "intro": "关闭窗口后 WorkRail 继续运行。选择 WorkRail 菜单中的退出可结束应用。",
+    "steps": {
+      "0": {
+        "title": "重新打开窗口",
+        "text": "关闭后保留编辑内容、同步和通知。点击程序坞中的 WorkRail，或在菜单栏选择打开。"
+      },
+      "1": {
+        "title": "使用菜单栏",
+        "text": "点击 WorkRail 查看连接状态和版本，设置登录时打开或静音通知。如启动受阻，请在系统设置的登录项中允许 WorkRail。"
+      },
+      "2": {
+        "title": "退出应用",
+        "text": "按 ⌘Q 或在菜单中选择退出。WorkRail 等待进行中的保存并丢弃未保存编辑，随后停止通知、同步和主机共享。"
+      }
+    }
+  },
+  "installation": {
+    "intro": "在 Apple Silicon Mac 上从 DMG 安装 WorkRail。应用包和用户数据分开保存。",
+    "steps": {
+      "0": {
+        "title": "从 DMG 安装",
+        "text": "在 macOS 13 Ventura 或更高版本上打开 Apple Silicon 版 WorkRail DMG，将 WorkRail 拖到应用程序文件夹，再启动已安装的副本。"
+      },
+      "1": {
+        "title": "安装团队更新",
+        "text": "分发电脑提供 macOS arm64 包时，使用 UPDATE 接收。安装前会验证已签名的应用。先保存草稿，重启后核对版本。"
+      }
+    }
+  },
+  "ssh-clipboard": {
+    "steps": {
+      "0": {
+        "title": "复制终端输出",
+        "text": "拖选并松开即可复制，或选中文本后按 ⌘C。Ctrl+C 仍用于向远程程序发送中断。"
+      },
+      "1": {
+        "title": "粘贴到目标窗格",
+        "text": "聚焦目标终端后按 ⌘V，或使用辅助点按粘贴。按 Enter 前请核对文本。"
+      }
+    }
+  },
+  "postrail-library": {
+    "steps": {
+      "1": {
+        "title": "复制请求",
+        "text": "在菜单中复制到同组，或用 ⌘C 和 ⌘V 复制到另一分组。内置 index 重置为 1，自定义键保留复制时的值。"
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { ToolIcon } from './ToolIcon'
 import type { Ref } from 'react'
 
@@ -19,7 +20,7 @@ export function ToolDock({ current, blocked, onSelect, activeButton }: {
   activeButton: Ref<HTMLButtonElement>
 }) {
   return (
-    <nav className="workrail-dock" aria-label="WorkRail 도구" aria-hidden={blocked || undefined} inert={blocked}>
+    <nav className="workrail-dock" aria-label={tr("WorkRail 도구")} aria-hidden={blocked || undefined} inert={blocked}>
       {tools.map(({ id, label }) => (
         <button key={id} type="button" className="workrail-control"
           ref={current === id ? activeButton : undefined}

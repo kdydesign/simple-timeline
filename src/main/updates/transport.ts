@@ -10,10 +10,11 @@ import { normalizeIPv4, validatePort } from '../../domain/sharing'
 import { certificatePin, hostServerName } from '../sharing/identity'
 import { networkError, SharingNetworkError, type HostTrust } from '../sharing/transport'
 import type { SharingAddress } from '../../shared/sharing'
-import type { UpdateFile, UpdateFileId, UpdateStatus } from '../../shared/updates'
+import type { UpdateFile, UpdateFileId, UpdateStatus, UpdateTarget } from '../../shared/updates'
 export const UPDATE_METADATA_LIMIT=1024*1024, UPDATE_HEADERS_MS=5000, UPDATE_IDLE_MS=30000, UPDATE_TOTAL_MS=1800000
 export interface UpdateConnection {address:SharingAddress;trust:HostTrust;token:string;localAddress?:string}
-type RequestOptions=UpdateConnection&{signal?:AbortSignal}
+type RequestOptions=UpdateConnection&{signal?:AbortSignal;target?:UpdateTarget}
+const routePrefix = (target?:UpdateTarget) => target==='darwin-arm64' ? '/v1/updates/darwin-arm64/' : '/v1/updates/'
 function openResponse(o:RequestOptions,path:string,stream:boolean):Promise<IncomingMessage>{
  const {trust}=o
  if(trust.serverName!==hostServerName(trust.hostId)||certificatePin(trust.certificate)!==trust.pin)throw new SharingNetworkError('TLS_UNTRUSTED')
@@ -35,7 +36,7 @@ function openResponse(o:RequestOptions,path:string,stream:boolean):Promise<Incom
  })
 }
 export async function readUpdateStatus(o:RequestOptions):Promise<UpdateStatus>{
- const res=await openResponse(o,'/v1/updates/status',false)
+ const res=await openResponse(o,routePrefix(o.target)+'status',false)
  const chunks:Buffer[]=[];let size=0
  try{if(Number(res.headers['content-length'])>UPDATE_METADATA_LIMIT)throw new SharingNetworkError('INVALID_RESPONSE')
   for await(const chunk of res){size+=chunk.length;if(size>UPDATE_METADATA_LIMIT)throw new SharingNetworkError('INVALID_RESPONSE');chunks.push(chunk)}
@@ -46,7 +47,7 @@ export async function downloadUpdateFile(o:RequestOptions&{releaseId:string;file
  if(!/^[a-f0-9]{64}$/.test(o.releaseId)||!['installer','metadata','blockmap','guide'].includes(o.file.id))throw new SharingNetworkError('INVALID_REQUEST')
  let created=false
  try{
-  const res=await openResponse(o,`/v1/updates/${o.releaseId}/${o.file.id}`,true)
+  const res=await openResponse(o,`${routePrefix(o.target)}${o.releaseId}/${o.file.id}`,true)
   if(Number(res.headers['content-length'])!==o.file.size){res.destroy();throw new SharingNetworkError('INTEGRITY')}
   const sha256=createHash('sha256'),sha512=createHash('sha512');let size=0
   const verify=new Transform({transform(chunk:Buffer,_encoding,done){size+=chunk.length;if(size>o.file.size){done(new SharingNetworkError('INTEGRITY'));return}sha256.update(chunk);sha512.update(chunk);o.progress?.(size);done(null,chunk)}})
@@ -55,21 +56,25 @@ export async function downloadUpdateFile(o:RequestOptions&{releaseId:string;file
   if(size!==o.file.size||sha256.digest('hex')!==o.file.sha256||sha512.digest('base64')!==o.file.sha512)throw new SharingNetworkError('INTEGRITY')
  }catch(error){if(created)await rm(o.destination,{force:true});throw error}
 }
-interface CatalogReader {wireStatus():UpdateStatus;readFile(releaseId:string,id:UpdateFileId):Promise<{file:UpdateFile;stream:Readable;release():void}>}
+interface CatalogReader {wireStatus(publisherPin?:undefined,target?:UpdateTarget):UpdateStatus;readFile(releaseId:string,id:UpdateFileId):Promise<{file:UpdateFile;stream:Readable;release():void}>}
 export type UpdateRoutes=(req:IncomingMessage,res:ServerResponse,authenticate:()=>{id:string})=>Promise<void>
 export function createUpdateRoutes(catalog:CatalogReader):UpdateRoutes{
  const streams=new Set<string>()
  return async(req,res,authenticate)=>{
   const device=authenticate()
   if(req.method!=='GET'||req.headers['x-planrail-update-protocol']!=='1')throw new SharingNetworkError('INVALID_REQUEST',400)
-  if(req.url==='/v1/updates/status'){
-   const body=Buffer.from(JSON.stringify(catalog.wireStatus()));if(body.length>UPDATE_METADATA_LIMIT)throw new SharingNetworkError('INVALID_RESPONSE',500)
+  const target=req.url?.startsWith('/v1/updates/darwin-arm64/')?'darwin-arm64':'win32-x64'
+  const prefix=routePrefix(target)
+  if(!req.url?.startsWith(prefix))throw new SharingNetworkError('NOT_FOUND',404)
+  const route=req.url.slice(prefix.length)
+  if(route==='status'){
+   const body=Buffer.from(JSON.stringify(catalog.wireStatus(undefined,target)));if(body.length>UPDATE_METADATA_LIMIT)throw new SharingNetworkError('INVALID_RESPONSE',500)
    res.writeHead(200,{'content-type':'application/json','content-length':body.length,'cache-control':'no-store',connection:'close'});res.end(body);return
   }
-  const match=req.url?.match(/^\/v1\/updates\/([a-f0-9]{64})\/(installer|metadata|blockmap|guide)$/)
+  const match=route.match(/^([a-f0-9]{64})\/(installer|metadata|blockmap|guide)$/)
   if(!match)throw new SharingNetworkError('NOT_FOUND',404)
   if(streams.has(device.id)||streams.size>=5)throw new SharingNetworkError('RATE_LIMITED',429)
-  const publication=catalog.wireStatus().publication,file=publication?.manifest.files.find(f=>f.id===match[2])
+  const publication=catalog.wireStatus(undefined,target).publication,file=publication?.manifest.files.find(f=>f.id===match[2])
   if(publication?.releaseId!==match[1]||!file)throw new SharingNetworkError('REPLACED',409)
   streams.add(device.id)
   let lease:Awaited<ReturnType<CatalogReader['readFile']>>|undefined

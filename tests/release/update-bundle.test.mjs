@@ -85,3 +85,20 @@ test('Actions offers a flat directly importable LAN update artifact, without a n
    'release/USER-GUIDE.ko.md', 'release/latest.yml', 'release/release-manifest.json',
  ].sort())
 })
+
+test('creates a Mac LAN bundle only for the signed arm64 application ZIP', async t => {
+  const version = '1.9.0', sourceSha = 'a'.repeat(40)
+  const installer = `WorkRail-${version}-mac-arm64-${sourceSha}.zip`
+  const input = await fixture(t, { installer, version })
+  const metadata = await readFile(join(input.directory, 'latest.yml'))
+  await writeFile(join(input.directory, 'latest-mac.yml'), metadata)
+  Object.assign(input.manifest, { platform: 'darwin', arch: 'arm64', target: 'macOS 13+', signed: true })
+  await assert.rejects(createUpdateBundle({ ...input, manifest: { ...input.manifest, signed: false } }))
+  const { manifest, zipPath } = await createUpdateBundle(input)
+  assert.equal(manifest.platform, 'darwin')
+  assert.equal(manifest.installerType, 'zip')
+  assert.equal(manifest.installScope, 'applications')
+  assert.equal(basename(zipPath), installer.replace(/\.zip$/, '-update.zip'))
+  const files = await unzip(zipPath)
+  assert.deepEqual([...files.keys()].sort(), [installer, installer + '.blockmap', installer + '.sha256', 'latest-mac.yml', 'release-manifest.json'].sort())
+})

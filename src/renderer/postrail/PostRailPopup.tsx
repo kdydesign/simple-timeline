@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useLayoutEffect, useRef, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {IconButton} from '../components/Icon'
@@ -45,7 +46,7 @@ export function PostRailPopup({title, anchor, onClose, children, busy = false, w
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose()
     }}>
     <div className="quick-reminder-heading"><h2>{title}</h2>
-      <IconButton icon="close" label={title + ' 닫기'} disabled={busy} onClick={onClose}/>
+      <IconButton icon="close" label={title + tr(" 닫기")} disabled={busy} onClick={onClose}/>
     </div>
     {children}
   </dialog>, document.body)

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import type { ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import type { ApiError } from '../../shared/types'
@@ -26,9 +27,9 @@ export function StatusNotice({
     <div className="status">
       <p aria-live="polite" className={phase === 'saving' ? 'sr-only' : undefined}>
         {phase === 'loading'
-          ? '조회 중…'
+          ? tr("조회 중…")
           : phase === 'saving'
-            ? '저장 중…'
+            ? tr("저장 중…")
             : notice}
       </p>
       {error && (
@@ -38,12 +39,10 @@ export function StatusNotice({
             <>
               <p>
                 {phase === 'blocked'
-                  ? '원본 파일을 보존합니다. 종료 후 다시 실행해 주세요.'
-                  : '마지막 정상 데이터입니다. 먼저 다시 조회해 주세요.'}
+                  ? tr("원본 파일을 보존합니다. 종료 후 다시 실행해 주세요.")
+                  : tr("마지막 정상 데이터입니다. 먼저 다시 조회해 주세요.")}
               </p>
-              <button className="workrail-control" data-focus="refresh" onClick={onRefresh}>
-                다시 조회
-              </button>
+              <button className="workrail-control" data-focus="refresh" onClick={onRefresh}>{tr("다시 조회")}</button>
             </>
           )}
         </PlanWarning>

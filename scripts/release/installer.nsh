@@ -40,7 +40,7 @@
   System::Call 'kernel32::SetEnvironmentVariableW(w "PLANRAIL_STARTUP_TARGET", p 0)'
   System::Call 'kernel32::SetEnvironmentVariableW(w "PLANRAIL_STARTUP_ACTION", p 0)'
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Windows 시작 설정을 적용하지 못했습니다. 권한과 Windows 정책을 확인해 주세요." /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(WorkRailStartupError)" /SD IDOK
     SetErrorLevel 2
     Quit
   ${EndIf}
@@ -49,6 +49,7 @@
 # The shared custom include can precede plugin directories and common.nsh.
 # Emit functions only after builder has initialized both through customHeader.
 !macro customHeader
+!include "${PROJECT_DIR}/scripts/release/installer-languages.nsh"
 !ifndef BUILD_UNINSTALLER
 Var PlanrailStartupCheckbox
 Var PlanrailStartupInitial
@@ -87,7 +88,7 @@ Function WorkRailRepairStartIcon
   IfErrors repairFailed
   StrCmp $0 0 repairDone
 repairFailed:
-  DetailPrint "Start shortcut icon repair did not complete ($0)."
+  DetailPrint "$(WorkRailRepairDetail)"
 repairDone:
   Pop $0
   ClearErrors
@@ -107,13 +108,13 @@ Function PlanrailStartupPage
     SetErrorLevel 2
     Quit
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Windows 시작 설정" "로그인 시 실행과 설치 후 즉시 실행은 별도 선택입니다."
+  !insertmacro MUI_HEADER_TEXT "$(WorkRailStartupTitle)" "$(WorkRailStartupDetail)"
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateCheckbox} 0 12u 100% 24u "Windows 로그인 시 WorkRail 자동 실행"
+  ${NSD_CreateCheckbox} 0 12u 100% 24u "$(WorkRailStartupCheckbox)"
   Pop $PlanrailStartupCheckbox
   StrCpy $PlanrailStartupChecked ${BST_UNCHECKED}
   ${If} $PlanrailStartupInitial == "on"
@@ -123,7 +124,7 @@ Function PlanrailStartupPage
   ${NSD_SetState} $PlanrailStartupCheckbox $PlanrailStartupChecked
   ${If} $PlanrailStartupInitial == "disabled"
     EnableWindow $PlanrailStartupCheckbox 0
-    ${NSD_CreateLabel} 0 44u 100% 30u "Windows에서 사용 중지했습니다. 설치 후 트레이에서 자동 실행을 켤 수 있습니다."
+    ${NSD_CreateLabel} 0 44u 100% 30u "$(WorkRailStartupDisabled)"
     Pop $0
   ${EndIf}
   nsDialogs::Show
@@ -212,7 +213,7 @@ FunctionEnd
   System::Call 'kernel32::SetEnvironmentVariableW(w "PLANRAIL_INSTALL_TARGET", p 0)'
   System::Call 'kernel32::SetEnvironmentVariableW(w "PLANRAIL_INSTALL_MANUAL", p 0)'
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "WorkRail 종료를 안전하게 확인하지 못했습니다. 앱을 종료한 뒤 설치 프로그램을 다시 실행해 주세요.$\r$\nHelper exit $0: $1" /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(WorkRailExitError)$\r$\n$0: $1" /SD IDOK
     SetErrorLevel 2
     Quit
   ${EndIf}

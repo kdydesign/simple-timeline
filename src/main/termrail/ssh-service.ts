@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import { createHash } from 'node:crypto'
 import { Client, type ClientCallback, type ClientChannel, type NextAuthHandler } from 'ssh2'
 import { isTermRailEndpoint, termRailSessionLimit, type TermRailEndpoint, type TermRailSshPhase, type TermRailSshRead } from '../../shared/termrail-ssh'
@@ -6,7 +7,7 @@ import { PostLoginFile } from './post-login-file'
 import { SshOutput } from './ssh-output'
 import type { TermRailStartup } from './startup-files'
 
-const invalid = () => new Error('잘못된 터미널 요청입니다.')
+const invalid = () => new Error(tr("잘못된 터미널 요청입니다."))
 class SshSession {
   private readonly client = new Client()
   private channel?: ClientChannel
@@ -33,9 +34,9 @@ class SshSession {
 
   start() {
     this.armDeadline()
-    this.client.on('error', () => this.finish('SSH 서버 연결에 실패했습니다. 주소와 연결 상태를 확인하세요.'))
-    this.client.on('close', () => this.finish(this.phase === 'connected' ? undefined : 'SSH 연결이 종료되었습니다.'))
-    this.client.on('change password', () => this.finish('서버에서 비밀번호 변경을 요구했습니다.'))
+    this.client.on('error', () => this.finish(tr("SSH 서버 연결에 실패했습니다. 주소와 연결 상태를 확인하세요.")))
+    this.client.on('close', () => this.finish(this.phase === 'connected' ? undefined : tr("SSH 연결이 종료되었습니다.")))
+    this.client.on('change password', () => this.finish(tr("서버에서 비밀번호 변경을 요구했습니다.")))
     this.client.once('ready', () => this.startShell())
     try {
       this.client.connect({
@@ -60,7 +61,7 @@ class SshSession {
               return
             }
             if (this.phase !== 'connecting') {
-              this.finish('연결 중 서버 호스트 키가 바뀌었습니다.')
+              this.finish(tr("연결 중 서버 호스트 키가 바뀌었습니다."))
               return
             }
             this.clearDeadline()
@@ -69,13 +70,13 @@ class SshSession {
             this.fingerprint = fingerprint
             this.verifyKey = verify
           } catch {
-            this.finish('저장된 호스트 키를 확인할 수 없습니다.')
+            this.finish(tr("저장된 호스트 키를 확인할 수 없습니다."))
           }
         },
         authHandler: (_methods, _partial, next) => {
           if (this.finished) return
           if (!this.verifiedFingerprint || this.phase !== 'connecting') {
-            this.finish('SSH 인증에 실패했습니다. 아이디와 비밀번호를 확인하세요.')
+            this.finish(tr("SSH 인증에 실패했습니다. 아이디와 비밀번호를 확인하세요."))
             return
           }
           this.clearDeadline()
@@ -89,7 +90,7 @@ class SshSession {
         },
       })
     } catch {
-      this.finish('SSH 서버에 연결할 수 없습니다.')
+      this.finish(tr("SSH 서버에 연결할 수 없습니다."))
     }
   }
 
@@ -102,7 +103,7 @@ class SshSession {
     this.deadline = undefined
   }
 
-  private armDeadline(message = 'SSH 서버 응답 시간이 초과되었습니다.') {
+  private armDeadline(message = tr("SSH 서버 응답 시간이 초과되었습니다.")) {
     this.clearDeadline()
     this.deadline = setTimeout(() => this.finish(message), 30_000)
     this.deadline.unref()
@@ -139,36 +140,36 @@ class SshSession {
       })
     }
     this.phase = 'authenticating'
-    this.armDeadline('SSH 인증 응답 시간이 초과되었습니다.')
+    this.armDeadline(tr("SSH 인증 응답 시간이 초과되었습니다."))
     // ssh2 copies the Buffer into its auth packet synchronously, retaining a reference in curAuth.
     const secret = Buffer.from(password)
     try {
       // @ts-expect-error ssh2 accepts Buffer for password auth; @types/ssh2 currently declares only string.
       next({ type: 'password', username, password: secret })
     } catch {
-      this.finish('SSH 인증 요청에 실패했습니다.')
+      this.finish(tr("SSH 인증 요청에 실패했습니다."))
     } finally {
       secret.fill(0)
     }
   }
 
   private startShell() {
-    if (this.phase !== 'authenticating') return this.finish('SSH 인증 상태를 확인할 수 없습니다.')
+    if (this.phase !== 'authenticating') return this.finish(tr("SSH 인증 상태를 확인할 수 없습니다."))
     const { cols, rows } = this
     const pty = { term: 'xterm-256color', cols, rows }
     this.phase = 'opening-shell'
-    this.armDeadline('서버에서 터미널을 여는 시간이 초과되었습니다.')
+    this.armDeadline(tr("서버에서 터미널을 여는 시간이 초과되었습니다."))
     const opened: ClientCallback = (error, channel) => {
       if (this.finished) return channel?.destroy()
-      if (error) return this.finish('서버에서 기본 터미널을 열 수 없습니다.')
+      if (error) return this.finish(tr("서버에서 기본 터미널을 열 수 없습니다."))
       this.clearDeadline()
       this.phase = 'connected'
       this.channel = channel
       if (cols !== this.cols || rows !== this.rows) channel.setWindow(this.rows, this.cols, 0, 0)
       channel.on('readable', () => this.drainOutput())
       channel.stderr.on('readable', () => this.drainOutput())
-      channel.on('error', () => this.finish('터미널 연결이 끊겼습니다.'))
-      channel.stderr.on('error', () => this.finish('터미널 연결이 끊겼습니다.'))
+      channel.on('error', () => this.finish(tr("터미널 연결이 끊겼습니다.")))
+      channel.stderr.on('error', () => this.finish(tr("터미널 연결이 끊겼습니다.")))
       const stopFile = () => { if (this.startupInput === 'sending') this.stopStartup('manual') }
       channel.once('end', stopFile)
       channel.once('exit', stopFile)
@@ -243,7 +244,7 @@ class SshSession {
       const done = (error?: Error | null) => {
         if (this.pendingWrite !== done) return
         this.pendingWrite = undefined
-        if (error) reject(new Error('터미널 입력을 전송할 수 없습니다.'))
+        if (error) reject(new Error(tr("터미널 입력을 전송할 수 없습니다.")))
         else resolve()
       }
       this.pendingWrite = done
@@ -278,7 +279,7 @@ export class TermRailSshService {
 
   open(id: string, endpoint: TermRailEndpoint, startup?: TermRailStartup) {
     if (!isSshSessionId(id) || this.sessions.has(id) || !isTermRailEndpoint(endpoint)) throw invalid()
-    if (this.sessions.size >= termRailSessionLimit) throw new Error(`터미널은 최대 ${termRailSessionLimit}개까지 열 수 있습니다.`)
+    if (this.sessions.size >= termRailSessionLimit) throw new Error(tr("터미널은 최대 {0}개까지 열 수 있습니다.", termRailSessionLimit))
     const target = { host: endpoint.host, port: endpoint.port }
     const session = new SshSession(target, new SshHostKeys(this.pinFile, target), startup)
     this.sessions.set(id, session)
@@ -287,7 +288,7 @@ export class TermRailSshService {
 
   private get(id: string) {
     const session = this.sessions.get(id)
-    if (!session) throw new Error('터미널 세션을 찾을 수 없습니다.')
+    if (!session) throw new Error(tr("터미널 세션을 찾을 수 없습니다."))
     return session
   }
 

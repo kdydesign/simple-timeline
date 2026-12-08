@@ -8,4 +8,4 @@
 .plan-transfer-row small {margin-left:auto;white-space:nowrap;color:var(--muted)}
 .plan-transfer-dialog .glass-popup-footer small {margin-right:auto;color:var(--muted)}
 .plan-transfer-dialog [role=alert] {color:var(--danger)}
-@media(max-width:600px){.plan-transfer-tools button span{display:none}.plan-transfer-tools button{padding:6px}}
+@media(max-width:710px){.plan-transfer-tools button span{display:none}.plan-transfer-tools button{padding:6px}}

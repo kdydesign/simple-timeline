@@ -16,7 +16,7 @@ export function createChangeNotifications(o:Options){
  const inbox=createChangeInbox(o.db)
  let supported:boolean|null=null,storageError=false,disposed=false,revision=0,openRequest:ChangeNotificationState['openRequest']=null
  const member=()=>!disposed&&o.role()==='member'
- const delivery=createChangeDelivery({inbox,send:o.send??(async()=> 'failed'),generation:o.generation,
+ const delivery=createChangeDelivery({inbox,scheduleName:id=>o.snapshot().schedules.find(schedule=>schedule.id===id)?.name,send:o.send??(async()=> 'failed'),generation:o.generation,
   authorized:notice=>member()&&((supported===true&&o.connected())||(o.revoked()&&notice.projectId===null)),onChange:o.changed,
   onClick:notice=>{void open(notice).catch(()=>{storageError=true;o.changed()})},
  })

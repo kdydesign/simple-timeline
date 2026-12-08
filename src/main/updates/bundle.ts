@@ -1,3 +1,4 @@
+import {validateMacArchive} from './mac-archive'
 import { createHash } from 'node:crypto'
 import { createWriteStream, constants } from 'node:fs'
 import { lstat, open, readFile, readdir, statfs } from 'node:fs/promises'
@@ -9,7 +10,7 @@ import { load, JSON_SCHEMA } from 'js-yaml'
 import { UPDATE_APP_ID, compareStableVersions, type UpdateFile, type UpdateManifest, type UpdateRelease } from '../../shared/updates'
 
 export const UPDATE_LIMITS = Object.freeze({ zip: 1024 ** 3, installer: 1024 ** 3, expanded: 2 * 1024 ** 3, entries: 16, metadata: 1024 ** 2 })
-const metadataNames = new Set(['latest.yml', 'release-manifest.json', 'USER-GUIDE.ko.md'])
+const metadataNames = new Set(['latest.yml', 'latest-mac.yml', 'release-manifest.json', 'USER-GUIDE.ko.md'])
 export function isUpdateBasename(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 200 && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value) && !value.endsWith('.') && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(value) && !value.includes('..') && !/UPDATE-TEST-ONLY/i.test(value)
 }
@@ -19,7 +20,10 @@ function object(value: unknown): Record<string, unknown> {
 }
 export function parseUpdateManifest(value: unknown): UpdateManifest {
   const m = object(value)
-  if (m.schemaVersion !== 1 || m.appId !== UPDATE_APP_ID || m.platform !== 'win32' || m.arch !== 'x64' || m.installerType !== 'nsis' || m.installScope !== 'per-user' || m.signed !== false || m.validationUpdateOnly !== false) throw new Error('Unsupported update manifest or validation fixture')
+  if (m.schemaVersion !== 1 || m.appId !== UPDATE_APP_ID || m.validationUpdateOnly !== false) throw new Error('Unsupported update manifest or validation fixture')
+  const windows = m.platform === 'win32' && m.arch === 'x64' && m.installerType === 'nsis' && m.installScope === 'per-user' && m.signed === false
+  const mac = m.platform === 'darwin' && m.arch === 'arm64' && m.installerType === 'zip' && m.installScope === 'applications' && m.signed === true
+  if (!windows && !mac) throw new Error('Unsupported update platform or signing identity')
   if (typeof m.version !== 'string' || typeof m.sourceSha !== 'string' || !/^[a-f0-9]{40}$/.test(m.sourceSha)) throw new Error('Invalid release identity')
   compareStableVersions(m.version, m.version)
   if (!Array.isArray(m.files) || m.files.length < 3 || m.files.length > 4) throw new Error('Invalid update file list')
@@ -33,8 +37,8 @@ export function parseUpdateManifest(value: unknown): UpdateManifest {
     return { id: f.id, name: f.name, size: f.size, sha256: f.sha256, sha512: f.sha512 } as UpdateFile
   })
   const installer = files.find(f => f.id === 'installer'), blockmap = files.find(f => f.id === 'blockmap'), metadata = files.find(f => f.id === 'metadata'), guide = files.find(f => f.id === 'guide')
-  if (!installer || !/\.exe$/.test(installer.name) || blockmap?.name !== installer.name + '.blockmap' || metadata?.name !== 'latest.yml' || (guide && guide.name !== 'USER-GUIDE.ko.md')) throw new Error('Invalid required update files')
-  return { schemaVersion: 1, appId: UPDATE_APP_ID, version: m.version, platform: 'win32', arch: 'x64', installerType: 'nsis', installScope: 'per-user', sourceSha: m.sourceSha, signed: false, validationUpdateOnly: false, files }
+  if (!installer || (mac ? installer.name !== `WorkRail-${m.version}-mac-arm64-${m.sourceSha}.zip` : !/\.exe$/.test(installer.name)) || blockmap?.name !== installer.name + '.blockmap' || metadata?.name !== (mac ? 'latest-mac.yml' : 'latest.yml') || (guide && guide.name !== 'USER-GUIDE.ko.md')) throw new Error('Invalid required update files')
+  return { schemaVersion: 1, appId: UPDATE_APP_ID, version: m.version, ...(mac ? {platform:'darwin',arch:'arm64',installerType:'zip',installScope:'applications',signed:true} as const : {platform:'win32',arch:'x64',installerType:'nsis',installScope:'per-user',signed:false} as const), sourceSha: m.sourceSha, validationUpdateOnly: false, files }
 }
 export function validateUpdateMetadata(text: string, manifest: UpdateManifest): void {
   if (Buffer.byteLength(text) > UPDATE_LIMITS.metadata) throw new Error('Metadata too large')
@@ -68,7 +72,8 @@ export async function validateBundleDirectory(directory: string): Promise<Update
   const hashes = new Map<string, Awaited<ReturnType<typeof hashUpdateFile>>>()
   for (const name of names) hashes.set(name, await hashUpdateFile(join(directory, name), metadataNames.has(name) || name.endsWith('.sha256') ? UPDATE_LIMITS.metadata : UPDATE_LIMITS.installer))
   for (const f of manifest.files) { const h = hashes.get(f.name)!; if (h.size !== f.size || h.sha256 !== f.sha256 || h.sha512 !== f.sha512) throw new Error('Update file hash or length mismatch') }
-  validateUpdateMetadata(await readFile(join(directory, 'latest.yml'), 'utf8'), manifest)
+  if (manifest.platform==='darwin') await validateMacArchive(join(directory,manifest.files.find(f=>f.id==='installer')!.name),manifest.version)
+  validateUpdateMetadata(await readFile(join(directory, manifest.files.find(f => f.id === 'metadata')!.name), 'utf8'), manifest)
   const checksums = (await readFile(join(directory, checksumName), 'utf8')).trimEnd().split('\n'), checked = new Set<string>()
   for (const line of checksums) { const match = /^([a-f0-9]{64})  ([A-Za-z0-9._-]+)$/.exec(line); if (!match || match[2] === checksumName || checked.has(match[2]) || hashes.get(match[2])?.sha256 !== match[1]) throw new Error('Invalid checksum file'); checked.add(match[2]) }
   if (checked.size !== names.length - 1) throw new Error('Incomplete checksum file')
@@ -89,7 +94,7 @@ export async function extractUpdateBundle(zipPath: string, destination: string):
       zip.on('entry', (entry: Entry) => { void (async () => {
         const name = entry.fileName, type = (entry.externalFileAttributes >>> 16) & 0xf000
         if (++count > UPDATE_LIMITS.entries || !isUpdateBasename(name) || names.has(name.toLowerCase()) || (type !== 0 && type !== 0x8000) || (entry.generalPurposeBitFlag & 1) !== 0 || (entry.externalFileAttributes & 0x10) !== 0) throw new Error('Unsafe or duplicate ZIP entry')
-        if (!metadataNames.has(name) && !/\.exe(?:\.blockmap|\.sha256)?$/.test(name)) throw new Error('Unexpected ZIP entry')
+        if (!metadataNames.has(name) && !/\.(?:exe|zip)(?:\.blockmap|\.sha256)?$/.test(name)) throw new Error('Unexpected ZIP entry')
         names.add(name.toLowerCase())
         const max = metadataNames.has(name) || name.endsWith('.sha256') ? UPDATE_LIMITS.metadata : UPDATE_LIMITS.installer
         expanded += entry.uncompressedSize

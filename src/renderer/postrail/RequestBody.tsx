@@ -1,3 +1,5 @@
+import {postRailDiagnostic} from '../../shared/postrail-display'
+import { tr } from '../../shared/locale'
 import {useState} from 'react'
 import type {PrBodyMode, PrEnv, PrField, PrRequest} from '../../shared/postrail'
 import {postRailRepeatVariables} from '../../shared/postrail-run'
@@ -6,7 +8,7 @@ import {TemplateField} from './TemplateField'
 import {checkBody, variableIssue} from './request-fields'
 
 const modes:Record<PrBodyMode,{label:string,mime:string}>={
-  none:{label:'없음',mime:''},
+  none:{get label() { return tr("없음") },mime:''},
   json:{label:'JSON',mime:'application/json'},
   urlencoded:{label:'x-www-form-urlencoded',mime:'application/x-www-form-urlencoded'},
   multipart:{label:'form-data',mime:'multipart/form-data'},
@@ -70,33 +72,33 @@ export function RequestBody({request,change,mime,explicitMime,changeMime,headers
       if (!file) return
       if (index===undefined) change({binaryFile:file})
       else change({parts:parts.map((part,i)=>i===index ? {...part,file} : part)})
-    } catch {setPickerError('파일 선택 창을 열지 못했습니다. 다시 시도하세요.')}
+    } catch {setPickerError(tr("파일 선택 창을 열지 못했습니다. 다시 시도하세요."))}
   }
   const issue=error || fileError
   const rowError=/^form-data (\d+)행: (.*)$/.exec(issue)
   return <>
     <div className="pr-body-settings">
-      {request.method==='POST' && <label>본문 방식 <select aria-label="본문 방식" value={mode}
+      {request.method==='POST' && <label>{tr("본문 방식")} <select aria-label={tr("본문 방식")} value={mode}
         onChange={e=>change({bodyMode:e.target.value as PrBodyMode})}>
         {Object.entries(modes).map(([key,{label}])=><option key={key} value={key}>{label}</option>)}
       </select></label>}
       {mode!=='none' && <label>Content-Type <TemplateField value={mime} aria-label="Content-Type" disabled={headersInvalid}
-        placeholder={modes[mode].mime+' (자동)'} onValueChange={changeMime}/></label>}
-      {mode!=='none' && explicitMime && <button disabled={headersInvalid} onClick={()=>changeMime('')}>자동값 복원</button>}
+        placeholder={modes[mode].mime+tr(" (자동)")} onValueChange={changeMime}/></label>}
+      {mode!=='none' && explicitMime && <button disabled={headersInvalid} onClick={()=>changeMime('')}>{tr("자동값 복원")}</button>}
     </div>
     {mode==='json' && <TemplateField multiline json="values" className="pr-code-editor pr-raw-editor pr-scroll" repeatVariables={repeatVariables}
-      aria-label="JSON 요청 본문" id={id} aria-invalid={!!error} aria-describedby={error?id+'-error':undefined}
+      aria-label={tr("JSON 요청 본문")} id={id} aria-invalid={!!error} aria-describedby={error?id+'-error':undefined}
       value={request.body} onValueChange={body=>change({body})}/>}
     {mode==='raw' && <TemplateField id={id} multiline json={rawJson ? 'all' : undefined} repeatVariables={repeatVariables}
       className="pr-code-editor pr-raw-editor pr-scroll" value={rawBody}
-      aria-label="raw 요청 본문" aria-invalid={!!error} onValueChange={rawBody=>change({rawBody})}/>}
-    {mode==='urlencoded' && <ParameterTable repeatVariables={repeatVariables} label="폼" newRow={emptyField} rows={formRows} onChange={formRows=>change({formRows})}/>}
-    {mode==='multipart' && <ParameterTable repeatVariables={repeatVariables} label="파트" rows={parts} newRow={()=>({...emptyField(),kind:'text' as const,mime:''})}
+      aria-label={tr("raw 요청 본문")} aria-invalid={!!error} onValueChange={rawBody=>change({rawBody})}/>}
+    {mode==='urlencoded' && <ParameterTable repeatVariables={repeatVariables} label={tr("폼")} newRow={emptyField} rows={formRows} onChange={formRows=>change({formRows})}/>}
+    {mode==='multipart' && <ParameterTable repeatVariables={repeatVariables} label={tr("파트")} rows={parts} newRow={()=>({...emptyField(),kind:'text' as const,mime:''})}
       onChange={parts=>change({parts})} partOptions={{parts,pick:i=>void chooseFile(i),invalidFileId:id}}
       issue={rowError ? {index:Number(rowError[1])-1,message:rowError[2]} : undefined}/>}
-    {mode==='binary' && <FileButton id={id} label="binary 파일 선택" file={request.binaryFile} pick={()=>void chooseFile()}
+    {mode==='binary' && <FileButton id={id} label={tr("binary 파일 선택")} file={request.binaryFile} pick={()=>void chooseFile()}
       error={issue.startsWith('binary:')?issue:undefined}/>}
     {pickerError && <p role="alert" className="pr-error">{pickerError}</p>}
-    {error && !rowError && !error.startsWith('binary:') && <p id={id+'-error'} className="pr-error">{error}</p>}
+    {error && !rowError && !error.startsWith('binary:') && <p id={id+'-error'} className="pr-error">{postRailDiagnostic(error)}</p>}
   </>
 }

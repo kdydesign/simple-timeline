@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import type {PrDraftProblem, PrSendError} from '../../shared/postrail-console'
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import type {PrLibrary, PrMutation, PrRequest} from '../../shared/postrail'
@@ -9,7 +10,7 @@ const emptyLibrary: PrLibrary = {groups:[], requests:[], environments:[], enviro
 function displayError(error: unknown) {
   return error instanceof Error
     ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
-    : 'PostRail 작업을 완료하지 못했습니다.'
+    : tr("PostRail 작업을 완료하지 못했습니다.")
 }
 
 export function usePostRail(enabled: boolean) {
@@ -28,7 +29,7 @@ export function usePostRail(enabled: boolean) {
   const clearError = useCallback(()=>setError(''), [])
   const report = useCallback((e:unknown)=>setError(displayError(e)), [])
   const readLibrary = useCallback(async():Promise<PrLibrary>=>{
-    if (!api) throw new Error('PostRail 환경을 읽을 수 없습니다.')
+    if (!api) throw new Error(tr("PostRail 환경을 읽을 수 없습니다."))
     const reading = api.read()
     latestLibrary.current = reading
     const value = await reading
@@ -93,7 +94,7 @@ export function usePostRail(enabled: boolean) {
         clearFallback()
       } catch {
         setUnreported(previous => [...previous.filter(error => !sameScope(error)), {
-          requestId:request.id, environmentId, preflight:false, message:'PostRail에서 전송 요청의 처리 여부를 확인할 수 없습니다.',
+          requestId:request.id, environmentId, preflight:false, message:tr("PostRail에서 전송 요청의 처리 여부를 확인할 수 없습니다."),
         }])
       }
       return null

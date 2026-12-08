@@ -10,3 +10,13 @@ contextBridge.exposeInMainWorld('planrailHelp',{
 } satisfies HelpApi)
 
 void ipcRenderer.invoke(helpChannel,'preload-timing',{timeOrigin:performance.timeOrigin,started,completed:performance.now()}).catch(()=>{})
+
+import type {LocaleReader, LocaleState} from '../shared/locale-preference'
+contextBridge.exposeInMainWorld('workrailLocaleReader', {
+  read: () => ipcRenderer.invoke('workrail:locale', 'read'),
+  onChange: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, state: LocaleState) => callback(state)
+    ipcRenderer.on('workrail:locale-changed', listener)
+    return () => ipcRenderer.removeListener('workrail:locale-changed', listener)
+  },
+} satisfies LocaleReader)

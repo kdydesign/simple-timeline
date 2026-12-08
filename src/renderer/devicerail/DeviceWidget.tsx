@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { Terminal } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip'
@@ -7,7 +8,7 @@ import { DeviceStatus, ServiceSummary, serviceObservation, serviceState, useObse
 import type { DeviceRailController } from './useDeviceRail'
 import './devicerail.css'
 
-const serviceLabels = { ok: '정상', failed: '비정상', unknown: '미확인', stale: '오래됨' }
+const serviceLabels = { get ok() { return tr("정상") }, get failed() { return tr("비정상") }, get unknown() { return tr("미확인") }, get stale() { return tr("오래됨") } }
 
 function FavoriteServiceSummary({device, health, now}: {device: RailDevice; health?: DeviceHealth; now: number}) {
   const services = deviceServices(device)
@@ -35,7 +36,7 @@ function FavoriteServiceSummary({device, health, now}: {device: RailDevice; heal
     </button></TooltipTrigger>
     <TooltipContent ref={tip} className="device-service-tip planrail-scroll" side="bottom" align="start"
       sideOffset={5} collisionPadding={8}>
-      <strong>{device.name} · 제품 서비스</strong>
+      <strong>{device.name} {tr("· 제품 서비스")}</strong>
       <ul>{services.map(service => {
         const result = serviceObservation(health, service.id)
         const state = serviceState(result, now)
@@ -66,15 +67,15 @@ export function DeviceWidget({ rail, onOpen, onOpenSsh }: {
           <button type="button" className="device-widget-name" onClick={() => { rail.selectDevice(device.id); onOpen() }}>{device.name}</button>
           <DeviceStatus observation={health?.ssh} prefix="SSH" now={now}/>
           <FavoriteServiceSummary device={device} health={health} now={now}/>
-          <button type="button" className="workrail-control device-widget-ssh" aria-label={device.name + ' SSH 열기'}
-            onClick={() => onOpenSsh(device)}><Terminal size={15} aria-hidden="true"/>SSH 열기</button>
+          <button type="button" className="workrail-control device-widget-ssh" aria-label={tr("{0} SSH 열기", device.name)}
+            onClick={() => onOpenSsh(device)}><Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>
         </li>
       })}</ul></TooltipProvider>}
     {rail.error && <p role="alert" className="device-error">{rail.error}</p>}
     {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
-    {rail.ready && !favorites.length && <p className="workrail-muted">DeviceRail에서 서버 이름 왼쪽의 별을 누르면 여기에 SSH와 제품 서비스 상태가 표시됩니다.</p>}
-    {rail.ready && <p className="device-widget-total">전체 장비 중 점검 필요 {rail.needsAttention}대</p>}
-    {!rail.ready && !rail.error && <p className="workrail-muted">{rail.available ? '장비를 불러오는 중…' : '장비 도구를 사용할 수 없습니다.'}</p>}
-    <HomeWidgetFooter tool="devicerail" onOpen={onOpen}>{rail.ready && '즐겨찾기 ' + favorites.length + '대'}</HomeWidgetFooter>
+    {rail.ready && !favorites.length && <p className="workrail-muted">{tr("DeviceRail에서 서버 이름 왼쪽의 별을 누르면 여기에 SSH와 제품 서비스 상태가 표시됩니다.")}</p>}
+    {rail.ready && <p className="device-widget-total">{tr("전체 장비 중 점검 필요 {0}대", rail.needsAttention)}</p>}
+    {!rail.ready && !rail.error && <p className="workrail-muted">{rail.available ? tr("장비를 불러오는 중…") : tr("장비 도구를 사용할 수 없습니다.")}</p>}
+    <HomeWidgetFooter tool="devicerail" onOpen={onOpen}>{rail.ready && tr("즐겨찾기 {0}대", favorites.length)}</HomeWidgetFooter>
   </section>
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { createPortal } from "react-dom";
 import { useMemo, useState, useRef, useEffect } from "react";
 import type { Project, Schedule } from "../../shared/types";
@@ -75,11 +76,10 @@ export function DayScheduleList({
       >
         <div className="day-dialog-heading">
           <h2 ref={title} tabIndex={-1} id="day-list-title">
-            {date} 전체 일정 {schedules.length}개
-          </h2>
-          <button onClick={onClose}>목록 닫기</button>
+            {date} {tr("전체 일정")} {schedules.length}{tr("개")}</h2>
+          <button onClick={onClose}>{tr("목록 닫기")}</button>
         </div>
-        <p className="help">위아래 키로 모든 일정 이동 · Home/End 처음과 끝</p>
+        <p className="help">{tr("위아래 키로 모든 일정 이동 · Home/End 처음과 끝")}</p>
         <div
           className="day-list"
           ref={list}

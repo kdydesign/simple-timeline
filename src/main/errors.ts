@@ -1,3 +1,4 @@
+import {tr} from '../shared/locale'
 import type { ApiError, ErrorCode } from '../shared/types'
 import { DomainValidationError } from '../domain/error'
 const messages: Record<ErrorCode, string> = {
@@ -34,7 +35,7 @@ export function toPublicError(error: unknown): ApiError {
     ['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'EISDIR', 'EEXIST'].includes(raw)
   )
     code = 'STORAGE_IO'
-  return { code, message: messages[code] }
+  return { code, message: tr(messages[code]) }
 }
 export const failure = (code: ErrorCode): Error & { code: ErrorCode } =>
   Object.assign(new Error(messages[code]), { code })

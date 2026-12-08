@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {randomUUID} from 'node:crypto'
 import {closeSync, mkdirSync, readdirSync, openSync, rmSync, writeFileSync, fsyncSync} from 'node:fs'
 import {readBounded} from '../bounded-file'
@@ -19,7 +20,7 @@ export interface StagedStartupFile {
 
 const startupIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 const sourceLimit = 64 * 1024
-const formatError = () => Error('시작 파일의 UTF-8 형식과 첫 두 줄의 아이디·비밀번호를 확인하세요.')
+const formatError = () => Error(tr("시작 파일의 UTF-8 형식과 첫 두 줄의 아이디·비밀번호를 확인하세요."))
 
 function parseSource(text: string): TermRailStartup {
   const normalized = text.replaceAll('\r\n', '\n')
@@ -39,7 +40,7 @@ export class TermRailStartupFiles {
 
   private file(id: unknown) {
     if (typeof id !== 'string' || !startupIdPattern.test(id))
-      throw Error('잘못된 시작 파일입니다.')
+      throw Error(tr("잘못된 시작 파일입니다."))
     return join(this.directory, id)
   }
 
@@ -50,7 +51,7 @@ export class TermRailStartupFiles {
   }
 
   async stage(source: string): Promise<StagedStartupFile> {
-    const data = await readBounded(source, sourceLimit).catch(() => {throw Error('시작 파일을 읽을 수 없습니다.')})
+    const data = await readBounded(source, sourceLimit).catch(() => {throw Error(tr("시작 파일을 읽을 수 없습니다."))})
     let text: string
     try {
       text = new TextDecoder('utf-8', {fatal: true}).decode(data)
@@ -64,12 +65,12 @@ export class TermRailStartupFiles {
       await this.requireProtection()
       return {name: basename(source), encrypted: await this.vault.encryptStringAsync(text)}
     } catch {
-      throw Error('시작 파일을 보호하여 저장할 수 없습니다.')
+      throw Error(tr("시작 파일을 보호하여 저장할 수 없습니다."))
     }
   }
 
   async bind(draft: StagedStartupFile, endpoint: TermRailEndpoint, current: () => boolean): Promise<TermRailStartupRef> {
-    if (!isTermRailEndpoint(endpoint)) throw Error('시작 파일을 등록할 서버를 확인하세요.')
+    if (!isTermRailEndpoint(endpoint)) throw Error(tr("시작 파일을 등록할 서버를 확인하세요."))
     const id = randomUUID()
     const file = this.file(id)
     try {
@@ -91,7 +92,7 @@ export class TermRailStartupFiles {
         throw error
       }
     } catch {
-      throw Error('시작 파일을 보호하여 저장할 수 없습니다.')
+      throw Error(tr("시작 파일을 보호하여 저장할 수 없습니다."))
     }
     return {id, name: draft.name}
   }
@@ -109,7 +110,7 @@ export class TermRailStartupFiles {
       if (record.interactive === true) startup.interactive = true
       return startup
     } catch {
-      throw Error('이 서버의 시작 파일을 열 수 없습니다. 파일을 다시 등록하세요.')
+      throw Error(tr("이 서버의 시작 파일을 열 수 없습니다. 파일을 다시 등록하세요."))
     }
   }
 
@@ -127,7 +128,7 @@ export class TermRailStartupFiles {
     try {
       rmSync(this.file(id), {force: true})
     } catch {
-      throw Error('등록한 시작 파일을 삭제할 수 없습니다.')
+      throw Error(tr("등록한 시작 파일을 삭제할 수 없습니다."))
     }
   }
 }

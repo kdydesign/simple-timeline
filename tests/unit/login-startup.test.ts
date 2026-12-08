@@ -18,3 +18,19 @@ it('development and other platforms never read or register login commands',async
  const startup=createLoginStartup({supported:false,execute:async()=>{throw Error('must not execute')}})
  expect((await startup.read()).supported).toBe(false);expect((await startup.set(true)).state.enabled).toBe(false)
 })
+
+it('uses macOS login-item status including changes made in System Settings', async () => {
+ const {macLoginStartup}=await import('../../src/main/macos-login-startup')
+ let status: import('electron').LoginItemSettings['status']='requires-approval'
+ const app={
+  isPackaged:true,
+  getLoginItemSettings:()=>({status}) as import('electron').LoginItemSettings,
+  setLoginItemSettings:({openAtLogin}:import('electron').Settings)=>{if(!openAtLogin)status='not-registered'},
+ }
+ const startup=macLoginStartup(app)
+ expect(await startup.read()).toMatchObject({enabled:false,disabled:true})
+ expect(await startup.set(true)).toMatchObject({state:{enabled:false},error:expect.any(String)})
+ status='enabled'
+ expect(await startup.read()).toMatchObject({enabled:true,disabled:false})
+ expect(await startup.set(false)).toMatchObject({state:{registered:false,enabled:false}})
+})

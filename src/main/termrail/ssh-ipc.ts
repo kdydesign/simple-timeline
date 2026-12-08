@@ -1,10 +1,11 @@
+import {tr} from '../../shared/locale'
 import {ipcMain, type IpcMainInvokeEvent} from 'electron'
 import {isTermRailEndpoint, termRailSessionLimit, termRailSshChannel} from '../../shared/termrail-ssh'
 import {isSshSessionId, type TermRailSshService} from './ssh-service'
 import type {StagedStartupFile, TermRailStartupFiles} from './startup-files'
 
-const invalid = () => Error('잘못된 터미널 요청입니다.')
-const forbidden = () => Error('터미널 접근이 허용되지 않았습니다.')
+const invalid = () => Error(tr("잘못된 터미널 요청입니다."))
+const forbidden = () => Error(tr("터미널 접근이 허용되지 않았습니다."))
 
 export function registerTermRailSshIpc(
   service: TermRailSshService,
@@ -59,7 +60,7 @@ export function registerTermRailSshIpc(
       drafts.set(id, draft)
       const active = () => drafts.get(id) === draft && current()
       try {
-        const path = await choose().catch(() => {throw Error('시작 파일 선택 창을 열 수 없습니다.')})
+        const path = await choose().catch(() => {throw Error(tr("시작 파일 선택 창을 열 수 없습니다."))})
         if (!active()) throw forbidden()
         if (!path) return null
         const file = await files.stage(path)

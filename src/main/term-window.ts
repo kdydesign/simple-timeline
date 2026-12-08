@@ -78,7 +78,7 @@ export function installTermWindows(host: BrowserWindow, url: string, icon?: stri
   contents.on('did-create-window', (child, {frameName}) => {
     children.set(frameName, child)
     watchPaste(child)
-    child.setMenu(null)
+    if (process.platform !== 'darwin') child.setMenu(null)
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     child.webContents.on('will-frame-navigate', event => event.preventDefault())
     child.webContents.on('will-attach-webview', event => event.preventDefault())

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { TimelineApi, MutationName } from '../../shared/api'
 import type { TimelineSnapshot, ApiError, Result } from '../../shared/types'
@@ -10,7 +11,7 @@ export type TimelinePhase =
   | 'blocked'
 const transport: ApiError = {
   code: 'IPC_UNAVAILABLE',
-  message: '저장 결과를 확인할 수 없습니다. 먼저 다시 조회해 주세요.',
+  get message() { return tr("저장 결과를 확인할 수 없습니다. 먼저 다시 조회해 주세요.") },
 }
 export function useTimeline(api: TimelineApi) {
   const [snapshot, setSnapshot] = useState<TimelineSnapshot | null>(null),
@@ -35,7 +36,7 @@ export function useTimeline(api: TimelineApi) {
           setError({
             code: status.data.errorCode ?? 'DB_NOT_READY',
             message:
-              (committed ? '저장은 완료했지만 새로고침에 실패했습니다. ' : '') + '저장소를 사용할 수 없습니다. 원본을 보존하고 종료 후 다시 실행해 주세요.',
+              (committed ? tr("저장은 완료했지만 새로고침에 실패했습니다. ") : '') + tr("저장소를 사용할 수 없습니다. 원본을 보존하고 종료 후 다시 실행해 주세요."),
           })
           change('blocked')
           return false
@@ -57,7 +58,7 @@ export function useTimeline(api: TimelineApi) {
           committed
             ? {
                 ...failure,
-                message: `저장은 완료했지만 새로고침에 실패했습니다. ${failure.message}`,
+                message: tr("저장은 완료했지만 새로고침에 실패했습니다. {0}", failure.message),
               }
             : failure,
         )
@@ -90,7 +91,7 @@ export function useTimeline(api: TimelineApi) {
     if (phaseRef.current !== 'ready')
       return {
         ok: false,
-        error: { code: 'DB_NOT_READY', message: '먼저 조회를 완료해 주세요.' },
+        error: { code: 'DB_NOT_READY', message: tr("먼저 조회를 완료해 주세요.") },
       }
     generation.current++
     change('saving')

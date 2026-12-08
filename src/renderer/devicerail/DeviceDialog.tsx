@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { AlertDialog, Dialog } from 'radix-ui'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { IconButton } from '../components/Icon'
@@ -64,7 +65,7 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
         <div className="glass-popup-heading">
           <Dialog.Title className="glass-popup-title">{title}</Dialog.Title>
           {showCloseButton && <Dialog.Close asChild>
-            <IconButton icon="close" label={title + ' 닫기'} disabled={busy}/>
+            <IconButton icon="close" label={title + tr(" 닫기")} disabled={busy}/>
           </Dialog.Close>}
         </div>
         <form className="glass-popup-form" noValidate={!!validate} onSubmit={submit}>
@@ -73,9 +74,9 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
           </div>
           {error && <p role="alert" className="device-error">{error}</p>}
           <div className="glass-popup-footer">
-            <Dialog.Close type="button" className="workrail-control" disabled={busy}>취소</Dialog.Close>
+            <Dialog.Close type="button" className="workrail-control" disabled={busy}>{tr("취소")}</Dialog.Close>
             <button type="submit" disabled={busy || disabled} className={'workrail-control ' + (danger ? 'device-danger' : 'workrail-primary')}>
-              {busy ? '처리 중…' : confirm}
+              {busy ? tr("처리 중…") : confirm}
             </button>
           </div>
         </form>
@@ -87,14 +88,14 @@ export function DeviceDialog({ title, children, confirm, disabled, danger, keepO
               if (returnFocus.current?.isConnected) returnFocus.current.focus()
             }}>
               <div className="glass-popup-heading">
-                <AlertDialog.Title className="glass-popup-title">변경사항을 버릴까요?</AlertDialog.Title>
+                <AlertDialog.Title className="glass-popup-title">{tr("변경사항을 버릴까요?")}</AlertDialog.Title>
               </div>
               <div className="glass-popup-body">
                 <AlertDialog.Description>{discardMessage}</AlertDialog.Description>
               </div>
               <div className="glass-popup-footer">
-                <AlertDialog.Cancel className="workrail-control workrail-primary">편집 계속</AlertDialog.Cancel>
-                <AlertDialog.Action className="workrail-control" onClick={onClose}>변경사항 버리기</AlertDialog.Action>
+                <AlertDialog.Cancel className="workrail-control workrail-primary">{tr("편집 계속")}</AlertDialog.Cancel>
+                <AlertDialog.Action className="workrail-control" onClick={onClose}>{tr("변경사항 버리기")}</AlertDialog.Action>
               </div>
             </AlertDialog.Content>
           </AlertDialog.Portal>

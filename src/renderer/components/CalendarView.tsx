@@ -1,3 +1,4 @@
+import {formatBusinessDate, tr, weekdayLabel} from '../../shared/locale'
 import {HolidayDateTooltip} from "./HolidayDateTooltip";
 import {holidayName,namedHoliday} from "../../domain/holidays";
 import {restoreFocus} from '../state/restoreFocus';
@@ -122,21 +123,21 @@ export function CalendarView({
         setHoveredDate(cell?.dataset.date ?? null);
       }}
       onPointerLeave={() => setHoveredDate(null)}
-      aria-label="월간 달력" hidden={!active}>
-      {drag.preview && <div className="drag-preview" role="status">{drag.preview.startDate} — {drag.preview.endDate} · {drag.preview.valid ? "놓아서 저장" : "영역 밖 · 놓으면 취소"} · Esc 취소</div>}
+      aria-label={tr("월간 달력")} hidden={!active}>
+      {drag.preview && <div className="drag-preview" role="status">{formatBusinessDate(drag.preview.startDate)} — {formatBusinessDate(drag.preview.endDate)} · {drag.preview.valid ? tr("놓아서 저장") : tr("영역 밖 · 놓으면 취소")} {tr("· Esc 취소")}</div>}
       {drag.preview && <CalendarDragLabel preview={drag.preview}/> }
       <div inert={!!day} aria-hidden={!!day}>
         <div className="calendar-top">
         <div className="view-heading">
-          <h2>{bounds.start.slice(0, 7)} 월간 달력</h2>
-          <span>월요일 시작 · 최대 3줄</span>
+          <h2>{formatBusinessDate(bounds.start, true)} {tr("월간 달력")}</h2>
+          <span>{tr("월요일 시작 · 최대 3줄")}</span>
           <div className="drag-month-navigation">
-            <IconButton icon="left" label="달력 이전 달" data-drag-month="-1" disabled={!shiftMonth(selectedMonth,-1)} onClick={()=>onMonth?.(shiftMonth(selectedMonth,-1)!)}/>
-            <IconButton icon="right" label="달력 다음 달" data-drag-month="1" disabled={!shiftMonth(selectedMonth,1)} onClick={()=>onMonth?.(shiftMonth(selectedMonth,1)!)}/>
+            <IconButton icon="left" label={tr("달력 이전 달")} data-drag-month="-1" disabled={!shiftMonth(selectedMonth,-1)} onClick={()=>onMonth?.(shiftMonth(selectedMonth,-1)!)}/>
+            <IconButton icon="right" label={tr("달력 다음 달")} data-drag-month="1" disabled={!shiftMonth(selectedMonth,1)} onClick={()=>onMonth?.(shiftMonth(selectedMonth,1)!)}/>
           </div>
         </div>
         <div className="weekdays">
-          {["월", "화", "수", "목", "금", "토", "일"].map((d) => (
+          {[1,2,3,4,5,6,0].map(day => weekdayLabel(day)).map((d) => (
             <span key={d}>{d}</span>
           ))}
         </div>
@@ -152,7 +153,7 @@ export function CalendarView({
                   <HolidayDateTooltip key={c} date={date} calendar={holidays} sources={holidaySources}><button
                     type="button"
                     disabled={disabled || !date}
-                    aria-label={date ? `${date} 일정 추가` : "날짜 없음"}
+                    aria-label={date ? tr("{0} 일정 추가", date) : tr("날짜 없음")}
                     aria-description={date?namedHoliday(date,holidays)?.name:undefined}
                     aria-pressed={date === selectedDate}
                     aria-current={date === today ? "date" : undefined}
@@ -216,11 +217,10 @@ export function CalendarView({
                     {count > 0 && (
                       <button
                         data-focus={`more:${date}`}
-                        aria-label={`${date} +${count} 더 보기`}
+                        aria-label={tr("{0} +{1} 더 보기", date, count)}
                         onClick={() => setDay(date)}
                       >
-                        +{count} 더 보기
-                      </button>
+                        +{count} {tr("더 보기")}</button>
                     )}
                   </div>
                 );
@@ -230,7 +230,7 @@ export function CalendarView({
         ))}
         {!snapshot.schedules.some(
           (s) => s.startDate <= bounds.end && s.endDate >= bounds.start,
-        ) && <p className="empty-month">이 달에 표시할 일정이 없습니다.</p>}
+        ) && <p className="empty-month">{tr("이 달에 표시할 일정이 없습니다.")}</p>}
       </div>
       {day && active && (
         <DayScheduleList

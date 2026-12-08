@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {termRailSessionLimit, type TermRailStartupRef} from '../../shared/termrail-ssh'
 import type {TermWindowBounds} from '../../shared/term-window'
 
@@ -34,7 +35,7 @@ export function readLibrary(raw: string | null): Library {
   if (!record(value) || !Array.isArray(value.profiles) || !value.profiles.every(profile)
     || new Set(value.profiles.map(p => p.id)).size !== value.profiles.length
     || !Array.isArray(value.layouts) || !value.layouts.every(s => record(s) && nonempty(s.name) && 'layout' in s))
-    throw Error('서버와 레이아웃 저장소를 읽을 수 없습니다.')
+    throw Error(tr("서버와 레이아웃 저장소를 읽을 수 없습니다."))
   return {profiles: value.profiles, layouts: value.layouts}
 }
 function validBounds(value: unknown): value is Bounds {
@@ -47,9 +48,9 @@ export function checkLayout(value: unknown, profiles: Profile[]): asserts value 
   function tree(node: unknown): boolean {
     if (!record(node)) return false
     if (node.kind === 'pane') {
-      if (++count > termRailSessionLimit) throw Error(`터미널은 최대 ${termRailSessionLimit}개까지 열 수 있습니다.`)
+      if (++count > termRailSessionLimit) throw Error(tr("터미널은 최대 {0}개까지 열 수 있습니다.", termRailSessionLimit))
       if (typeof node.pane !== 'string' || !ids.has(node.pane))
-        throw Error('저장된 레이아웃에서 참조하는 서버를 찾을 수 없습니다.')
+        throw Error(tr("저장된 레이아웃에서 참조하는 서버를 찾을 수 없습니다."))
       return true
     }
     return node.kind === 'split' && (node.direction === 'row' || node.direction === 'column')
@@ -61,7 +62,7 @@ export function checkLayout(value: unknown, profiles: Profile[]): asserts value 
   if (!record(value) || !Array.isArray(value.tabs) || !value.tabs.every(tab)
     || !integer(value.selected) || (value.tabs.length ? value.selected < 0 || value.selected >= value.tabs.length : value.selected !== -1)
     || !Array.isArray(value.windows) || !value.windows.every(w => record(w) && validBounds(w.bounds) && tab(w.tab)))
-    throw Error('저장된 탭 또는 창 배치를 읽을 수 없습니다.')
+    throw Error(tr("저장된 탭 또는 창 배치를 읽을 수 없습니다."))
 }
 
 export function mapTree<T, U>(node: Tree<T>, convert: (pane: T) => U): Tree<U> {

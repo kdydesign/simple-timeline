@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {createReminderStore} from '../db/reminders'
 import {createPersonalHolidays} from '../db/personal-holidays'
 import {createSharingExtras} from '../db/sharing/extras'
@@ -67,9 +68,9 @@ export function createSharingService(o:Options){
   const pairing=createPairingNotifications({store:extras,policy,valid:p=>!disposed&&!suspended&&!!host?.needsApproval(p.pairId),send:o.changeSender??(async()=> 'failed'),
     open:()=>{if(disposed||suspended||o.mutationsBlocked?.())return;settingsRequestToken=randomUUID();approvalRequestToken=settingsRequestToken;o.onChangeClick?.();changed()},changed})
   function holidayState():HolidayState{
-    if(store.getRoleTransition())return {calendar:DEFAULT_HOLIDAYS,status:'pending',lastReceivedAt:null,message:'역할 전환을 완료한 뒤 공통 휴일표를 사용합니다.'}
+    if(store.getRoleTransition())return {calendar:DEFAULT_HOLIDAYS,status:'pending',lastReceivedAt:null,message:tr("역할 전환을 완료한 뒤 공통 휴일표를 사용합니다.")}
     const c=store.getConfig(),cache=c.role==='member'?extras.cachedCalendar():null
-    if(c.role==='member'&&changes.isRevoked())return {calendar:{weekdays:[],dates:[]},status:'revoked',lastReceivedAt:null,message:'공유 승인이 취소되어 공통 휴일표를 제거했습니다. 개인 휴일은 유지됩니다.'}
+    if(c.role==='member'&&changes.isRevoked())return {calendar:{weekdays:[],dates:[]},status:'revoked',lastReceivedAt:null,message:tr("공유 승인이 취소되어 공통 휴일표를 제거했습니다. 개인 휴일은 유지됩니다.")}
     const phase=c.role==='host'?'host':c.role==='personal'?'local':holidayPhase==='current'&&status!=='connected'?'stale':holidayPhase
     return {calendar:c.role==='host'?extras.hostCalendar().calendar:phase==='unsupported'?DEFAULT_HOLIDAYS:cache?.envelope.calendar??DEFAULT_HOLIDAYS,status:phase,lastReceivedAt:cache?.receivedAt??null,message:holidayError}
   }
@@ -93,7 +94,7 @@ export function createSharingService(o:Options){
       updateTrustRejected=true
       grantExchange?.abort()
     }
-    message=error instanceof SharingNetworkError||error instanceof CredentialCleanupError?error.message:error?'공유 연결을 확인하지 못했습니다. 주소·승인·보호 저장소를 확인하고 다시 연결해 주세요.':''
+    message=error instanceof SharingNetworkError||error instanceof CredentialCleanupError?error.message:error?tr("공유 연결을 확인하지 못했습니다. 주소·승인·보호 저장소를 확인하고 다시 연결해 주세요."):''
     if(value==='connected')lastCheckedAt=new Date().toISOString()
     changed()
     if(value==='connected'||value==='revoked')void changes.evaluate()
@@ -151,14 +152,14 @@ export function createSharingService(o:Options){
         try{
           const result=await activeClient.pollHolidays?.(options)
           if(!current(generation)||options.signal.aborted)return
-          if(!result||result.kind==='unsupported'){holidayPhase='unsupported';holidayError='호스트가 휴일 동기화를 지원하지 않습니다. 호스트를 업데이트하세요.'}
+          if(!result||result.kind==='unsupported'){holidayPhase='unsupported';holidayError=tr("호스트가 휴일 동기화를 지원하지 않습니다. 호스트를 업데이트하세요.")}
           else if(result.kind==='updated'){extras.applyCalendar(result.envelope);activeClient.acceptHolidayEtag?.(result.etag);holidayPhase='current';holidayError=''}
           else if(extras.cachedCalendar()){holidayPhase='current';holidayError=''}
           else throw Error('HOLIDAY_CACHE_MISSING')
         }catch(error){
           if(!current(generation)||options.signal.aborted)return
           if(error instanceof SharingNetworkError&&error.code==='REVOKED'&&error.status===403)return 'revoked'
-          holidayPhase='error';holidayError='휴일표를 갱신하지 못했습니다. 마지막 수신 자료를 표시합니다. 다시 동기화해 주세요.'
+          holidayPhase='error';holidayError=tr("휴일표를 갱신하지 못했습니다. 마지막 수신 자료를 표시합니다. 다시 동기화해 주세요.")
           if(error instanceof SharingNetworkError&&['UNAUTHORIZED','TLS_UNTRUSTED','HOST_MISMATCH','DATASET_MISMATCH'].includes(error.code))throw error
         }finally{if(current(generation))changed()}
         if(current(generation)&&!options.signal.aborted)void refreshPublisherGrant(options.force)

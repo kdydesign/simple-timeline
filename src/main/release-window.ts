@@ -1,3 +1,4 @@
+import {tr} from '../shared/locale'
 import {BrowserWindow,ipcMain,screen,type Rectangle} from 'electron'
 import {releaseChannel,releaseOpened,releaseUnload,validReleaseReading,type ReleaseReading} from '../shared/release-notes'
 import {releaseNotes} from '../shared/release-content'
@@ -37,8 +38,9 @@ export function createReleaseWindow(o:Options){
   const targetY=normalBounds?.y??area.y+Math.floor((area.height-height)/2)
   const x=Math.min(area.x+area.width-width,Math.max(area.x,targetX))
   const y=Math.min(area.y+area.height-height,Math.max(area.y,targetY))
-  const w=new BrowserWindow({title:'WorkRail 릴리즈노트',width,height,x,y,show:false,frame:false,backgroundColor:'#222629',icon:o.icon,webPreferences:{preload:o.preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webviewTag:false,partition:'planrail-release-notes'}})
-  window=w;ready=false;w.setMenu(null)
+  const w=new BrowserWindow({title:tr('WorkRail 릴리즈노트'),width,height,x,y,show:false,frame:false,backgroundColor:'#222629',icon:o.icon,webPreferences:{preload:o.preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webviewTag:false,partition:'planrail-release-notes'}})
+  window=w;ready=false
+  if (process.platform !== 'darwin') w.setMenu(null)
   w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   w.webContents.on('will-navigate',e=>e.preventDefault())
   w.webContents.on('will-redirect',e=>e.preventDefault())

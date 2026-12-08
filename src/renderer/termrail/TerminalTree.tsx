@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useState, type DragEvent} from 'react'
 import {TerminalPane} from './TerminalPane'
 import type {Branch, Profile, Session, Side, Tree} from './layout'
@@ -53,13 +54,13 @@ function Pane({node, path, stage}: {node: Session | null; path: Branch; stage: S
     {node ? <>
       <div className="termrail-caption" title={node.profile.host + ':' + node.profile.port}>
         <span>{title}</span>
-        {node.temporary && <small>임시 연결</small>}
-        <button type="button" title={title + ' 터미널 닫기'} aria-label={title + ' 터미널 닫기'} onClick={close}>×</button>
+        {node.temporary && <small>{tr("임시 연결")}</small>}
+        <button type="button" title={title + tr(" 터미널 닫기")} aria-label={title + tr(" 터미널 닫기")} onClick={close}>×</button>
       </div>
       {stage.errors.has(node.id)
-        ? <p className="termrail-session-error" role="alert">SSH 연결을 시작할 수 없습니다.</p>
+        ? <p className="termrail-session-error" role="alert">{tr("SSH 연결을 시작할 수 없습니다.")}</p>
         : <TerminalPane key={node.id} sessionId={node.id} startupId={startupId} active={stage.active && node.id === stage.focused} onClose={close} onEnded={() => stage.onEnded(node.id)}/>}
-    </> : <span className="termrail-empty">서버를 여기에 놓으세요</span>}
+    </> : <span className="termrail-empty">{tr("서버를 여기에 놓으세요")}</span>}
     {hint && <div aria-hidden="true" className={'termrail-drop ' + hint}/>}
   </div>
 }
@@ -72,7 +73,7 @@ export function TerminalTree({node, path = [], stage}: {node: Tree<Session> | nu
     <div className="termrail-branch" style={{flexGrow: fraction}}><TerminalTree node={node[side]} path={[...path, side]} stage={stage}/></div>
   return <div className={'termrail-split ' + node.direction}>
     {child('first', node.ratio)}
-    <div role="separator" tabIndex={0} className="termrail-divider pane-divider" aria-label="터미널 크기 조절"
+    <div role="separator" tabIndex={0} className="termrail-divider pane-divider" aria-label={tr("터미널 크기 조절")}
       aria-orientation={row ? 'vertical' : 'horizontal'} aria-valuemin={5} aria-valuemax={95}
       aria-valuenow={Math.round(node.ratio * 100)}
       onPointerDown={e => {

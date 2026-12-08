@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {AlertDialog,AlertDialogContent,AlertDialogTitle,AlertDialogDescription,AlertDialogCancel,AlertDialogAction} from "./ui/alert-dialog";
 export function trapTab(event: React.KeyboardEvent, container: HTMLElement) {
   if (event.key !== "Tab") return;
@@ -26,7 +27,7 @@ export function trapTab(event: React.KeyboardEvent, container: HTMLElement) {
     first.focus();
   }
 }
-export function ConfirmDialog({title,message,confirmLabel,cancelLabel="취소",onConfirm,onCancel}: {
+export function ConfirmDialog({title,message,confirmLabel,cancelLabel=tr("취소"),onConfirm,onCancel}: {
  title:string;message:string;confirmLabel:string;cancelLabel?:string;onConfirm:()=>void;onCancel:()=>void;
 }) {
  return <AlertDialog open>

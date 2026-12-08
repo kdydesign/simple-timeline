@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { useId, useLayoutEffect, useRef, useState, type ReactElement, type Ref } from 'react'
 import { Archive, ArrowRightLeft, Check, Circle, CircleCheck, Copy, Download, TriangleAlert } from 'lucide-react'
 import { IconButton } from '../components/Icon'
@@ -17,10 +18,10 @@ export function NodeTooltip({ trigger, children }: { trigger: ReactElement; chil
 
 export function NodeVersionStatus({ node, version }: { node: NodeManagement; version: string }) {
   const state = nodeVersionStatus(node, version)
-  const { icon: Icon, label } = state === 'active' ? { icon: CircleCheck, label: '사용 중' }
-    : state === 'installed' ? { icon: Archive, label: '설치됨' }
-    : state === 'missing' ? { icon: Circle, label: '미설치' }
-    : { icon: TriangleAlert, label: '확인 불가' }
+  const { icon: Icon, label } = state === 'active' ? { icon: CircleCheck, label: tr("사용 중") }
+    : state === 'installed' ? { icon: Archive, label: tr("설치됨") }
+    : state === 'missing' ? { icon: Circle, label: tr("미설치") }
+    : { icon: TriangleAlert, label: tr("확인 불가") }
   return <NodeTooltip trigger={
     <span className="workrail-version-status" data-state={state ?? 'unknown'} role="img" tabIndex={0} aria-label={label}>
       <Icon aria-hidden="true" size={16} />
@@ -33,12 +34,11 @@ export function NodeVersionAction({ node, version, release }: { node: NodeManage
   const status = nodeVersionStatus(node, version)
   if (status === 'active') return <div className="workrail-version-action">
     <span className="workrail-current-version" data-version-state="active" aria-current="true">
-      <Check aria-hidden="true" size={16} strokeWidth={3} />사용 중
-    </span>
+      <Check aria-hidden="true" size={16} strokeWidth={3} />{tr("사용 중")}</span>
   </div>
   const reason = status === 'missing' ? release?.installReason : null
   const build = status === 'missing' && !reason && release?.sourceOnly
-  const action = status === 'installed' ? '사용' : status === 'missing' ? '설치' : '다시 확인'
+  const action = status === 'installed' ? tr("사용") : status === 'missing' ? tr("설치") : tr("다시 확인")
   const canChange = nodeCanChange(node)
   const disabled = status === null ? !nodeCanRecheck(node)
     : status === 'installed' ? !canChange || node.state?.capabilities?.use.available === false
@@ -54,7 +54,7 @@ export function NodeVersionAction({ node, version, release }: { node: NodeManage
       {status === 'missing' && <Download aria-hidden="true" size={15} />}
       {action}
     </button>
-    {(reason || build) && <span id={description} className="workrail-action-reason">{reason ?? '소스 컴파일'}</span>}
+    {(reason || build) && <span id={description} className="workrail-action-reason">{reason ?? tr("소스 컴파일")}</span>}
   </div>
 }
 
@@ -90,15 +90,15 @@ function OperationLog({ node, open, onToggle }: { node: NodeManagement; open: bo
       selection.removeAllRanges()
       button.focus()
     }
-    setFeedback(copied ? '진단 이력을 복사했습니다.' : '선택된 이력을 Ctrl+C로 복사해 주세요.')
+    setFeedback(copied ? tr("진단 이력을 복사했습니다.") : tr("선택된 이력을 Ctrl+C로 복사해 주세요."))
   }
   return <div ref={panel} className="workrail-log">
-    {open ? <section aria-label="작업 로그" className={'workrail-surface workrail-log-panel' + (failure ? ' plan-warning' : '')}>
+    {open ? <section aria-label={tr("작업 로그")} className={'workrail-surface workrail-log-panel' + (failure ? ' plan-warning' : '')}>
       <header className="workrail-log-header">
-        <h4>{failure && <TriangleAlert aria-hidden="true" size={16} />}작업 로그</h4>
-        {content && <NodeTooltip trigger={<button type="button" className="workrail-control workrail-log-copy" aria-label="진단 복사"
-          onClick={event => copy(event.currentTarget)}><Copy aria-hidden="true" size={15} /></button>}>진단 복사</NodeTooltip>}
-        <IconButton tooltip icon="close" label="작업 로그 닫기" data-log-toggle onClick={toggle} />
+        <h4>{failure && <TriangleAlert aria-hidden="true" size={16} />}{tr("작업 로그")}</h4>
+        {content && <NodeTooltip trigger={<button type="button" className="workrail-control workrail-log-copy" aria-label={tr("진단 복사")}
+          onClick={event => copy(event.currentTarget)}><Copy aria-hidden="true" size={15} /></button>}>{tr("진단 복사")}</NodeTooltip>}
+        <IconButton tooltip icon="close" label={tr("작업 로그 닫기")} data-log-toggle onClick={toggle} />
       </header>
       {failure && <p role="alert">{failure.message}</p>}
       {path && !!lines?.length && <p className="workrail-muted">{path}</p>}
@@ -108,7 +108,7 @@ function OperationLog({ node, open, onToggle }: { node: NodeManagement; open: bo
         event.clipboardData.setData('text/plain', window.getSelection()?.toString() ?? '')
       }}>{content}</pre>}
       {feedback && <span role="status">{feedback}</span>}
-    </section> : <button type="button" className="workrail-link" aria-expanded={false} data-log-toggle onClick={toggle}>작업 로그 보기</button>}
+    </section> : <button type="button" className="workrail-link" aria-expanded={false} data-log-toggle onClick={toggle}>{tr("작업 로그 보기")}</button>}
   </div>
 }
 
@@ -130,7 +130,7 @@ export function NodeOperationStatus({ node, showLogs = false, stackedProgress = 
     {progress && <div className="workrail-operation-progress">
       <p role="status">{stacked ? <>{stacked.name}<br />{stacked.description}</> : progress}</p>
       {canCancel && <button type="button" className="workrail-control" disabled={node.cancelPending}
-        onClick={() => void node.cancelOperation()}>작업 취소</button>}
+        onClick={() => void node.cancelOperation()}>{tr("작업 취소")}</button>}
     </div>}
     {alerts.map(message => <p key={message} className="workrail-message" role="alert">{message}</p>)}
     {hasLog && <OperationLog key={environmentId + (logId ?? '')} node={node} open={open}
@@ -139,7 +139,7 @@ export function NodeOperationStatus({ node, showLogs = false, stackedProgress = 
 }
 
 export function NodeOperationOverlay({ node, overlayRef }: { node: NodeManagement; overlayRef?: Ref<HTMLDivElement> }) {
-  return <div className="workrail-node-overlay" ref={overlayRef} tabIndex={-1} role="group" aria-label="Node 작업 진행">
+  return <div className="workrail-node-overlay" ref={overlayRef} tabIndex={-1} role="group" aria-label={tr("Node 작업 진행")}>
     <div className="workrail-node-overlay-content">
       <span className="workrail-node-spinner" aria-hidden="true" />
       <NodeOperationStatus node={node} stackedProgress showLogs />

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useLayoutEffect, useRef} from 'react'
 import './command-menu.css'
 
@@ -16,7 +17,7 @@ export function CommandMenu({menu, dismiss}: {menu: CommandMenuState; dismiss: (
     doc.addEventListener('pointerdown', outside)
     return () => doc.removeEventListener('pointerdown', outside)
   }, [menu])
-  return <div className="workrail-command-menu" role="menu" aria-label={menu.label ?? '작업 메뉴'} ref={ref}
+  return <div className="workrail-command-menu" role="menu" aria-label={menu.label ?? tr("작업 메뉴")} ref={ref}
     onBlur={e => {if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) dismiss()}}
     onKeyDown={e => {
       const buttons = [...e.currentTarget.querySelectorAll('button')]

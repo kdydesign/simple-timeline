@@ -91,3 +91,17 @@ it('marks a staged designation as unsaved until cancelled or confirmed by the se
  rerender(<UpdateDistribution updates={view({...state,publisher:{...defaultPublisher,deviceId:dev.id,name:dev.name,address:dev.ip,isPublisher:false}})} sharing={sharing} onDirty={guard}/>)
  expect(guard).toHaveBeenLastCalledWith(false)
 })
+it('shows the active or retained version and candidate size for each operating system',()=>{
+ const updates=view({...state,host:{...state.host,targets:[
+  {target:'win32-x64',current:'1.9.0',published:'1.9.0',candidate:null,candidateBytes:0},
+  {target:'darwin-arm64',current:'1.8.9',published:null,candidate:'1.9.0',candidateBytes:2*1024*1024},
+ ]}})
+ render(<UpdateDistribution updates={updates}/>)
+ const summary=screen.getByLabelText('업데이트 배포 현황')
+ const win=within(summary).getByText('Windows x64').nextElementSibling!
+ const mac=within(summary).getByText('macOS arm64').nextElementSibling!
+ expect(win).toHaveTextContent('1.9.0')
+ expect(mac).toHaveTextContent('1.8.9')
+ expect(mac).toHaveTextContent('1.9.0')
+ expect(mac).toHaveTextContent('2.0 MB')
+})

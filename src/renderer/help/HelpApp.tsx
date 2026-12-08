@@ -1,17 +1,22 @@
+import {getLocale, tr} from '../../shared/locale'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {helpArticles,planrailHelpGroups,searchHelp} from '../../shared/help-content'
+import {localizedHelpArticles} from './localized-content'
+import {planrailHelpGroups,searchHelp} from '../../shared/help-content'
 import {helpSectionIds,helpSectionLabels,initialHelpTopic,validHelpReading,validLegacyHelpReading,type HelpApi,type HelpReadingState,type HelpSection,type HelpTopicId} from '../../shared/help'
 import {Icon} from '../components/Icon'
 import {AnnotatedImage,ImageViewer} from './ImageViewer'
 import {HelpStepExample} from './HelpStepExample'
 
-const articlesById=new Map(helpArticles.map(article=>[article.id,article]))
 function defaultReading(section:HelpSection):HelpReadingState {
  return {section,topicId:initialHelpTopic('personal',section),query:'',scrollTop:0}
 }
 
 const images=import.meta.glob<string>('./images/*.png',{eager:true,query:'?url',import:'default'})
 export function HelpApp({api}:{api:HelpApi}) {
+ const locale=getLocale()
+ const articles=useMemo(()=>localizedHelpArticles(locale,/Mac/i.test(navigator.platform)),[locale])
+ const articlesById=useMemo(()=>new Map(articles.map(article=>[article.id,article])),[articles])
+ useEffect(()=>{document.title=tr('WorkRail 도움말')},[locale])
  const [openId,setOpenId]=useState(0);const loadGeneration=useRef(0)
  const [reading,setReading]=useState<HelpReadingState>(),[version,setVersion]=useState(''),[failed,setFailed]=useState(false)
  const [maximized,setMaximized]=useState(false),[toc,setToc]=useState(true),[zoom,setZoom]=useState(false),[brokenImage,setBrokenImage]=useState(false)
@@ -102,34 +107,34 @@ export function HelpApp({api}:{api:HelpApi}) {
  }
  useEffect(()=>{const resize=()=>void api.command('state').then(r=>{if(r.ok)setMaximized(!!r.maximized)});window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[api])
  const query=reading?.query.trim()??''
- const results=useMemo(()=>searchHelp(query),[query])
+ const results=useMemo(()=>searchHelp(query,articles),[query,articles])
  const querying=!!query
  const items=querying?results:results.filter(r=>r.article.menu===reading?.section)
- const resultButton=(r:typeof results[number])=><button key={r.article.id} aria-current={reading?.topicId===r.article.id?'page':undefined} onClick={()=>select(r.article.id)}><span>{r.article.title}</span>{querying&&<small>{helpSectionLabels[r.article.menu]} · {r.excerpt}</small>}</button>
+ const resultButton=(r:typeof results[number])=><button key={r.article.id} aria-current={reading?.topicId===r.article.id?'page':undefined} onClick={()=>select(r.article.id)}><span>{r.article.title}</span>{querying&&<small>{tr(helpSectionLabels[r.article.menu])} · {r.excerpt}</small>}</button>
  return <div className="help-app">
-  <header className="help-titlebar"><strong>WorkRail 도움말</strong><div className="help-window-controls"><button aria-label="최소화" onClick={()=>void control('minimize')}><Icon name="minimize"/></button><button aria-label={maximized?'이전 크기로 복원':'최대화'} onClick={()=>void control('toggle-maximize')}><Icon name={maximized?'restore':'maximize'}/></button><button className="help-icon-close" aria-label="도움말 닫기" onClick={()=>void control('close')}><Icon name="close"/></button></div></header>
-  {failed?<div className="help-failure"><p role="alert">도움말을 준비하지 못했습니다. 주 창은 계속 사용할 수 있습니다.</p><button onClick={load}>다시 시도</button></div>:!reading||!article?<p role="status">도움말을 준비하고 있습니다.</p>:<>
-   <div className="help-toolbar help-menu-toolbar"><button aria-label={toc?'목차 접기':'목차 펼치기'} aria-expanded={toc} onClick={()=>setToc(!toc)}><Icon name="gantt"/>{toc?'목차 접기':'목차 펼치기'}</button><nav className="help-menus" aria-label="도움말 메뉴">
-    {helpSectionIds.map(section=><button key={section} aria-pressed={section===reading.section} onClick={()=>navigate(section)}>{helpSectionLabels[section]}</button>)}
+  <header className="help-titlebar"><strong>{tr('WorkRail 도움말')}</strong><div className="help-window-controls"><button aria-label={tr('최소화')} onClick={()=>void control('minimize')}><Icon name="minimize"/></button><button aria-label={maximized?tr('이전 크기로 복원'):tr('최대화')} onClick={()=>void control('toggle-maximize')}><Icon name={maximized?'restore':'maximize'}/></button><button className="help-icon-close" aria-label={tr('도움말 닫기')} onClick={()=>void control('close')}><Icon name="close"/></button></div></header>
+  {failed?<div className="help-failure"><p role="alert">{tr('도움말을 준비하지 못했습니다. 주 창은 계속 사용할 수 있습니다.')}</p><button onClick={load}>{tr('다시 시도')}</button></div>:!reading||!article?<p role="status">{tr('도움말을 준비하고 있습니다.')}</p>:<>
+   <div className="help-toolbar help-menu-toolbar"><button aria-label={toc?tr('목차 접기'):tr('목차 펼치기')} aria-expanded={toc} onClick={()=>setToc(!toc)}><Icon name="gantt"/>{toc?tr('목차 접기'):tr('목차 펼치기')}</button><nav className="help-menus" aria-label={tr('도움말 메뉴')}>
+    {helpSectionIds.map(section=><button key={section} aria-pressed={section===reading.section} onClick={()=>navigate(section)}>{tr(helpSectionLabels[section])}</button>)}
    </nav></div>
    <div className={`help-layout ${toc?'':'help-toc-hidden'}`}>
-    {toc&&<aside ref={sidebar}><label htmlFor="help-search">도움말 검색</label><input ref={search} id="help-search" type="search" maxLength={200} placeholder="예: 승인, 업데이트" value={reading.query} onChange={e=>searchFor(e.target.value)}/>{reading.query&&<button className="help-clear" onClick={()=>{searchFor('');search.current?.focus()}}>검색 지우기</button>}
-    <nav aria-label="도움말 목차">
-     <h2>{querying?'전체 검색 결과':helpSectionLabels[reading.section]+' 기능'}</h2>
-     {items.length===0?<p role="status">검색 결과가 없습니다. 다른 검색어를 입력하세요.</p>:reading.section==='planrail'&&!querying?planrailHelpGroups.map(group=>{
+    {toc&&<aside ref={sidebar}><label htmlFor="help-search">{tr('도움말 검색')}</label><input ref={search} id="help-search" type="search" maxLength={200} placeholder={tr('예: 승인, 업데이트')} value={reading.query} onChange={e=>searchFor(e.target.value)}/>{reading.query&&<button className="help-clear" onClick={()=>{searchFor('');search.current?.focus()}}>{tr('검색 지우기')}</button>}
+    <nav aria-label={tr('도움말 목차')}>
+     <h2>{querying?tr('전체 검색 결과'):tr('{0} 기능',tr(helpSectionLabels[reading.section]))}</h2>
+     {items.length===0?<p role="status">{tr('검색 결과가 없습니다. 다른 검색어를 입력하세요.')}</p>:reading.section==='planrail'&&!querying?planrailHelpGroups.map(group=>{
       const topics=items.filter(r=>r.article.section===group)
-      return topics.length>0&&<div key={group} className="help-toc-group"><h3>{group}</h3>{topics.map(resultButton)}</div>
+      return topics.length>0&&<div key={group} className="help-toc-group"><h3>{tr(group)}</h3>{topics.map(resultButton)}</div>
      }):items.map(resultButton)}
-    </nav><p className="help-role-note">모든 역할의 설명을 볼 수 있습니다.<br/>이 창은 설정을 변경하지 않습니다.</p></aside>}
+    </nav><p className="help-role-note">{tr('모든 역할의 설명을 볼 수 있습니다.')}<br/>{tr('이 창은 설정을 변경하지 않습니다.')}</p></aside>}
     <main ref={content} tabIndex={-1} onScroll={e=>{const previous=pendingReading.current;const scrollTop=e.currentTarget.scrollTop;if(previous&&previous.scrollTop!==scrollTop)save({...previous,scrollTop})}}>
-     <p className="help-breadcrumb">{helpSectionLabels[article.menu]}{article.menu==='planrail'&&` · ${article.section}`}</p><h1>{article.title}</h1><p className="help-intro">{article.intro}</p>
-     {article.id==='getting-started'&&<figure className="help-flow"><figcaption>공유 관계</figcaption><div><span>호스트 PC<br/><strong>공유 원본 관리</strong></span><span aria-label="승인된 PC에 전달">→</span><span>승인된 멤버 PC<br/><strong>허용된 자료 조회</strong></span></div><p>각 PC의 개인 자료와 자기 일정 알림은 따로 유지됩니다.</p></figure>}
-     {article.image&&<figure className="help-figure" style={{maxWidth:article.image.width??720}}>{brokenImage?<p role="status">이미지를 불러오지 못했습니다. {article.image.alt} 아래 번호 설명으로 확인하세요.</p>:<button ref={imageButton} className="help-image-button" aria-label={`화면 확대: ${article.image.alt}`} onClick={()=>setZoom(true)}><AnnotatedImage image={article.image} src={images[`./images/${article.image.file}`]??''} onError={()=>setBrokenImage(true)}/></button>}<figcaption>{article.image.caption} {!brokenImage&&<span>클릭하여 확대</span>}</figcaption></figure>}
+     <p className="help-breadcrumb">{tr(helpSectionLabels[article.menu])}{article.menu==='planrail'&&` · ${tr(article.section)}`}</p><h1>{article.title}</h1><p className="help-intro">{article.intro}</p>
+     {article.id==='getting-started'&&<figure className="help-flow"><figcaption>{tr('공유 관계')}</figcaption><div><span>{tr('호스트 PC')}<br/><strong>{tr('공유 원본 관리')}</strong></span><span aria-label={tr('승인된 PC에 전달')}>→</span><span>{tr('승인된 멤버 PC')}<br/><strong>{tr('허용된 자료 조회')}</strong></span></div><p>{tr('각 PC의 개인 자료와 자기 일정 알림은 따로 유지됩니다.')}</p></figure>}
+     {article.image&&<figure className="help-figure" style={{maxWidth:article.image.width??720}}>{brokenImage?<p role="status">{tr('이미지를 불러오지 못했습니다.')} {article.image.alt} {tr('아래 번호 설명으로 확인하세요.')}</p>:<button ref={imageButton} className="help-image-button" aria-label={tr('화면 확대: {0}',article.image.alt)} onClick={()=>setZoom(true)}><AnnotatedImage image={article.image} src={images[`./images/${article.image.file}`]??''} onError={()=>setBrokenImage(true)}/></button>}<figcaption>{article.image.caption} {!brokenImage&&<span>{tr('클릭하여 확대')}</span>}</figcaption></figure>}
      <ol className="help-steps">{article.steps.map((step,i)=><li key={i}><span className="help-step-number" aria-hidden="true">{i+1}</span><div><h2>{step.title}</h2><p>{step.text}</p><HelpStepExample step={step}/></div></li>)}</ol>
      {article.note&&<p className="help-note">{article.note}</p>}
-     <section className="help-related"><h2>함께 보기</h2>{article.related.map(id=><button key={id} onClick={()=>select(id)}>{articlesById.get(id)!.title}</button>)}</section>
+     <section className="help-related"><h2>{tr('함께 보기')}</h2>{article.related.map(id=><button key={id} onClick={()=>select(id)}>{articlesById.get(id)!.title}</button>)}</section>
     </main>
-   </div><footer>오프라인 도움말 {version&&<span>WorkRail {version}</span>}</footer>
+   </div><footer>{tr('오프라인 도움말')} {version&&<span>WorkRail {version}</span>}</footer>
    {zoom&&article.image&&<ImageViewer image={article.image} src={images[`./images/${article.image.file}`]??''} onClose={()=>{setZoom(false);requestAnimationFrame(()=>imageButton.current?.focus())}}/>}
   </>}
  </div>

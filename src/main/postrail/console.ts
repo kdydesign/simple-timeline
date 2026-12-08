@@ -1,3 +1,5 @@
+import {tr} from '../../shared/locale'
+import {postRailDiagnostic} from '../../shared/postrail-display'
 import type {PrConsoleLine, PrSendError} from '../../shared/postrail-console'
 import type {PrMethod} from '../../shared/postrail'
 
@@ -30,7 +32,7 @@ export class PostRailConsole {
     const {requestId, environmentId, requestName, environmentName, method} = context
     const time = new Date().toTimeString().slice(0, 8)
     const text = [time, options.error ? 'ERROR' : 'INFO', label(requestName), label(environmentName), method,
-      options.iteration && options.iteration + '회차', message,
+      options.iteration && tr('{0}회차', options.iteration), postRailDiagnostic(message),
       options.durationMs !== undefined && options.durationMs + 'ms'].filter(Boolean).join(' · ')
     this.append(text, !!options.error)
     if (options.error && options.source) this.appendSource(options.source)
@@ -65,7 +67,7 @@ export class PostRailConsole {
       if (count < limit-2) this.append(text.slice(start),true)
       else truncated = true
     }
-    if (truncated) this.append(omitted,true)
+    if (truncated) this.append(tr(omitted),true)
   }
 
   since(after: number): PrConsoleLine[] {

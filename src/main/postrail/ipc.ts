@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {randomUUID} from 'node:crypto'
 import {draftProblems, type PrDraftProblem} from '../../shared/postrail-console'
 import {dialog, ipcMain, safeStorage, session, type BrowserWindow, type IpcMainInvokeEvent} from 'electron'
@@ -100,8 +101,8 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
     approval = prompt
     try {
       const choice = await dialog.showMessageBox(window, {
-        type:'warning', title:'PostRail 평문 연결', message:'다음 HTTP 주소로 평문 전송하시겠습니까?',
-        detail:addresses.join('\n'), buttons:['취소','보내기'], cancelId:0, defaultId:0,
+        type:'warning', title:tr('PostRail 평문 연결'), message:tr('다음 HTTP 주소로 평문 전송하시겠습니까?'),
+        detail:addresses.join('\n'), buttons:[tr('취소'),tr('보내기')], cancelId:0, defaultId:0,
         noLink:true, signal:prompt.signal,
       }).catch(() => {
         if (prompt.signal.aborted) return {response:0}
@@ -170,7 +171,7 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
         case 'chooseFile': {
           const [id,retainedIds=[]] = args
           if (args.length <= 2 && typeof id === 'string' && Array.isArray(retainedIds) && retainedIds.every(ref=>typeof ref==='string')) {
-            const choice=await dialog.showOpenDialog(window,{title:'PostRail 첨부 파일 선택',properties:['openFile']})
+            const choice=await dialog.showOpenDialog(window,{title:tr('PostRail 첨부 파일 선택'),properties:['openFile']})
             checkOpen(event,true)
             if (choice.canceled || !choice.filePaths.length) return null
             return getStore().selectFile(id,choice.filePaths[0],retainedIds)

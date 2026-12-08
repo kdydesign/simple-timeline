@@ -19,7 +19,7 @@ public sealed class PlanrailPageAdvance {
  public void Consume(string token){consumed.Add(token);}
  public static bool Acknowledgement(bool modal,bool direct,bool push,bool visible,bool enabled,string text){
   string caption=(text??"").Replace("&","").Trim();
-  return modal&&direct&&push&&visible&&enabled&&(String.Equals(caption,"OK",StringComparison.OrdinalIgnoreCase)||caption=="확인");
+  return modal&&direct&&push&&visible&&enabled&&(String.Equals(caption,"OK",StringComparison.OrdinalIgnoreCase)||caption=="확인"||caption=="确定");
  }
 }
 public static class PlanrailInstallerUI {
@@ -115,7 +115,7 @@ try {
   $pids=Update-OwnedProcesses
   foreach($window in [PlanrailInstallerUI]::Windows([int[]]$pids)) {
    $children=[PlanrailInstallerUI]::Children($window)
-   $checkbox=@($children|Where-Object {[PlanrailInstallerUI]::Text($_) -in @('Windows 로그인 시 Planrail 자동 실행','Windows 로그인 시 WorkRail 자동 실행')})
+   $checkbox=@($children|Where-Object {[PlanrailInstallerUI]::Text($_) -in @('Windows 로그인 시 Planrail 자동 실행','Windows 로그인 시 WorkRail 자동 실행','Open WorkRail when I sign in to Windows','Windows へのログイン時に WorkRail を起動する','登录 Windows 时自动启动 WorkRail')})
    if($checkbox.Count -gt 0){
     if(-not $visited){$initial=[PlanrailInstallerUI]::SendMessage($checkbox[0],0xF0,[IntPtr]::Zero,[IntPtr]::Zero).ToInt64() -eq 1;$visited=$true}
     if($Startup -ne 'Keep'){$value=if($Startup -eq 'On'){1}else{0};[void][PlanrailInstallerUI]::SendMessage($checkbox[0],0xF1,[IntPtr]$value,[IntPtr]::Zero)}
@@ -140,11 +140,11 @@ try {
     }
     $next=[PlanrailInstallerUI]::GetDlgItem($window,1);$pageToken='page:'+$pages[0].ToInt64()
    }
-   $mayAdvance=$modal -or $visited -or [PlanrailInstallerUI]::Text($next).Trim() -ne '설치'
-   if($next -ne [IntPtr]::Zero -and [PlanrailInstallerUI]::Text($next) -eq '마침'){
-    # Pinned MUI Finish.nsh creates a nested nsDialogs1044 checkbox dynamically.
-    # Korean.nsh defines its caption as '<name> 실행하기(&R)'; no fixed child id.
-    $run=@($children|Where-Object {[PlanrailInstallerUI]::IsCheckbox($_) -and [PlanrailInstallerUI]::Text($_).Contains('실행하기')})
+   $caption=([PlanrailInstallerUI]::Text($next) -replace '\(&.\)|&','').Trim()
+   $mayAdvance=$modal -or $visited -or $caption -notin @('Install','설치','インストール','安装')
+   if($next -ne [IntPtr]::Zero -and $caption -in @('Finish','마침','完了','完成')){
+    # MUI dynamically creates the launch checkbox on its finish page.
+    $run=@($children|Where-Object {[PlanrailInstallerUI]::IsCheckbox($_) -and [PlanrailInstallerUI]::Text($_) -match 'WorkRail|Planrail|Simple Timeline'})
     if($run.Count -eq 0){
      # Finish caption can change before the inner page controls finish creation.
      $mayAdvance=$false;$lastAction='finish waiting for run checkbox; controls='+(@($children|ForEach-Object {[PlanrailInstallerUI]::Text($_)}) -join '|')

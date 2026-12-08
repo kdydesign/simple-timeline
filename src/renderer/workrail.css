@@ -92,6 +92,13 @@
   white-space: nowrap;
 }
 
+.workrail-home :is(.workrail-control, .workrail-widget-open) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workrail-home .workrail-control svg { flex: none; }
+
 .workrail-control:hover:enabled {
   background-color: var(--hover);
 }
@@ -765,9 +772,9 @@
   .workrail-node-grid { grid-template-columns: minmax(0, 1fr) minmax(165px, 24%); }
 }
 
-@media (max-width: 620px) {
-  .workrail-home-grid { grid-template-columns: minmax(0, 1fr); }
-  .workrail-home-grid > .workrail-surface { min-height: 0; }
+@media (max-width: 710px) {
+  .workrail-dock { gap: 4px; }
+  .workrail-dock .workrail-control { min-width: 0; padding-inline: 8px; gap: 6px; }
   .workrail-node-table :is(th, td) { padding-inline: 5px; }
   .workrail-node-lists { flex: none; }
   .workrail-node-grid { display: flex; flex-direction: column; flex: none; gap: 14px; }
@@ -776,6 +783,11 @@
   .workrail-node-installed { height: 260px; }
   .workrail-node-current { grid-template-columns: auto minmax(0, 1fr); }
   .workrail-current-actions { grid-column: 1 / -1; width: 100%; margin-inline-start: 0; justify-content: space-between; }
+}
+
+@media (max-width: 620px) {
+  .workrail-home-grid { grid-template-columns: minmax(0, 1fr); }
+  .workrail-home-grid > .workrail-surface { min-height: 0; }
   .workrail-dock .workrail-control { min-width: 0; padding-inline: 9px; }
 }
 
@@ -791,3 +803,8 @@
 
 /* Local date portals keep editor focus ownership while crossing the toolbar. */
 .workrail-plan .editor:has(.date-popover) { z-index: 30; }
+
+.settings-language { display: grid; gap: .7rem; justify-items: start; padding: .5rem; }
+.settings-language label { font-weight: 600; }
+.settings-language p { margin: 0; }
+.settings-language select { color: inherit; background: var(--panel, #242729); border: 1px solid var(--border, #62676b); border-radius: 5px; padding: .5rem; width: min(100%, 20rem); color-scheme: dark; }

@@ -1,3 +1,4 @@
+import {formatBusinessDate, getLocale, tr} from '../../shared/locale'
 import {
   useMemo,
   useId,
@@ -117,7 +118,7 @@ export function GanttView({
           height: 40,
         })),
       ]),
-    [index, collapsed],
+    [index, collapsed, getLocale()],
   );
   const prefix = useMemo(() => {
     const a = [0];
@@ -353,11 +354,11 @@ export function GanttView({
         setHoveredDate(ordinal !== null && ordinal >= start && ordinal < start + days ? ordinal : null);
       }}
       onPointerLeave={() => setHoveredDate(null)}
-      aria-label="간트" hidden={!active}>
-      {drag.preview && <div className="drag-preview" role="status">{drag.preview.startDate} — {drag.preview.endDate} · 놓아서 저장 · Esc 취소</div>}
+      aria-label={tr("간트")} hidden={!active}>
+      {drag.preview && <div className="drag-preview" role="status">{formatBusinessDate(drag.preview.startDate)} — {formatBusinessDate(drag.preview.endDate)} {tr("· 놓아서 저장 · Esc 취소")}</div>}
       <div className="view-heading" hidden={hideEmptyChrome}>
         <div>
-          <h2>전체 일정</h2>
+          <h2>{tr("전체 일정")}</h2>
           <p data-range>
             {range.start} — {range.end}
           </p>
@@ -366,16 +367,11 @@ export function GanttView({
       </div>
       {!hideEmptyChrome&&holidayNotice&&<p className="holiday-notice" role="status">{holidayNotice}</p>}
       {outside && !hideEmptyChrome && (
-        <p className="range-notice" role="status">
-          선택 월은 전체 일정 범위 밖입니다
-        </p>
+        <p className="range-notice" role="status">{tr("선택 월은 전체 일정 범위 밖입니다")}</p>
       )}
-      <p id="gantt-help" className="sr-only">
-        가로 이동: 좌우 하루, PageUp/PageDown 한 화면, Home/End 처음과 끝. 이름
-        버튼에서 위아래 키로 모든 행 이동.
-      </p>
+      <p id="gantt-help" className="sr-only">{tr("가로 이동: 좌우 하루, PageUp/PageDown 한 화면, Home/End 처음과 끝. 이름 버튼에서 위아래 키로 모든 행 이동.")}</p>
       <div className="gantt-heading" hidden={hideEmptyChrome} style={{paddingRight:size.gutter}}>
-        <div className="gantt-name-heading">프로젝트 / 일정</div>
+        <div className="gantt-name-heading">{tr("프로젝트 / 일정")}</div>
         <div className="gantt-date-heading" ref={dateArea}>
           {months
             .filter((m) => m.left < size.width && m.left + m.width > 0)
@@ -397,7 +393,7 @@ export function GanttView({
             <HolidayDateTooltip key={d.date} date={d.date} calendar={holidays} sources={holidaySources}><button
               disabled={disabled}
               tabIndex={d.i*P-x >= 0 && (d.i+1)*P-x <= size.width ? 0 : -1}
-              aria-label={`${d.date} 일정 추가`}
+              aria-label={tr("{0} 일정 추가", d.date)}
               aria-description={namedHoliday(d.date,holidays)?.name}
               onClick={() => onAddDate?.(d.date)}
               aria-pressed={d.date === selectedDate}
@@ -419,7 +415,7 @@ export function GanttView({
         ref={scroller}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       >
-        {!rows.length && <div className="empty"><h3>프로젝트를 추가해 일정을 관리하세요</h3></div>}
+        {!rows.length && <div className="empty"><h3>{tr("프로젝트를 추가해 일정을 관리하세요")}</h3></div>}
         <div className="gantt-spacer" style={{ height: Math.max(size.height, prefix.at(-1)!) }}>
           {[...visible]
             .sort((a, b) => a - b)
@@ -449,7 +445,7 @@ export function GanttView({
                   style={{ top: prefix[i], height: r.height }}
                 >
                   <div className="gantt-name">
-                    {!s && <button className="collapse-project" aria-label={`${r.label} ${collapsed.includes(r.project.id) ? "펼치기" : "접기"}`}
+                    {!s && <button className="collapse-project" aria-label={`${r.label} ${collapsed.includes(r.project.id) ? tr("펼치기") : tr("접기")}`}
                       aria-expanded={!collapsed.includes(r.project.id)} onClick={() => onToggleProject?.(r.project.id)}>{collapsed.includes(r.project.id) ? "▸" : "▾"}</button>}
                     <span
                       className="color-dot"
@@ -460,7 +456,7 @@ export function GanttView({
                         className="text-button"
                         data-focus={r.key}
                         disabled={disabled}
-                        aria-label={`${r.label} 편집`}
+                        aria-label={tr("{0} 편집", r.label)}
                         onKeyDown={(e) => {
                           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                             e.preventDefault();
@@ -483,13 +479,13 @@ export function GanttView({
                       >
                         {r.label}
                       </button>
-                      {!s&&r.project.sharing&&<span className="sharing-badge" aria-label={r.project.sharing==='member'?'공유 · 조회 전용':'공유'}>공유</span>}
-                      {s&&(s.reminder?.start||s.reminder?.end)&&onReminder&&<IconButton icon="bell" data-focus={`reminder:${s.id}`} className="reminder-shortcut" label={`${r.label} 알림 설정`} disabled={disabled} onClick={e=>onReminder(s,e.currentTarget)}/>}
+                      {!s&&r.project.sharing&&<span className="sharing-badge" aria-label={r.project.sharing==='member'?tr("공유 · 조회 전용"):tr("공유")}>{tr("공유")}</span>}
+                      {s&&(s.reminder?.start||s.reminder?.end)&&onReminder&&<IconButton icon="bell" data-focus={`reminder:${s.id}`} className="reminder-shortcut" label={tr("{0} 알림 설정", r.label)} disabled={disabled} onClick={e=>onReminder(s,e.currentTarget)}/>}
                       </div>
-                      {s ? <small>{s.startDate} — {s.endDate}</small> : (
+                      {s ? <small>{formatBusinessDate(s.startDate)} — {formatBusinessDate(s.endDate)}</small> : (
                         <small className="project-meta">
 
-                          {!index.byProject.get(r.project.id)?.length && <span className="empty-row">일정 없음</span>}
+                          {!index.byProject.get(r.project.id)?.length && <span className="empty-row">{tr("일정 없음")}</span>}
                         </small>
                       )}
                     </div>
@@ -497,7 +493,7 @@ export function GanttView({
                       <button
                         className="row-add"
                         data-focus={`add:${r.project.id}`}
-                        aria-label="일정 추가"
+                        aria-label={tr("일정 추가")}
                         disabled={disabled||r.project.sharing==='member'}
                         onClick={() => onAddSchedule(r.project)}
                       >

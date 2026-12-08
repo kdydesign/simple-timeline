@@ -31,7 +31,8 @@
   top: 0;
   z-index: 1;
   align-items: center;
-  height: 32px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
   color: var(--muted);
   background: var(--surface);
   font-size: 12px;
@@ -59,7 +60,7 @@
   .device-editor-identity > :first-child { grid-column: 1 / -1; }
   .device-service-grid { --service-columns: minmax(0, 1fr) minmax(0, 1fr) 37px 32px; scroll-padding-top: 44px; }
   .device-service-headings, .device-service-row { gap: 5px; padding-inline: 6px; }
-  .device-service-headings { height: 44px; row-gap: 0; padding-block: 3px; font-size: 11px; }
+  .device-service-headings { min-height: 44px; row-gap: 0; padding-block: 3px; font-size: 11px; }
   .device-service-headings span:nth-child(3), .device-service-target { grid-column: 1 / 3; grid-row: 2; }
   .device-service-headings span:nth-child(4), .device-service-alert { grid-column: 3; grid-row: 1 / 3; align-self: center; }
   .device-service-headings span:nth-child(5), .device-service-remove { grid-column: 4; grid-row: 1 / 3; align-self: center; }

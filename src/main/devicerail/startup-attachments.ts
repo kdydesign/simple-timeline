@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import type {RailDevice} from '../../shared/device-rail'
 import type {TermRailStartupRef} from '../../shared/termrail-ssh'
 import type {StagedStartupFile, TermRailStartupFiles} from '../termrail/startup-files'
@@ -5,7 +6,7 @@ import {DeviceInputError} from './store'
 
 interface Draft {deviceId:string; macroId:string; busy:boolean; file?:StagedStartupFile}
 
-function unavailable() {return new DeviceInputError('시작 파일을 다시 선택하세요.')}
+function unavailable() {return new DeviceInputError(tr("시작 파일을 다시 선택하세요."))}
 
 export class DeviceStartupAttachments {
   private readonly drafts = new Map<string,Draft>()
@@ -27,7 +28,7 @@ export class DeviceStartupAttachments {
       draft.file?.encrypted.fill(0)
       draft.file = file
       return file.name
-    } catch (error) {throw new DeviceInputError(error instanceof Error ? error.message : '시작 파일을 선택할 수 없습니다.')}
+    } catch (error) {throw new DeviceInputError(error instanceof Error ? error.message : tr("시작 파일을 선택할 수 없습니다."))}
     finally {
       draft.busy = false
       if (!draft.file && this.drafts.get(editorId) === draft) this.finish(editorId)

@@ -8,11 +8,6 @@ files:
   - resources/icon.ico
   - resources/licenses/**/*
   - package.json
-extraResources:
-  - from: resources/icon.ico
-    to: ${env.ST_SHELL_ICON_NAME}
-  - from: resources/windows/login-startup.ps1
-    to: windows/login-startup.ps1
 asar: true
 asarUnpack:
   - node_modules/better-sqlite3/**/*.node
@@ -23,6 +18,11 @@ publish:
   url: http://127.0.0.1:9/planrail-feed-disabled/
 artifactName: WorkRail-${version}-win-${arch}-${env.ST_SOURCE_SHA}.${ext}
 win:
+  extraResources:
+    - from: resources/icon.ico
+      to: ${env.ST_SHELL_ICON_NAME}
+    - from: resources/windows/login-startup.ps1
+      to: windows/login-startup.ps1
   icon: resources/icon.ico
   target:
     - target: nsis
@@ -37,10 +37,38 @@ nsis:
   include: scripts/release/installer.nsh
   perMachine: false
   allowElevation: false
-  installerLanguages: [ko_KR]
-  language: "1042"
+  installerLanguages: [en_US, ko_KR, ja_JP, zh_CN]
+  displayLanguageSelector: false
+  language: "1033"
   deleteAppDataOnUninstall: false
   packElevateHelper: false
   runAfterFinish: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+
+mac:
+  files:
+    - '!node_modules/better-sqlite3/prebuilds/!(darwin-arm64).node'
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  artifactName: WorkRail-${version}-mac-${arch}-${env.ST_SOURCE_SHA}.${ext}
+  icon: docs/design/assets/workrail-icon-2026-11-28/WorkRail-mint-glass.png
+  category: public.app-category.productivity
+  minimumSystemVersion: "13.0"
+  hardenedRuntime: true
+  entitlements: resources/macos/entitlements.plist
+  entitlementsInherit: resources/macos/entitlements.plist
+  extraFiles:
+    - from: resources/macos/locales
+      to: Resources
+  extendInfo:
+    NSAppTransportSecurity:
+      NSAllowsLocalNetworking: true
+    CFBundleDevelopmentRegion: en
+    CFBundleLocalizations: [en, ko, ja, zh-Hans]
+    NSLocalNetworkUsageDescription: WorkRail connects to your team and devices on the local network.
+dmg:
+  writeUpdateInfo: false

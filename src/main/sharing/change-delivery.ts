@@ -1,7 +1,9 @@
+import {presentChangeNotice} from './present-change-notice'
 import type {ChangeInbox} from '../db/sharing/change-inbox'
 import type {ChangeNotice} from '../../shared/change-notifications'
 import type {ReminderSender} from '../reminders/engine'
 interface Options {
+ scheduleName?:(id:string)=>string|undefined
  inbox:ChangeInbox;send:ReminderSender;generation:()=>number;authorized:(notice:ChangeNotice)=>boolean
  onClick:(notice:ChangeNotice)=>void;onChange:()=>void
 }
@@ -37,7 +39,7 @@ export function createChangeDelivery(o:Options){
       try{o.inbox.finish(notice.id,'failed',notice)}catch{storageError=true}
       changed()
      }
-     try{state=await o.send({title:notice.title,body:notice.body},()=>{
+     try{state=await o.send(presentChangeNotice(notice,o.scheduleName),()=>{
       if(active())o.onClick(notice)
      },failure)}catch{/* A thrown sender cannot prove that the OS did not receive it. */}
      if(stopped)return // The DB may be closed after dispose.

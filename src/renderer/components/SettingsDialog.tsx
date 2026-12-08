@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {useRef, type ReactNode, type RefObject} from 'react'
 import type {SharingApi, SharingState} from '../../shared/sharing'
 import type {ApiError, Result} from '../../shared/types'
@@ -39,12 +40,12 @@ export function SettingsDialog<T extends string>({title,description,panel,tabs,t
    event.preventDefault()
    const original=returnTarget.current
    const usable=(el:HTMLElement)=>el.isConnected&&!el.closest('[inert],[hidden]')&&!el.matches(':disabled')
-   const fallback=()=>[...document.querySelectorAll<HTMLElement>('#editor-name,[aria-label="편집 닫기"],[data-focus="project-add"]')].find(usable)
+   const fallback=()=>[...document.querySelectorAll<HTMLElement>('#editor-name,[data-editor-close],[data-focus="project-add"]')].find(usable)
    restoreFocus(original&&original.tabIndex>=0&&usable(original)?original:fallback())
   }}>
   <div className="editor-title"><AlertDialogTitle>{title}</AlertDialogTitle><div className="settings-title-controls">
-   {onHelp&&<IconButton icon="help" tooltip label="설정 도움말" aria-keyshortcuts="F1" onClick={onHelp}/>}
-   <IconButton icon="close" disabled={closeDisabled} label="설정 닫기" onClick={onClose}/>
+   {onHelp&&<IconButton icon="help" tooltip label={tr('설정 도움말')} aria-keyshortcuts="F1" onClick={onHelp}/>}
+   <IconButton icon="close" disabled={closeDisabled} label={tr('설정 닫기')} onClick={onClose}/>
   </div></div>
   <AlertDialogDescription className="sharing-settings-description">{description}</AlertDialogDescription>
   <div className="settings-tabs" role="tablist" aria-label={title}>

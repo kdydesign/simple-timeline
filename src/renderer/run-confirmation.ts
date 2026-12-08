@@ -1,3 +1,5 @@
+import {tr} from '../shared/locale'
+import {startLocalizedWindow} from './state/locale'
 import type { DeviceConfirmationDecision, DeviceRunConfirmationApi } from '../shared/device-run-confirmation'
 
 declare global {
@@ -35,11 +37,27 @@ document.onkeydown = event => {
   }
 }
 
-void api.getModel().then(model => {
+void api.getModel().then(async model => {
   if (cancel.disabled) return
   if (!model) return decide('cancel')
-  panel.querySelector('#target')!.textContent = model.targetName
-  panel.querySelector('#macro')!.textContent = model.macroName
+  const question = panel.querySelector('#question')!
+  const names = [model.targetName, model.macroName].map((name, i) => {
+    const item = document.createElement('bdi')
+    item.id = i === 0 ? 'target' : 'macro'
+    item.textContent = name
+    const strong = document.createElement('strong')
+    strong.append(item)
+    return strong
+  })
+  await startLocalizedWindow(() => {
+    document.title = tr('매크로 실행')
+    panel.querySelector('#title')!.textContent = document.title
+    cancel.textContent = tr('취소')
+    run.textContent = tr('실행')
+    const template = tr('{0}에서 ‘{1}’ 매크로를 실행할까요?')
+    question.replaceChildren(...template.split(/(\{[01]\})/).map(part =>
+      part === '{0}' ? names[0] : part === '{1}' ? names[1] : part))
+  })
   panel.querySelector('#address')!.textContent = model.targetAddress
   panel.hidden = false
   cancel.focus()

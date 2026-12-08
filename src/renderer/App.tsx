@@ -1,3 +1,4 @@
+import { tr } from '../shared/locale'
 import {PlanTransfer} from "./components/PlanTransfer";
 import {localHolidaySources} from './state/holidaySources'
 import {effectiveHolidayCalendar} from '../domain/holidays'
@@ -110,7 +111,7 @@ export function App({
   const [filter,setFilter]=useState<'all'|'personal'|'shared'>('all');
   const sharingView=useSharingView(timeline.snapshot,filter);
   const {editableProjects,snapshot:visibleSnapshot}=sharingView;
-  useEffect(()=>{if(sharingView.dragInvalidated)setNotice('공유 항목이 변경되어 드래그를 취소했습니다.')},[sharingView.dragInvalidated]);
+  useEffect(()=>{if(sharingView.dragInvalidated)setNotice(tr("공유 항목이 변경되어 드래그를 취소했습니다."))},[sharingView.dragInvalidated]);
   const openProject=(project?:import('../shared/types').Project,caller?:HTMLElement|null)=>{
     const mapping=sharing.state?.projects.find(p=>p.id===project?.id);
     // Revocation removes ACL rows but preserves names; never compress their slots.
@@ -279,7 +280,7 @@ export function App({
     return !!current&&JSON.stringify(current)===JSON.stringify(before);
   };
   const childrenKey=(schedules:Schedule[]|undefined,id:string)=>JSON.stringify((schedules??[]).filter(s=>s.projectId===id));
-  const rejectStale=()=>setFormError({code:'NOT_FOUND',message:'대상이나 저장 상태가 변경되었습니다. 최신 내용을 확인하고 다시 시도해 주세요.'});
+  const rejectStale=()=>setFormError({code:'NOT_FOUND',message:tr("대상이나 저장 상태가 변경되었습니다. 최신 내용을 확인하고 다시 시도해 주세요.")});
   const confirm = (value: Confirmation) => {
     if(activeConfirmation.current)return;
     let done=false;
@@ -325,7 +326,7 @@ export function App({
           }
         : {
             code: "INTERNAL_ERROR" as const,
-            message: "입력값을 확인해 주세요.",
+            message: tr("입력값을 확인해 주세요."),
           };
     if(error.field){pendingFieldFocus.current=error.field;setFieldErrors({[error.field]:error.message});document.getElementById(fieldId(error.field))?.focus();}
     else setFormError(error);
@@ -336,14 +337,14 @@ export function App({
     setValidationActive(true);serverFieldErrors.current={};setFieldErrors(errors);setFormError(null);
     if(Object.keys(errors).length){pendingFieldFocus.current=Object.keys(errors)[0];document.getElementById(fieldId(Object.keys(errors)[0]))?.focus();return;}
     if(model.kind==='project'&&model.draft.shared&&model.sharing!=='host'&&!convertConfirmed){
-      const participants=model.draft.participants.map((name,i)=>`${name}: ${sharing.state?.devices.find(d=>d.id===model.draft.recipientIds?.[i])?.ip??'PC 미선택'}`).join(', ');
-      const removed=model.original.participants.filter(name=>!model.draft.participants.includes(name)).join(', ')||'없음';
-      confirm({title:'공유 프로젝트로 저장할까요?',message:`참여자 · IP: ${participants||'없음'}. 제거할 참여자: ${removed}. 기존 일정과 이 PC의 알림을 유지합니다.`,confirmLabel:'공유로 저장',run:()=>{setConfirmation(null);void save(true)}});return;
+      const participants=model.draft.participants.map((name,i)=>`${name}: ${sharing.state?.devices.find(d=>d.id===model.draft.recipientIds?.[i])?.ip??tr("PC 미선택")}`).join(', ');
+      const removed=model.original.participants.filter(name=>!model.draft.participants.includes(name)).join(', ')||tr("없음");
+      confirm({title:tr("공유 프로젝트로 저장할까요?"),message:tr("참여자 · IP: {0}. 제거할 참여자: {1}. 기존 일정과 이 PC의 알림을 유지합니다.", participants||'없음', removed),confirmLabel:tr("공유로 저장"),run:()=>{setConfirmation(null);void save(true)}});return;
     }
     if(model.kind==='schedule'){
       const before=timeline.snapshot?.schedules.find(v=>v.id===model.id);
       const reminderOnly=!!before&&model.draft.name===before.name&&model.draft.startDate===before.startDate&&model.draft.endDate===before.endDate;
-      const accepted=await askConfirmation({title:!model.id?'일정을 추가하시겠습니까?':reminderOnly?'알림 설정을 변경하시겠습니까?':'일정을 변경하시겠습니까?',message:`${timeline.snapshot?.projects.find(p=>p.id===model.draft.projectId)?.name??''} / ${model.draft.name} · ${before?`${before.startDate} — ${before.endDate} → `:''}${model.draft.startDate} — ${model.draft.endDate} · 알림 ${model.draft.reminder?.daysBefore}일 전 ${model.draft.reminder?.time} · 시작 ${model.draft.reminder?.start?'켜짐':'꺼짐'} / 종료 ${model.draft.reminder?.end?'켜짐':'꺼짐'}`,confirmLabel:model.id?'변경':'일정 추가'});
+      const accepted=await askConfirmation({title:!model.id?tr("일정을 추가하시겠습니까?"):reminderOnly?tr("알림 설정을 변경하시겠습니까?"):tr("일정을 변경하시겠습니까?"),message:tr("{0} / {1} · {2}{3} — {4} · 알림 {5}일 전 {6} · 시작 {7} / 종료 {8}", timeline.snapshot?.projects.find(p=>p.id===model.draft.projectId)?.name??'', model.draft.name, before?`${before.startDate} — ${before.endDate} → `:'', model.draft.startDate, model.draft.endDate, model.draft.reminder?.daysBefore, model.draft.reminder?.time, model.draft.reminder?.start?'켜짐':'꺼짐', model.draft.reminder?.end?'켜짐':'꺼짐'),confirmLabel:model.id?tr("변경"):tr("일정 추가")});
       if(!accepted)return;
       const live=liveMutation.current;
       const parent=live.snapshot?.projects.find(p=>p.id===model.draft.projectId);
@@ -361,7 +362,7 @@ export function App({
         };
         if(model.sharing==='member')return;
         if(model.draft.shared){
-          if(sharing.state?.role!=='host'||!sharing.api){setFormError({code:'FORBIDDEN',message:'공유 프로젝트 설정을 확인한 뒤 다시 저장해 주세요.'});return;}
+          if(sharing.state?.role!=='host'||!sharing.api){setFormError({code:'FORBIDDEN',message:tr("공유 프로젝트 설정을 확인한 뒤 다시 저장해 주세요.")});return;}
           result=await timeline.mutateExternal(()=>sharing.run(()=>sharing.api!.saveProject({...v,...(model.id?{id:model.id}:{}),participants:v.participants.map(name=>({name,deviceId:model.draft.recipientIds?.[model.draft.participants.findIndex(p=>p.trim()===name)]??''}))})));
         }else result = model.id
           ? await timeline.mutate("updateProject", { ...v, id: model.id })
@@ -375,7 +376,7 @@ export function App({
         inclusiveDays(v.startDate, v.endDate);
         const reminder = normalizeReminder(model.draft.reminder,v.startDate,v.endDate);
         if(model.sharing==='member'){
-          if(!model.id||!sharing.api){setFormError({code:'IPC_UNAVAILABLE',message:'공유 알림을 저장할 수 없습니다. 앱을 다시 실행하고 공유 연결을 확인해 주세요.'});return;}
+          if(!model.id||!sharing.api){setFormError({code:'IPC_UNAVAILABLE',message:tr("공유 알림을 저장할 수 없습니다. 앱을 다시 실행하고 공유 연결을 확인해 주세요.")});return;}
           result=await timeline.mutateExternal(()=>sharing.run(()=>sharing.api!.saveReminder({id:model.id!,reminder})));
         } else result = model.id
           ? await timeline.mutate("updateSchedule", { ...v, reminder, id: model.id })
@@ -397,7 +398,7 @@ export function App({
           model.kind === "schedule" &&
           (model.draft.endDate < bounds.start ||
             model.draft.startDate > bounds.end);
-      setNotice(outside ? "저장됨 · 현재 월 표시 대상 아님" : `${model.kind === "project" ? "프로젝트를" : "일정을"} ${model.id ? "수정" : "추가"}했습니다.`);
+      setNotice(outside ? tr("저장됨 · 현재 월 표시 대상 아님") : tr("{0} {1}했습니다.", model.kind === "project" ? "프로젝트를" : "일정을", model.id ? "수정" : "추가"));
       if (outside) focusTarget.current = "schedule-add";
       if (
         model.kind === "project" &&
@@ -425,12 +426,12 @@ export function App({
     const count = snapshot.schedules.filter((s) => s.projectId === id).length;
     const children=childrenKey(snapshot.schedules,id);
     confirm({
-      title: "삭제할까요?",
+      title: tr("삭제할까요?"),
       message:
         kind === "project"
-          ? `${model.draft.name} 프로젝트와 하위 일정 ${count}개를 함께 삭제합니다. 되돌릴 수 없습니다.`
-          : `${model.draft.name} 일정을 삭제합니다. ${model.kind === "schedule" ? model.draft.startDate + " — " + model.draft.endDate : ""}`,
-      confirmLabel: kind === "project" ? "함께 삭제" : "일정 삭제",
+          ? tr("{0} 프로젝트와 하위 일정 {1}개를 함께 삭제합니다. 되돌릴 수 없습니다.", model.draft.name, count)
+          : tr("{0} 일정을 삭제합니다. {1}", model.draft.name, model.kind === "schedule" ? model.draft.startDate + " — " + model.draft.endDate : ""),
+      confirmLabel: kind === "project" ? tr("함께 삭제") : tr("일정 삭제"),
       run: () => {
         if(!stillCurrent(kind,id,(kind==='project'?snapshot.projects:snapshot.schedules).find(v=>v.id===id))||(kind==='project'&&children!==childrenKey(liveMutation.current.snapshot?.schedules,id))){rejectStale();return;}
         setNotice("");
@@ -441,7 +442,7 @@ export function App({
               : await timeline.mutate("deleteSchedule", { id });
           if (result.ok) {
             focusTarget.current = next ? `${kind}:${next.id}` : "project-add";
-            setNotice("삭제했습니다.");
+            setNotice(tr("삭제했습니다."));
             editor.markSaved();
           }
         })();
@@ -465,7 +466,7 @@ export function App({
   };
   const allowQuickAction = () => {
     if(!canEdit||saving||saveShieldActive||confirmation||quickReminder)return false;
-    if(editor.dirty||settingsDirty){setNotice('');setWarning({message:'먼저 저장하거나 변경을 버려주세요.'});return false}
+    if(editor.dirty||settingsDirty){setNotice('');setWarning({message:tr("먼저 저장하거나 변경을 버려주세요.")});return false}
     setFormError(null);return true;
   };
   const listDeleteFocus=useRef(false);
@@ -478,32 +479,32 @@ export function App({
     if(project.sharing==='member'||!allowQuickAction())return;
     const count=timeline.snapshot?.schedules.filter(s=>s.projectId===project.id).length??0;
     const children=childrenKey(timeline.snapshot?.schedules,project.id);
-    if(!await askConfirmation({title:'삭제할까요?',message:`${project.name} 프로젝트와 하위 일정 ${count}개를 함께 삭제합니다. 되돌릴 수 없습니다.`,confirmLabel:'함께 삭제'}))return;
+    if(!await askConfirmation({title:tr("삭제할까요?"),message:tr("{0} 프로젝트와 하위 일정 {1}개를 함께 삭제합니다. 되돌릴 수 없습니다.", project.name, count),confirmLabel:tr("함께 삭제")}))return;
     if(!stillCurrent('project',project.id,project)||children!==childrenKey(liveMutation.current.snapshot?.schedules,project.id)){rejectStale();return;}
     listDeleteFocus.current=true;setProjectsOpen(false);setNotice('');
     const result=await timeline.mutate('deleteProject',{id:project.id,confirmed:true});
     if(result.ok){
       if(model&&(model.kind==='project'?model.id===project.id:model.draft.projectId===project.id))editor.markSaved();
-      setNotice('프로젝트와 하위 일정을 삭제했습니다.');
+      setNotice(tr("프로젝트와 하위 일정을 삭제했습니다."));
     }
   };
   const saveQuickReminder = async (reminder:ReminderSettings):Promise<Result<Schedule>|null> => {
     const current=timeline.snapshot?.schedules.find(s=>s.id===quickReminder?.id);
-    if(!current)return {ok:false,error:{code:'NOT_FOUND',message:'삭제되거나 공유가 해제된 일정입니다.'}};
-    if(!await askConfirmation({title:'알림 설정을 변경하시겠습니까?',message:`${current.name} · ${reminder.daysBefore}일 전 · ${reminder.time} · 시작 ${reminder.start?'켜짐':'꺼짐'} / 종료 ${reminder.end?'켜짐':'꺼짐'}`,confirmLabel:'변경'}))return null;
-    if(!stillCurrent('schedule',current.id,current))return {ok:false,error:{code:'NOT_FOUND',message:'일정이 변경되거나 공유가 해제되었습니다. 다시 확인해 주세요.'}};
+    if(!current)return {ok:false,error:{code:'NOT_FOUND',message:tr("삭제되거나 공유가 해제된 일정입니다.")}};
+    if(!await askConfirmation({title:tr("알림 설정을 변경하시겠습니까?"),message:tr("{0} · {1}일 전 · {2} · 시작 {3} / 종료 {4}", current.name, reminder.daysBefore, reminder.time, reminder.start?'켜짐':'꺼짐', reminder.end?'켜짐':'꺼짐'),confirmLabel:tr("변경")}))return null;
+    if(!stillCurrent('schedule',current.id,current))return {ok:false,error:{code:'NOT_FOUND',message:tr("일정이 변경되거나 공유가 해제되었습니다. 다시 확인해 주세요.")}};
     const result=current.sharing==='member'
       ? sharing.api ? await timeline.mutateExternal(()=>sharing.run(()=>sharing.api!.saveReminder({id:current.id,reminder})))
-        : {ok:false as const,error:{code:'IPC_UNAVAILABLE' as const,message:'공유 알림을 저장할 수 없습니다.'}}
+        : {ok:false as const,error:{code:'IPC_UNAVAILABLE' as const,message:tr("공유 알림을 저장할 수 없습니다.")}}
       : await timeline.mutate('updateScheduleReminder',{id:current.id,reminder});
-    if(result.ok){editor.syncSchedule(result.data);setNotice('알림을 수정했습니다.')}
+    if(result.ok){editor.syncSchedule(result.data);setNotice(tr("알림을 수정했습니다."))}
     return result;
   };
   const dragActions = {
     onDragStart: () => {
       if (!canEdit || confirmation || quickReminder) return false;
       if (editor.dirty) {
-        setNotice('');setWarning({message:'먼저 저장하거나 변경을 버려주세요.'});
+        setNotice('');setWarning({message:tr("먼저 저장하거나 변경을 버려주세요.")});
         return false;
       }
       sharingView.beginDrag();setNotice(""); return true;
@@ -513,10 +514,10 @@ export function App({
       if(schedule.sharing==='member')return;
       if(dates.startDate===schedule.startDate&&dates.endDate===schedule.endDate)return;
       void (async () => {
-        if(!await askConfirmation({title:'일정 날짜를 변경하시겠습니까?',message:`${schedule.name}: ${schedule.startDate} — ${schedule.endDate} → ${dates.startDate} — ${dates.endDate}`,confirmLabel:'변경'}))return;
+        if(!await askConfirmation({title:tr("일정 날짜를 변경하시겠습니까?"),message:`${schedule.name}: ${schedule.startDate} — ${schedule.endDate} → ${dates.startDate} — ${dates.endDate}`,confirmLabel:tr("변경")}))return;
         if(!stillCurrent('schedule',schedule.id,schedule)){rejectStale();return;}
         const result=await timeline.mutate("updateSchedule",{id:schedule.id,name:schedule.name,...dates});
-        if(result.ok) { editor.syncSchedule(result.data); setNotice("일정을 변경했습니다."); }
+        if(result.ok) { editor.syncSchedule(result.data); setNotice(tr("일정을 변경했습니다.")); }
       })();
     },
   };
@@ -524,7 +525,7 @@ export function App({
     if (!canEdit) return;
     const projects = editableProjects;
     const project = projects.find(p => p.id === (projectId ?? recentProject.current)) ?? projects[0];
-    if (!project) { setSelectedDate(date); setMonth(monthOf(date)); setWarning({message:"먼저 프로젝트를 추가해 주세요."}); return; }
+    if (!project) { setSelectedDate(date); setMonth(monthOf(date)); setWarning({message:tr("먼저 프로젝트를 추가해 주세요.")}); return; }
     request(() => {
       const origin=document.querySelector<HTMLElement>(mode === 'calendar' ? `.calendar [data-date="${date}"]` : `.gantt [data-day="${date}"]`);
       setSelectedDate(date); setMonth(monthOf(date)); editor.openSchedule(monthOf(date), project.id, undefined, origin, date);
@@ -552,9 +553,9 @@ export function App({
       setTool('planrail');
       if(!result.ok){setFormError(result.error);return}
       const schedule=result.data.schedules.find(s=>s.id===target.scheduleId);
-      if(!schedule){setFormError({code:'NOT_FOUND',message:'이미 삭제된 일정입니다.'});return}
+      if(!schedule){setFormError({code:'NOT_FOUND',message:tr("이미 삭제된 일정입니다.")});return}
       request(caller=>{setFilter('all');navigateDate(schedule.startDate);editor.openSchedule(monthOf(schedule.startDate),schedule.projectId,schedule,caller)});
-    }).catch(()=>{if(!cancelled){setTool('planrail');setFormError({code:'IPC_UNAVAILABLE',message:'알림의 일정을 조회하지 못했습니다. 다시 조회해 주세요.'})}});
+    }).catch(()=>{if(!cancelled){setTool('planrail');setFormError({code:'IPC_UNAVAILABLE',message:tr("알림의 일정을 조회하지 못했습니다. 다시 조회해 주세요.")})}});
     return()=>{cancelled=true};
   },[reminders.openRequest,notificationBlocked,editor.dirty,api]);
   const changeNotifications=sharing.state?.changeNotifications;
@@ -578,12 +579,12 @@ export function App({
     if(changeNotifications?.enabled===false||(editor.dirty&&changeDraftKey!==changeToOpen.draftKey)){setChangeToOpen(null);return;}
     let cancelled=false;
     void (async()=>{
-      if(!await timeline.reconcile()){if(!cancelled){setChangeToOpen(null);setFormError({code:'IPC_UNAVAILABLE',message:'공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.'});}return;}
+      if(!await timeline.reconcile()){if(!cancelled){setChangeToOpen(null);setFormError({code:'IPC_UNAVAILABLE',message:tr("공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.")});}return;}
       const snapshot=await timeline.reconcileSnapshot();
       if(cancelled)return;
       setChangeToOpen(null);
       setTool('planrail');
-      if(!snapshot){setFormError({code:'IPC_UNAVAILABLE',message:'공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.'});return;}
+      if(!snapshot){setFormError({code:'IPC_UNAVAILABLE',message:tr("공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.")});return;}
       const target=changeToOpen.target;
       const allowed=sharing.state?.role==='member'&&sharing.state.status!=='revoked';
       const projectId=target.kind==='project'?target.id:target.kind==='schedule'?target.projectId:null;
@@ -603,9 +604,9 @@ export function App({
         setProjectToReveal(project.id);
       }else{
         editor.close();setProjectsOpen(true);
-        if(target.kind!=='list')setNotice('공유 대상이 삭제되거나 공유가 해제되어 현재 프로젝트 목록을 표시합니다.');
+        if(target.kind!=='list')setNotice(tr("공유 대상이 삭제되거나 공유가 해제되어 현재 프로젝트 목록을 표시합니다."));
       }
-    })().catch(()=>{if(!cancelled){setChangeToOpen(null);setFormError({code:'IPC_UNAVAILABLE',message:'공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.'});}});
+    })().catch(()=>{if(!cancelled){setChangeToOpen(null);setFormError({code:'IPC_UNAVAILABLE',message:tr("공유 알림의 대상을 조회하지 못했습니다. 다시 동기화해 주세요.")});}});
     return()=>{cancelled=true;};
   },[changeToOpen,changeNavigationBlocked,changeNotifications?.enabled,sharing.state?.role,sharing.state?.status,changeDraftKey,editor.dirty,api,timeline.reconcile,timeline.reconcileSnapshot,mode,preferences.collapsed]);
   useEffect(()=>{
@@ -627,28 +628,28 @@ export function App({
   });
   const reminderNotice = (reminders.error||reminders.failed||reminders.unknown||reminders.storageError) ? <PlanWarning>
     {reminders.error&&<p>{reminders.error}</p>}
-    {reminders.storageError&&<p>알림 처리 기록을 저장하지 못했습니다. 알림을 보내지 않았거나 전송 결과가 불명확할 수 있습니다.</p>}
-    {reminders.unknown>0&&<p>알림 전송 결과를 확인하지 못했습니다. 중복 방지를 위해 자동으로 다시 보내지 않습니다.</p>}
-    {reminders.failed>0&&<p>알림 전송에 실패했습니다. Windows 알림 설정을 확인해 주세요.</p>}
-    {reminders.failed>0&&<button type="button" className="workrail-control" onClick={()=>void reminders.retry()}>오늘의 실패한 알림 재시도</button>}
-    {reminders.error&&<button type="button" className="workrail-control" onClick={()=>void reminders.refresh()}>알림 상태 다시 조회</button>}
+    {reminders.storageError&&<p>{tr("알림 처리 기록을 저장하지 못했습니다. 알림을 보내지 않았거나 전송 결과가 불명확할 수 있습니다.")}</p>}
+    {reminders.unknown>0&&<p>{tr("알림 전송 결과를 확인하지 못했습니다. 중복 방지를 위해 자동으로 다시 보내지 않습니다.")}</p>}
+    {reminders.failed>0&&<p>{tr("알림 전송에 실패했습니다. Windows 알림 설정을 확인해 주세요.")}</p>}
+    {reminders.failed>0&&<button type="button" className="workrail-control" onClick={()=>void reminders.retry()}>{tr("오늘의 실패한 알림 재시도")}</button>}
+    {reminders.error&&<button type="button" className="workrail-control" onClick={()=>void reminders.refresh()}>{tr("알림 상태 다시 조회")}</button>}
   </PlanWarning>:null;
   const statusView = (<>
     {reminderNotice}
     {sharing.state?.role==='member'&&changeNotifications&&(changeNotifications.failed>0||changeNotifications.unknown>0||changeNotifications.storageError)&&<PlanWarning>
-      {changeNotifications.storageError&&<p>공유 변경 알림 처리 기록을 저장하지 못했습니다. 알림을 보내지 않았거나 전송 결과가 불명확할 수 있습니다.</p>}
-      {changeNotifications.unknown>0&&<p>공유 변경 알림 전송 결과를 확인하지 못했습니다. 중복 방지를 위해 다시 보내지 않습니다.</p>}
-      {changeNotifications.failed>0&&<p>공유 변경 알림 전송에 실패했습니다. Windows 알림 설정을 확인해 주세요.</p>}
-      {changeNotifications.failed>0&&sharing.api&&<button type="button" className="workrail-control" disabled={sharing.busy||!changeNotifications.enabled} onClick={()=>void sharing.run(()=>sharing.api!.retryChangeNotifications())}>실패한 공유 변경 알림 재시도</button>}
+      {changeNotifications.storageError&&<p>{tr("공유 변경 알림 처리 기록을 저장하지 못했습니다. 알림을 보내지 않았거나 전송 결과가 불명확할 수 있습니다.")}</p>}
+      {changeNotifications.unknown>0&&<p>{tr("공유 변경 알림 전송 결과를 확인하지 못했습니다. 중복 방지를 위해 다시 보내지 않습니다.")}</p>}
+      {changeNotifications.failed>0&&<p>{tr("공유 변경 알림 전송에 실패했습니다. Windows 알림 설정을 확인해 주세요.")}</p>}
+      {changeNotifications.failed>0&&sharing.api&&<button type="button" className="workrail-control" disabled={sharing.busy||!changeNotifications.enabled} onClick={()=>void sharing.run(()=>sharing.api!.retryChangeNotifications())}>{tr("실패한 공유 변경 알림 재시도")}</button>}
     </PlanWarning>}
     {reminderCorrections.map(schedule=><PlanWarning key={schedule.id}>
-      <p>{schedule.name}: 알림 날짜가 0001-01-01 이전입니다. 며칠 전을 줄이거나 해당 알림을 끈 뒤 저장해 주세요. 수정 전까지 해당 알림을 보류합니다.</p>
+      <p>{schedule.name}{tr(": 알림 날짜가 0001-01-01 이전입니다. 며칠 전을 줄이거나 해당 알림을 끈 뒤 저장해 주세요. 수정 전까지 해당 알림을 보류합니다.")}</p>
       <button type="button" className="workrail-control" onClick={()=>{
         if(model?.kind==='schedule'&&model.id===schedule.id)document.getElementById('editor-daysBefore')?.focus();
         else request(caller=>editor.openSchedule(monthOf(schedule.startDate),schedule.projectId,schedule,caller));
-      }}>{schedule.name} 알림 설정</button>
+      }}>{schedule.name} {tr("알림 설정")}</button>
     </PlanWarning>)}
-    {sharing.writeOutcomeUnknown&&<PlanWarning>공유 저장 결과를 확인하지 못해 업데이트를 설치할 수 없습니다. 앱을 완전히 종료한 뒤 다시 실행하여 공유 설정을 확인하고 설치를 다시 시도해 주세요.</PlanWarning>}
+    {sharing.writeOutcomeUnknown&&<PlanWarning>{tr("공유 저장 결과를 확인하지 못해 업데이트를 설치할 수 없습니다. 앱을 완전히 종료한 뒤 다시 실행하여 공유 설정을 확인하고 설치를 다시 시도해 주세요.")}</PlanWarning>}
     {sharing.error&&sharing.error.message!==timeline.error?.message&&!(sharing.error.code==='VALIDATION_ERROR'&&sharing.error.field)&&<PlanWarning>{sharing.error.message}</PlanWarning>}
     {sharing.state&&["error","revoked","disconnected"].includes(sharing.state.status)&&sharing.error?.message!==sharingDescription(sharing.state)&&<PlanWarning>{sharingDescription(sharing.state)}</PlanWarning>}
     <StatusNotice
@@ -664,7 +665,7 @@ export function App({
   return (
     <TooltipProvider delayDuration={250} skipDelayDuration={0} disableHoverableContent>
       <Titlebar onSettings={sharing.state&&sharing.api?()=>sharing.openSettings():undefined} onHelp={openHelp} onRuntimeVersion={setRuntimeVersion} sharing={null} installBlocked={saving||saveShieldActive||timeline.phase!=='ready'||sharing.writeOutcomeUnknown}/>
-      {updates.frozen&&<div className="update-blocked update-ui" role="alert">{updates.editingBlocked?'앱을 종료한 뒤 다시 열어 주세요. 종료 준비 실패로 편집을 잠시 중지했습니다.':'업데이트 설치 준비 중입니다. 저장을 마칠 때까지 기다려 주세요.'}</div>}
+      {updates.frozen&&<div className="update-blocked update-ui" role="alert">{updates.editingBlocked?tr("앱을 종료한 뒤 다시 열어 주세요. 종료 준비 실패로 편집을 잠시 중지했습니다."):tr("업데이트 설치 준비 중입니다. 저장을 마칠 때까지 기다려 주세요.")}</div>}
       <div className="saving-content" inert={updates.frozen||saveShieldActive} onKeyDownCapture={event => {
         if (event.key !== "F6" || dockBlocked || (event.target as Element | null)?.closest?.("[data-terminal-input]")) return;
         event.preventDefault();
@@ -682,7 +683,7 @@ export function App({
       >
         <Toolbar
           filter={filter} onFilter={value=>request(()=>setFilter(value))}
-          sharingSync={sharing.state&&showMemberSharingControls(sharing.state)?<IconButton tooltip icon="refresh" label="수동 동기화" description={sharing.state.pendingPair||!sharing.state.address?'설정과 연결 승인이 필요합니다.':'호스트의 전체 공유 자료를 다시 받습니다.'} aria-busy={sharing.busy} className={sharing.busy?'sync-busy':''} disabled={sharing.busy||!!sharing.state.pendingPair||!sharing.state.address||['pairing','revoked'].includes(sharing.state.status)} onClick={()=>{setNotice('');void sharing.sync().then(ok=>{if(ok)setNotice('동기화했습니다.')})}}/>:null}
+          sharingSync={sharing.state&&showMemberSharingControls(sharing.state)?<IconButton tooltip icon="refresh" label={tr("수동 동기화")} description={sharing.state.pendingPair||!sharing.state.address?tr("설정과 연결 승인이 필요합니다."):tr("호스트의 전체 공유 자료를 다시 받습니다.")} aria-busy={sharing.busy} className={sharing.busy?'sync-busy':''} disabled={sharing.busy||!!sharing.state.pendingPair||!sharing.state.address||['pairing','revoked'].includes(sharing.state.status)} onClick={()=>{setNotice('');void sharing.sync().then(ok=>{if(ok)setNotice(tr("동기화했습니다."))})}}/>:null}
           selectedDate={selectedDate}
           mode={mode}
           onMode={setMode}
@@ -692,7 +693,7 @@ export function App({
             setFormError({
               code: "VALIDATION_ERROR",
               message:
-                "날짜는 0001-01-01부터 9999-12-31 사이의 올바른 YYYY-MM-DD 형식이어야 합니다.",
+                tr("날짜는 0001-01-01부터 9999-12-31 사이의 올바른 YYYY-MM-DD 형식이어야 합니다."),
             })
           }
           canEdit={canEdit}
@@ -724,7 +725,7 @@ export function App({
           className={mode === "gantt" ? "gantt-workspace" : undefined}
           aria-hidden={settingsVisible || !!quickReminder || !!confirmation || (narrow && !!model)}
           inert={settingsVisible || !!quickReminder || !!confirmation || (narrow && !!model)}
-          aria-label="프로젝트와 일정"
+          aria-label={tr("프로젝트와 일정")}
         >
           {timeline.snapshot ? (
             <>
@@ -785,8 +786,8 @@ export function App({
           ) : (
             <p>
               {timeline.phase === "loading"
-                ? "저장된 일정을 불러오고 있습니다."
-                : "일정을 읽지 못했습니다."}
+                ? tr("저장된 일정을 불러오고 있습니다.")
+                : tr("일정을 읽지 못했습니다.")}
             </p>
           )}
         </main>
@@ -806,7 +807,7 @@ export function App({
             narrow={narrow}
             active={planrailActive}
             covered={!planrailActive || !!confirmation || !!quickReminder || dayModalOpen || settingsVisible}
-            error={sharedMissing?{code:'NOT_FOUND',message:'더 이상 공유되지 않거나 삭제된 항목입니다. 개인 알림을 저장할 수 없습니다.'}:formError ?? (timeline.error?.code==='VALIDATION_ERROR'&&timeline.error.field?null:timeline.error)}
+            error={sharedMissing?{code:'NOT_FOUND',message:tr("더 이상 공유되지 않거나 삭제된 항목입니다. 개인 알림을 저장할 수 없습니다.")}:formError ?? (timeline.error?.code==='VALIDATION_ERROR'&&timeline.error.field?null:timeline.error)}
             status={narrow ? statusView : null}
           />
         )}
@@ -833,13 +834,13 @@ export function App({
             } else dockButton.current?.focus();
           });
         }}/>}
-      {openedPostRail && <Suspense fallback={tool === "postrail" ? <div role="status">PostRail 여는 중…</div> : null}>
+      {openedPostRail && <Suspense fallback={tool === "postrail" ? <div role="status">{tr("PostRail 여는 중…")}</div> : null}>
         <PostRail postrail={postrail} active={tool === "postrail"} onDirtyChange={setPostRailDirty} resultTarget={postRailResult} onResultOpened={()=>setPostRailResult(null)}/>
       </Suspense>}
-      {tool === 'devicerail' && <Suspense fallback={<div role="status">DeviceRail 여는 중…</div>}>
+      {tool === 'devicerail' && <Suspense fallback={<div role="status">{tr("DeviceRail 여는 중…")}</div>}>
         <DeviceRail rail={deviceRail} onOpenSsh={openDeviceSsh}/>
       </Suspense>}
-      {openedTermRail && <Suspense fallback={tool === "termrail" ? <div role="status">TermRail 여는 중…</div> : null}>
+      {openedTermRail && <Suspense fallback={tool === "termrail" ? <div role="status">{tr("TermRail 여는 중…")}</div> : null}>
         <TermRail active={tool === "termrail"} deviceTarget={deviceSsh} onDeviceOpened={()=>setDeviceSsh(null)} />
       </Suspense>}
       <div className="workrail-node-seat" aria-hidden={tool!=="node"||undefined} inert={tool!=="node"}><NodeScreen node={node} installedHeading={installedHeading} onEnvironment={environmentPicker.openPicker}/></div>

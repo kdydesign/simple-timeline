@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import type {DragPreview} from '../state/useScheduleDrag'
 import type {calendarPreviewSegments} from '../../visualization/calendar'
 type Segment=ReturnType<typeof calendarPreviewSegments>[number]
@@ -15,5 +16,5 @@ export function CalendarDragLabel({preview}:{preview:DragPreview}) {
   return <div className="calendar-drag-label" aria-hidden="true" style={{
     left:Math.max(8,Math.min(preview.x+16,window.innerWidth-280)),
     top:Math.max(8,Math.min(preview.y+18,window.innerHeight-76)),
-  }}>{preview.startDate} — {preview.endDate}<br/>{preview.valid?'놓아서 저장 · Esc 취소':'영역 밖 · 놓으면 취소'}</div>
+  }}>{preview.startDate} — {preview.endDate}<br/>{preview.valid?tr("놓아서 저장 · Esc 취소"):tr("영역 밖 · 놓으면 취소")}</div>
 }

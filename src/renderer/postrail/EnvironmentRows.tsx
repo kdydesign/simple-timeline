@@ -1,18 +1,20 @@
+import {postRailDiagnostic} from '../../shared/postrail-display'
+import { tr } from '../../shared/locale'
 import {useId, useLayoutEffect, useRef} from 'react'
 import {Icon} from '../components/Icon'
 import {TemplateField} from './TemplateField'
 import type {DraftRow, RowErrors} from './login-object-draft'
 
-export function EnvironmentRows({label,rows,errors,onChange}:{
-  label:'변수'|'로그인 본문'|'로그인 헤더'
+export function EnvironmentRows({label,rows,errors,onChange,variable=false}:{
+  label:string
+  variable?:boolean
   rows:DraftRow[]
   errors?:RowErrors
   onChange:(rows:DraftRow[])=>void
 }) {
   const id=useId()
   const focus=useRef<string|null>(null)
-  const variable=label==='변수'
-  const nameLabel=variable ? '이름' : '키'
+  const nameLabel=variable ? tr("이름") : tr("키")
   const addId=id+'-add'
   const nameId=(row:DraftRow)=>id+'-row-'+row.id
   useLayoutEffect(()=>{
@@ -33,12 +35,12 @@ export function EnvironmentRows({label,rows,errors,onChange}:{
   function edit(index:number,patch:Partial<Pick<DraftRow,'name'|'value'>>) {
     onChange(rows.map((row,i)=>i===index ? {...row,...patch} : row))
   }
-  return <div className="pr-env-rows" role="group" aria-label={label+' 표'}>
-    <div className="pr-variable pr-variable-heading"><span>{nameLabel}</span><span>값</span></div>
+  return <div className="pr-env-rows" role="group" aria-label={label+tr(" 표")}>
+    <div className="pr-variable pr-variable-heading"><span>{nameLabel}</span><span>{tr("값")}</span></div>
     {rows.map((row,index)=>{
       const issue=errors?.[row.id]
       const descriptionId=nameId(row)+'-error'
-      const prefix=variable ? label+' ' : label+' '+(index+1)+'행 '
+      const prefix=variable ? label+' ' : label+' '+(index+1)+tr("행 ")
       const field=(key:'name'|'value',title:string) => {
         const attributes={id:key==='name' ? nameId(row) : undefined,'aria-label':prefix+title,placeholder:title,
           'aria-invalid':issue?.field===key,'aria-describedby':issue?.field===key ? descriptionId : undefined}
@@ -48,15 +50,15 @@ export function EnvironmentRows({label,rows,errors,onChange}:{
           onChange={e=>change(e.target.value)}/>
         return <TemplateField {...attributes} multiline rows={1} value={row[key]} onValueChange={change}/>
       }
-      const removeName=variable ? (row.name+' 변수 삭제').trim() : prefix+'삭제'
+      const removeName=variable ? (row.name+tr(" 변수 삭제")).trim() : prefix+tr("삭제")
       return <div key={row.id} className="pr-variable">
-        {field('name',nameLabel)}{field('value','값')}
-        <button type="button" className="pr-variable-icon" aria-label={removeName} title="행 삭제"
+        {field('name',nameLabel)}{field('value',tr("값"))}
+        <button type="button" className="pr-variable-icon" aria-label={removeName} title={tr("행 삭제")}
           onClick={()=>remove(index)}><Icon name="trash"/></button>
-        {issue && <small role="alert" id={descriptionId}>{issue.message}</small>}
+        {issue && <small role="alert" id={descriptionId}>{postRailDiagnostic(issue.message)}</small>}
       </div>
     })}
-    <button id={addId} type="button" className="pr-variable-icon" aria-label={label+' 추가'} title={label+' 추가'}
+    <button id={addId} type="button" className="pr-variable-icon" aria-label={label+tr(" 추가")} title={label+tr(" 추가")}
       onClick={add}><Icon name="plus"/></button>
   </div>
 }

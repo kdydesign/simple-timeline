@@ -1,3 +1,4 @@
+import { incompleteZipMessage } from '../../shared/node-diagnostics'
 import { win32 } from 'node:path'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { isRemovalConfirmation, type StandaloneRemovalConfirmation } from '../../shared/node-management'
@@ -47,7 +48,7 @@ const messages: Record<NodeManagementErrorCode, string> = {
   forbidden: '허용되지 않은 Node 관리 요청입니다.',
   'invalid-request': 'Node 버전과 요청을 확인해 주세요.',
   'ipc-unavailable': 'Node 관리 응답을 확인하지 못했습니다. 다시 조회해 주세요.',
-  unsupported: 'Node 관리는 Windows x64에서 사용할 수 있습니다.',
+  unsupported: 'Node 관리는 Apple Silicon Mac과 Windows x64에서 사용할 수 있습니다.',
   busy: 'Node 작업이 진행 중입니다. 완료 후 다시 시도해 주세요.',
   shutdown: 'WorkRail 종료 또는 업데이트가 진행 중입니다.',
   'inspection-failed': 'Windows의 Node 환경을 읽지 못했습니다. 잠시 후 다시 검사해 주세요.',
@@ -61,7 +62,7 @@ const messages: Record<NodeManagementErrorCode, string> = {
   'zip-download': '공식 Node 배포 파일을 받지 못했습니다. 사내 프록시와 배포 서버 연결을 확인해 주세요.',
   'zip-integrity': '공식 릴리스 서명, ZIP의 SHA-256 또는 node.exe 서명자 정책을 확인하지 못해 설치를 중단했습니다.',
   'zip-permission': 'nvm 버전 폴더의 접근 권한을 확인해 주세요. 현재 사용자의 쓰기 권한이 필요하며 2.x 저장소는 다른 일반 사용자가 쓸 수 없어야 합니다.',
-  'zip-incomplete': '같은 버전의 불완전한 설치 폴더가 있습니다. 관리자 폴더에서 해당 버전을 확인해 주세요.',
+  'zip-incomplete': incompleteZipMessage,
   'zip-extraction': '공식 ZIP을 설치 폴더에 준비하지 못했습니다. 디스크 여유 공간과 파일 상태를 확인해 주세요.',
   'zip-blocked': 'Windows 보안 정책이 설치 파일을 차단했습니다. 사내 보안 담당자에게 차단 기록을 확인해 주세요.',
   'nvm-list-unsupported': '이 공식 nvm의 목록 형식과 버전 폴더가 일치하는지 확인할 수 없습니다. 터미널에서 nvm list 결과와 settings.txt의 root 경로를 확인해 주세요.',

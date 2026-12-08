@@ -13,6 +13,19 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '1.9.0',
+    summary: '표시 언어 선택과 Apple Silicon Mac 지원',
+    menus: {
+      settings: [
+        {type:'Feat',text:'공통 설정의 언어 탭에서 시스템 설정 따르기, 영어, 한국어, 일본어 또는 중국어 간체를 선택할 수 있습니다. 언어는 이 기기에 저장되며 열린 작업에 적용됩니다.'},
+        {type:'Feat',text:'Apple Silicon Mac에서 DMG로 WorkRail을 설치할 수 있습니다. 팀 배포 PC는 Windows x64와 macOS arm64 업데이트를 플랫폼별로 제공합니다.'},
+      ],
+      noderail: [
+        {type:'Feat',text:'Mac에서 nvm-sh 또는 nodenv로 Node를 설치하고 새 터미널의 기본 버전을 선택할 수 있습니다. 프로젝트의 버전 설정은 유지됩니다.'},
+      ],
+    },
+  },
+  {
     version: '1.8.3',
     summary: 'DeviceRail 서버 상세 스크롤 개선',
     menus: {devicerail:[

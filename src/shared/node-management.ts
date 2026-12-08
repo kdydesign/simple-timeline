@@ -38,14 +38,14 @@ export interface NodeConflict {
 export interface NodeEnvironment {
   id: string
   label: string
-  kind: 'windows' | 'wsl2'
+  kind: 'windows' | 'wsl2' | 'macos'
   distro?: string
   user?: string
   running: boolean
 }
 
 export function isEnvironmentId(value: unknown): value is string {
-  return value === 'windows' || (typeof value === 'string' && /^wsl:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?![\s\S])/.test(value))
+  return value === 'windows' || value === 'mac:nvm' || value === 'mac:nodenv' || (typeof value === 'string' && /^wsl:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?![\s\S])/.test(value))
 }
 
 export interface NodeOperation {
@@ -78,7 +78,7 @@ export interface NodeManagementState {
   revision: number
   platform: string
   supported: boolean
-  manager: { kind?: 'nvm-windows' | 'nodenv'; path?: string; status: 'checking' | 'missing' | 'ready' | 'error'; version: string | null }
+  manager: { kind?: 'nvm-windows' | 'nvm-sh' | 'nodenv'; path?: string; status: 'checking' | 'missing' | 'ready' | 'error'; version: string | null }
   configuredDefaultVersion?: string
   activeVersion: string | null
   activeSource: 'nvm' | 'nodenv' | 'standalone' | null
@@ -93,6 +93,10 @@ export interface NodeManagementState {
   error: NodeManagementError | null
   conflicts: NodeConflict[]
   checkedAt: string | null
+}
+
+export function missingMacNodeManager(state: NodeManagementState | null) {
+  return state?.platform === 'darwin' && state.supported && state.environments?.status === 'ready' && state.environments.items.length === 0
 }
 
 export type NodeManagementResult =

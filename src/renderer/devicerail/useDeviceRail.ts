@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { serviceObservation } from './DeviceStatus'
 import { deviceServices } from '../../shared/device-rail'
@@ -5,7 +6,7 @@ import type { DeviceRailApi, DeviceSnapshot, DeviceSnapshotEntry, DeviceStartupS
 
 const empty: DeviceSnapshot = { devices: [], health: {}, macroState: {} }
 export function deviceError(cause: unknown) {
-  return cause instanceof Error ? cause.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : '장비 작업을 완료하지 못했습니다.'
+  return cause instanceof Error ? cause.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : tr("장비 작업을 완료하지 못했습니다.")
 }
 
 export function useDeviceRail(enabled = true) {
@@ -46,7 +47,7 @@ export function useDeviceRail(enabled = true) {
     Promise.resolve({firstId:1, entries:[]}), [api])
 
   function bridge(): DeviceRailApi {
-    if (!api) throw new Error('장비 도구를 사용할 수 없습니다.')
+    if (!api) throw new Error(tr("장비 도구를 사용할 수 없습니다."))
     return api
   }
   async function perform(action: (bridge: DeviceRailApi) => Promise<void>) {
@@ -97,7 +98,7 @@ export function useDeviceRail(enabled = true) {
         applyEntry(await bridge.setFavorite(device.id, favorite))
       })
     } catch (cause) {
-      setFavoriteError(device.name + ' 즐겨찾기 · ' + deviceError(cause))
+      setFavoriteError(device.name + tr(" 즐겨찾기 · ") + deviceError(cause))
     } finally {
       favoriteRequests.current.delete(device.id)
       setPendingFavorites(new Set(favoriteRequests.current))

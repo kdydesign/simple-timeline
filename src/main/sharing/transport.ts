@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import { request } from 'node:https'
 import { checkServerIdentity, connect } from 'node:tls'
 import { X509Certificate } from 'node:crypto'
@@ -27,7 +28,7 @@ function messageFor(code: string): string {
     PAIR_LIMIT: '대기 중인 연결 요청이 너무 많습니다.', DELIVERY_CONSUMED: '연결 자격 수령이 완료되지 않았습니다. 다시 승인하세요.',
     PAIRING_INCOMPLETE: '연결 자격 수령 확인이 필요합니다. 다시 연결하세요.', INVALID_RESPONSE: '호스트의 공유 응답을 확인할 수 없습니다.',
   }
-  return messages[code] ?? '공유 연결을 확인할 수 없습니다. 공유 설정을 확인하세요.'
+  return tr(messages[code] ?? '공유 연결을 확인할 수 없습니다. 공유 설정을 확인하세요.')
 }
 function endpoint(address: SharingAddress): SharingAddress {
   return { address: normalizeIPv4(address.address), port: validatePort(address.port) }

@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('nodeMaintenance', {
   install: (version: string) => command('install', version),
   use: (version: string) => command('use', version),
   openRecoveryLocation: () => command('openRecoveryLocation'),
+  onLanguage(callback: (value: {locale:string; messages:Record<string,string>}) => void) {
+    const listener = (_event: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]) => callback(value)
+    ipcRenderer.on('node-maintenance:language', listener)
+    return () => ipcRenderer.removeListener('node-maintenance:language', listener)
+  },
   onChange(callback: (state: NodeManagementState) => void) {
     const listener = (_event: Electron.IpcRendererEvent, state: NodeManagementState) => callback(state)
     ipcRenderer.on('node-maintenance:changed', listener)

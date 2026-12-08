@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {createHash, randomUUID} from 'node:crypto'
 import {StringDecoder} from 'node:string_decoder'
 import {Client, type NextAuthHandler} from 'ssh2'
@@ -12,8 +13,8 @@ import {InteractiveMacroShell} from './interactive-shell'
 import {macroScript} from './macro-script'
 
 export class DeviceMacroError extends Error {}
-const stale = () => new DeviceMacroError('이 매크로 실행은 더 이상 해당 입력을 기다리지 않습니다.')
-const unknownResult = '연결 종료 · 결과 확인 필요'
+const stale = () => new DeviceMacroError(tr("이 매크로 실행은 더 이상 해당 입력을 기다리지 않습니다."))
+const unknownResult = () => tr('연결 종료 · 결과 확인 필요')
 
 class MacroConnection {
   private readonly client = new Client()
@@ -70,12 +71,12 @@ class MacroConnection {
     this.lastPhase = undefined
     this.changed()
     if (this.account) return this.execute()
-    this.arm(30_000, 'SSH 연결 시간이 초과되었습니다.')
+    this.arm(30_000, tr("SSH 연결 시간이 초과되었습니다."))
     this.client.on('error', error => this.close(this.errorText(error)))
-    this.client.once('close', () => this.close('SSH 연결이 종료되었습니다.'))
-    this.client.on('change password', () => this.close('서버에서 비밀번호 변경을 요구했습니다.'))
+    this.client.once('close', () => this.close(tr('SSH 연결이 종료되었습니다.'), false, true))
+    this.client.on('change password', () => this.close(tr("서버에서 비밀번호 변경을 요구했습니다.")))
     this.client.once('ready', () => {
-      if (this.closed || !run.account || !this.fingerprint) return this.close('SSH 인증에 실패했습니다.')
+      if (this.closed || !run.account || !this.fingerprint) return this.close(tr("SSH 인증에 실패했습니다."))
       this.account = run.account
       this.execute()
     })
@@ -96,13 +97,13 @@ class MacroConnection {
             run.previousFingerprint = previous
             run.phase = 'host-key'
             this.approve = verify
-            this.arm(120_000, '호스트 키 확인 시간이 초과되었습니다.')
+            this.arm(120_000, tr("호스트 키 확인 시간이 초과되었습니다."))
             this.changed()
-          } catch {this.close('저장된 호스트 키를 확인할 수 없습니다.')}
+          } catch {this.close(tr("저장된 호스트 키를 확인할 수 없습니다."))}
         },
         authHandler:(_methods, _partial, next) => {
           if (this.closed) return
-          if (!this.fingerprint || run.account || this.authenticate) return this.close('SSH 인증에 실패했습니다.')
+          if (!this.fingerprint || run.account || this.authenticate) return this.close(tr("SSH 인증에 실패했습니다."))
           this.authenticate = next
           run.phase = 'login'
           if (this.pending?.startup) {
@@ -110,11 +111,11 @@ class MacroConnection {
             this.login(run.id,username,password)
             return
           }
-          this.arm(120_000, '로그인 입력 시간이 초과되었습니다.')
+          this.arm(120_000, tr("로그인 입력 시간이 초과되었습니다."))
           this.changed()
         },
       })
-    } catch (error) {this.close(error instanceof Error ? this.errorText(error) : 'SSH 서버에 연결할 수 없습니다.')}
+    } catch (error) {this.close(error instanceof Error ? this.errorText(error) : tr("SSH 서버에 연결할 수 없습니다."))}
   }
 
   trust(id:string, fingerprint:string) {
@@ -122,14 +123,14 @@ class MacroConnection {
     if (!run || run.id !== id || run.phase !== 'host-key' || !this.approve || run.fingerprint !== fingerprint) throw stale()
     try {this.keys.approve(fingerprint, run.previousFingerprint)}
     catch {
-      this.close('호스트 키를 저장할 수 없습니다. 다시 연결해 확인하세요.')
-      throw new DeviceMacroError('호스트 키를 저장할 수 없습니다. 다시 연결해 확인하세요.')
+      this.close(tr("호스트 키를 저장할 수 없습니다. 다시 연결해 확인하세요."))
+      throw new DeviceMacroError(tr("호스트 키를 저장할 수 없습니다. 다시 연결해 확인하세요."))
     }
     const verify = this.approve
     this.approve = undefined
     this.fingerprint = fingerprint
     run.phase = 'connecting'
-    this.arm(30_000, 'SSH 인증 응답 시간이 초과되었습니다.')
+    this.arm(30_000, tr("SSH 인증 응답 시간이 초과되었습니다."))
     verify(true)
     this.changed()
   }
@@ -138,15 +139,15 @@ class MacroConnection {
     const run = this.active
     if (!run || run.id !== id || run.phase !== 'login' || !this.authenticate || !this.fingerprint) throw stale()
     if (typeof username !== 'string' || !username.length || username.length > 256 || /[\x00-\x1f\x7f]/.test(username)
-      || typeof password !== 'string' || password.length > 4096) throw new DeviceMacroError('SSH 로그인 입력을 확인하세요.')
+      || typeof password !== 'string' || password.length > 4096) throw new DeviceMacroError(tr("SSH 로그인 입력을 확인하세요."))
     try {
-      if (this.keys.get() !== this.fingerprint) return this.close('호스트 키가 바뀌었습니다. 다시 연결해 확인하세요.')
-    } catch {return this.close('저장된 호스트 키를 확인할 수 없습니다.')}
+      if (this.keys.get() !== this.fingerprint) return this.close(tr("호스트 키가 바뀌었습니다. 다시 연결해 확인하세요."))
+    } catch {return this.close(tr("저장된 호스트 키를 확인할 수 없습니다."))}
     const next = this.authenticate
     this.authenticate = undefined
     run.account = username
     run.phase = 'connecting'
-    this.arm(30_000, 'SSH 인증 응답 시간이 초과되었습니다.')
+    this.arm(30_000, tr("SSH 인증 응답 시간이 초과되었습니다."))
     // Each independent stream can split a credential at a different byte boundary.
     const protectedText = [password,username,'workrail-user:','workrail-password:'].filter(Boolean)
     this.terminalEcho = protectedText.map(text => new TerminalSecretEcho(text))
@@ -158,7 +159,7 @@ class MacroConnection {
       // ssh2 encodes password bytes synchronously, but its declaration only accepts string.
       // @ts-expect-error ssh2 supports a Buffer password.
       next({type:'password',username,password:secret})
-    } catch {this.close('SSH 인증 요청에 실패했습니다.')}
+    } catch {this.close(tr("SSH 인증 요청에 실패했습니다."))}
     finally {secret.fill(0)}
     this.changed()
   }
@@ -179,7 +180,7 @@ class MacroConnection {
   macroInput(id:string, token:string, action:DeviceMacroInputAction, value?:string) {
     if (this.active?.id !== id || !this.shell) throw stale()
     if (!this.trusted()) {
-      this.close('호스트 키를 확인할 수 없습니다. 다시 연결하세요.')
+      this.close(tr("호스트 키를 확인할 수 없습니다. 다시 연결하세요."))
       throw stale()
     }
     if (!this.shell.input(id,token,action,value)) throw stale()
@@ -188,7 +189,7 @@ class MacroConnection {
   private interactive(run:DeviceMacroRun, fileId:string, startup:TermRailStartup, commands:string) {
     if (commands.trim() && this.prepared?.canReuse(fileId)) {
       this.shell = this.prepared
-      this.arm(300_000,'실행 제한 시간 초과 · 결과 확인 필요')
+      this.arm(300_000,tr("실행 제한 시간 초과 · 결과 확인 필요"))
       this.shell.start(run,commands)
       this.changed()
       return
@@ -229,7 +230,7 @@ class MacroConnection {
       })
       this.shell = shell
       if (commands.trim()) this.prepared = shell
-      this.arm(300_000,'실행 제한 시간 초과 · 결과 확인 필요')
+      this.arm(300_000,tr("실행 제한 시간 초과 · 결과 확인 필요"))
       shell.start(run,commands,startup)
       this.changed()
     })
@@ -241,7 +242,7 @@ class MacroConnection {
     const {run,commands} = pending
     run.account = this.account
     run.fingerprint = this.fingerprint
-    this.arm(30_000, '원격 셸을 여는 시간이 초과되었습니다.')
+    this.arm(30_000, tr("원격 셸을 여는 시간이 초과되었습니다."))
     try {
       if (pending.fileId && pending.startup) {
         const startup = pending.startup
@@ -254,7 +255,7 @@ class MacroConnection {
         if (this.pending !== pending || this.closed) return channel?.destroy()
         if (error) return this.finish('failed', this.errorText(error))
         run.phase = 'running'
-        this.arm(300_000, '실행 제한 시간 초과 · 결과 확인 필요')
+        this.arm(300_000, tr("실행 제한 시간 초과 · 결과 확인 필요"))
         for (const stream of ['stdout','stderr'] as const) {
           const readable = stream === 'stdout' ? channel : channel.stderr
           const decoder = new StringDecoder('utf8')
@@ -290,19 +291,19 @@ class MacroConnection {
           else if (signal) pending.signal = signal.slice(0, 32)
         })
         channel.once('close', () => {
-          if (this.pending === pending && !this.finishWithExitStatus()) this.close(unknownResult)
+          if (this.pending === pending && !this.finishWithExitStatus()) this.close(unknownResult())
         })
         channel.end(macroScript(commands))
         this.changed()
       })
-    } catch (error) {this.close(error instanceof Error ? this.errorText(error) : '원격 셸을 열 수 없습니다.')}
+    } catch (error) {this.close(error instanceof Error ? this.errorText(error) : tr("원격 셸을 열 수 없습니다."))}
   }
 
   private finishWithExitStatus() {
     if (this.pending?.fileId) return false
     const code = this.active?.exitCode
-    if (typeof code === 'number') this.finish(code === 0 ? 'succeeded' : 'failed', '종료 코드 ' + code)
-    else if (this.pending?.signal) this.finish('failed', '종료 신호 ' + this.pending.signal)
+    if (typeof code === 'number') this.finish(code === 0 ? 'succeeded' : 'failed', tr("종료 코드 ") + code)
+    else if (this.pending?.signal) this.finish('failed', tr("종료 신호 ") + this.pending.signal)
     else return false
     return true
   }
@@ -329,7 +330,7 @@ class MacroConnection {
     this.changed()
   }
 
-  close(message = '사용자가 연결을 해제했습니다.', cancelled = false) {
+  close(message = tr("사용자가 연결을 해제했습니다."), cancelled = false, remoteClosed = false) {
     if (this.closed) return
     this.closed = true
     this.removed()
@@ -346,7 +347,7 @@ class MacroConnection {
     this.terminalEcho = []
     if (this.finishWithExitStatus()) return
     if (this.active && ['running','input','debug-password'].includes(this.active.phase) && (!cancelled || !this.pending?.fileId))
-      this.finish('uncertain', message === 'SSH 연결이 종료되었습니다.' ? unknownResult : message, true)
+      this.finish('uncertain', remoteClosed ? unknownResult() : message, true)
     else this.finish(cancelled ? 'cancelled' : 'failed', message)
   }
 }
@@ -364,10 +365,10 @@ export class DeviceMacros {
   }
 
   start(device:RailDevice, macro:DeviceMacro, startup?:TermRailStartup) {
-    if (!!macro.startup !== !!startup || macro.requiresStartup && !startup) throw new DeviceMacroError('시작 파일을 다시 선택하세요.')
-    if (this.disposed) throw new DeviceMacroError('앱이 종료 중입니다.')
+    if (!!macro.startup !== !!startup || macro.requiresStartup && !startup) throw new DeviceMacroError(tr("시작 파일을 다시 선택하세요."))
+    if (this.disposed) throw new DeviceMacroError(tr("앱이 종료 중입니다."))
     let connection = this.connections.get(device.id)
-    if (connection?.active) throw new DeviceMacroError('이 장비에서 이미 매크로를 실행하고 있습니다.')
+    if (connection?.active) throw new DeviceMacroError(tr("이 장비에서 이미 매크로를 실행하고 있습니다."))
     if (!connection?.reusable(device,startup?.username)) {
       connection?.close()
       const endpoint = {host:device.host, port:device.port}
@@ -408,7 +409,7 @@ export class DeviceMacros {
   }
 
   disconnect(deviceId:string) {
-    this.connections.get(deviceId)?.close('사용자가 연결을 해제했습니다.', true)
+    this.connections.get(deviceId)?.close(tr("사용자가 연결을 해제했습니다."), true)
   }
 
   forgetMacro(deviceId:string, macroId:string) {

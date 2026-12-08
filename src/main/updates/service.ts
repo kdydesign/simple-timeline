@@ -3,7 +3,7 @@ import { SharingNetworkError } from '../sharing/transport'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, readdir, rename, rm, lstat, statfs } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
-import { compareStableVersions, updateRole, type UpdateState, type UpdatePublication, type UpdateStatus, type UpdateErrorCode } from '../../shared/updates'
+import { compareStableVersions, updateRole, updateTarget, UPDATE_TARGETS, type UpdateTarget, type UpdateState, type UpdatePublication, type UpdateStatus, type UpdateErrorCode } from '../../shared/updates'
 import { parseUpdateManifest, hashUpdateFile } from './bundle'
 import { UpdateHostMismatchError, type UpdateCatalog } from './catalog'
 import { readUpdateStatus, downloadUpdateFile, type UpdateConnection } from './transport'
@@ -23,6 +23,7 @@ export interface UpdateSharingContext {
 }
 interface Ready {schemaVersion:1;publication:UpdatePublication;trust:string;directory:string}
 interface Options {
+ target?:UpdateTarget|null
  onSetPublisher?:(deviceId:string|null)=>Promise<void>
  notifications?:UpdateNotifications
  root:string;version:string;updaterCacheRoot?:string;catalog?:(scope?:string)=>Promise<UpdateCatalog>;chooseBundle?:()=>Promise<string|undefined>
@@ -35,17 +36,21 @@ export async function atomicUpdateRecord(path:string,value:unknown):Promise<void
  try{await file.writeFile(JSON.stringify(value));await file.sync()}finally{await file.close()}
  try{await rename(temporary,path)}finally{await rm(temporary,{force:true})}
 }
-export function parseUpdateStatus(value:unknown,hostId:string):UpdateStatus{
+export function parseUpdateStatus(value:unknown,hostId:string,target:UpdateTarget|null='win32-x64'):UpdateStatus{
  const s=value as UpdateStatus
  if(!s||s.protocolVersion!==1||s.hostId!==hostId||!Number.isSafeInteger(s.revision)||s.revision<0)throw new SharingNetworkError('INVALID_RESPONSE')
  let publication:UpdatePublication|null=null
  if(s.publication!==null){const p=s.publication
   if(!p||p.protocolVersion!==1||p.hostId!==hostId||p.revision!==s.revision||!/^[a-f0-9]{64}$/.test(p.releaseId)||!/^[a-f0-9-]{36}$/.test(p.publicationId))throw new SharingNetworkError('INVALID_RESPONSE')
-  publication={protocolVersion:1,hostId,revision:s.revision,publicationId:p.publicationId,releaseId:p.releaseId,manifest:parseUpdateManifest(p.manifest)}
+  const manifest=parseUpdateManifest(p.manifest)
+  if(updateTarget(manifest.platform,manifest.arch)!==target)throw new SharingNetworkError('INVALID_RESPONSE')
+  publication={protocolVersion:1,hostId,revision:s.revision,publicationId:p.publicationId,releaseId:p.releaseId,manifest}
  }
  return {protocolVersion:1,hostId,revision:s.revision,publication}
 }
 export async function createUpdateService(o:Options){
+ const target=o.target===undefined?'win32-x64':o.target
+ const updaterCacheRoot=target==='win32-x64'?o.updaterCacheRoot:undefined
  await mkdir(o.root,{recursive:true,mode:0o700})
  if((await lstat(o.root)).isSymbolicLink())throw Error('Invalid member update directory')
  let context:UpdateSharingContext={role:'personal',connected:false},trust:string|undefined,publication:UpdatePublication|null=null,ready:Ready|undefined
@@ -80,15 +85,31 @@ export async function createUpdateService(o:Options){
  }catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw Error('Update revision storage unavailable')}
 
  const persist=()=>{const value=ready?structuredClone(ready):undefined;return serialize(()=>value?atomicUpdateRecord(readyPath,value):rm(readyPath,{force:true}))}
+ function hostState():NonNullable<UpdateState['host']>{
+  const targets=UPDATE_TARGETS.map(target=>{
+   const state=catalog?.status(context.catalogId,target)
+   return {
+    target,
+    current:state?.current?.manifest.version??null,
+    candidate:state?.candidate?.manifest.version??null,
+    published:state?.publication?.manifest.version??null,
+    candidateBytes:state?.candidate?.manifest.files.find(file=>file.id==='installer')?.size??0,
+   }
+  })
+  const current=targets.find(target=>target.published)??targets.find(target=>target.current)
+  const candidate=targets.find(target=>target.candidate)
+  return {targets,importing,currentVersion:current?.current??null,candidateVersion:candidate?.candidate??null,
+   candidateBytes:candidate?.candidateBytes??0,publishing:!!current?.published,canPublish:!!current||!!candidate}
+ }
  function getState():UpdateState{
   const role=updateRole(context),receiver=role==='receiver'&&!context.trustPending&&!context.revoked
-  const h=catalog?.status(context.catalogId),file=publication?.manifest.files.find(f=>f.id==='installer'),busy=phase==='downloading'||phase==='verifying'||installing
+  const file=publication?.manifest.files.find(f=>f.id==='installer'),busy=phase==='downloading'||phase==='verifying'||installing
   const p=context.publisher
   const publisher=p?{deviceId:p.deviceId,name:p.name,address:p.address,port:p.port,canDesignate:p.canDesignate,isPublisher:p.isPublisher}:undefined
   return {openRequest,installedVersion:o.version,publisher,notificationError:o.notifications?.error()??false,revision,role:context.role,phase:context.authorityUnavailable?'error':phase,version:publication?.manifest.version??null,totalBytes:file?.size??0,receivedBytes:received,connected,requiresExplicitInstall:explicit,editingBlocked:o.editingBlocked?.()??false,
    canDownload:receiver&&!!publication&&connected&&!busy&&!ready,canCancel:receiver&&!!publication&&phase!=='installing'&&!o.editingBlocked?.()&&(!!ready||phase==='downloading'||phase==='verifying'),canRetry:receiver&&!!publication&&phase==='error'&&connected&&!ready,
    canInstall:receiver&&!!ready&&trust===ready.trust&&!installing&&!disposed&&!o.editingBlocked?.(),error:context.authorityUnavailable?'storage':error,
-   host:role==='publisher'?{importing,currentVersion:h?.current?.manifest.version??null,candidateVersion:h?.candidate?.manifest.version??null,candidateBytes:h?.candidate?.manifest.files.find(f=>f.id==='installer')?.size??0,publishing:!!h?.publication,canPublish:!!h?.current||!!h?.candidate}:null}
+   host:role==='publisher'?hostState():null}
  }
  function changed(){revision++;const s=getState();try{o.changed?.(s)}catch{/* Observers do not change committed state. */}for(const listener of listeners)try{listener(s)}catch{/* Ignore detached views. */}}
  const current=(g:number)=>!disposed&&generation===g
@@ -100,7 +121,7 @@ export async function createUpdateService(o:Options){
   const info=await lstat(readyPath);if(!info.isFile()||info.isSymbolicLink()||info.size>1024*1024)throw Error('Invalid ready record')
   const r=JSON.parse(await readFile(readyPath,'utf8')) as Ready
   if(r.schemaVersion!==1||!/^[a-f0-9-]{36}$/.test(r.directory)||!/^[a-f0-9]{64}$/.test(r.trust))throw Error('Invalid ready record')
-  r.publication=parseUpdateStatus({protocolVersion:1,hostId:r.publication.hostId,revision:r.publication.revision,publication:r.publication},r.publication.hostId).publication!
+  r.publication=parseUpdateStatus({protocolVersion:1,hostId:r.publication.hostId,revision:r.publication.revision,publication:r.publication},r.publication.hostId,target).publication!
   if(r.publication.revision<(observed[r.trust]??-1))throw new SharingNetworkError('INVALID_RESPONSE')
   await observe(r.trust,r.publication.revision)
   if(compareStableVersions(r.publication.manifest.version,o.version)>0){await verify(r);ready=r;publication=r.publication;phase='waiting';explicit=true}
@@ -120,9 +141,10 @@ export async function createUpdateService(o:Options){
   let requestGeneration=g
   const work=(async()=>{
    try{
-    const response=await (o.readStatus??readUpdateStatus)({...c,signal:controller.signal})
+    if(!target)throw new SharingNetworkError('UNSUPPORTED')
+    const response=await (o.readStatus??readUpdateStatus)({...c,target,signal:controller.signal})
     let status:UpdateStatus
-    try{status=parseUpdateStatus(response,c.trust.hostId)}catch{throw new SharingNetworkError('INVALID_RESPONSE')}
+    try{status=parseUpdateStatus(response,c.trust.hostId,target)}catch{throw new SharingNetworkError('INVALID_RESPONSE')}
     if(!current(g))return
     if(status.revision<(observed[fingerprint(c)]??-1))throw new SharingNetworkError('INVALID_RESPONSE')
     const next=status.publication&&compareStableVersions(status.publication.manifest.version,o.version)>0?status.publication:null
@@ -226,7 +248,7 @@ export async function createUpdateService(o:Options){
     if(space.bavail*space.bsize<selected.manifest.files.reduce((sum,file)=>sum+file.size,0)+installerBytes*2+64*1024*1024)throw Object.assign(Error('Insufficient update space'),{code:'ENOSPC'})
     await mkdir(directory,{mode:0o700})
     for(const file of selected.manifest.files){
-     await (o.downloadFile??downloadUpdateFile)({...c,releaseId:selected.releaseId,file,destination:join(directory,file.name),signal:controller.signal,progress:bytes=>{if(current(g)&&file.id==='installer'){received=bytes;changed()}}})
+     await (o.downloadFile??downloadUpdateFile)({...c,target:target!,releaseId:selected.releaseId,file,destination:join(directory,file.name),signal:controller.signal,progress:bytes=>{if(current(g)&&file.id==='installer'){received=bytes;changed()}}})
      if(!current(g))return
     }
     phase='verifying';changed();await check();if(!current(g)||publication!==selected)return
@@ -270,7 +292,7 @@ export async function createUpdateService(o:Options){
   async requestOpen(){if(disposed)return;await check();if(disposed)return;openRequest=randomUUID();changed()},
   acknowledgeOpen(token:string){if(openRequest===token){openRequest=null;changed()}},
   async recordAttempt(input:InstallInput,cacheFiles:string[]){
-   if(cacheFiles.some(p=>!o.updaterCacheRoot||dirname(p)!==join(o.updaterCacheRoot,'pending')))throw Error('Unexpected updater cache path')
+   if(cacheFiles.some(p=>!updaterCacheRoot||dirname(p)!==join(updaterCacheRoot,'pending')))throw Error('Unexpected updater cache path')
    await atomicUpdateRecord(join(o.root,'attempt.json'),{schemaVersion:1,id:randomUUID(),fromVersion:o.version,targetVersion:input.publication.manifest.version,releaseId:input.publication.releaseId,sha256:input.publication.manifest.files.find(f=>f.id==='installer')!.sha256,stage:'handoff',cacheFiles})
   },
   async confirmHealthyStartup(){
@@ -290,7 +312,7 @@ export async function createUpdateService(o:Options){
      if(attempt.targetVersion===o.version){
       if(!Array.isArray(attempt.cacheFiles))throw Error('Invalid install attempt')
       for(const path of attempt.cacheFiles){
-       if(typeof path!=='string'||!o.updaterCacheRoot||dirname(path)!==join(o.updaterCacheRoot,'pending'))throw Error('Invalid cache path')
+       if(typeof path!=='string'||!updaterCacheRoot||dirname(path)!==join(updaterCacheRoot,'pending'))throw Error('Invalid cache path')
        try{if((await hashUpdateFile(path)).sha256===attempt.sha256)await rm(path,{force:true})}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e}
       }
       await atomicUpdateRecord(join(o.root,'attempt.json'),{...attempt,stage:'healthy',cacheFiles:[]})

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useEffect, useRef, useState} from 'react'
 import {termRailSessionLimit} from '../../shared/termrail-ssh'
 import {hostError, portError} from '../../shared/termrail-endpoint'
@@ -16,8 +17,8 @@ function workspaceTabs(state: Workspace) {
 
 function nextName(used: Set<string>) {
   let n = 1
-  while (used.has('작업 ' + n)) n++
-  const name = '작업 ' + n
+  while (used.has(tr("작업 ") + n)) n++
+  const name = tr("작업 ") + n
   used.add(name)
   return name
 }
@@ -33,10 +34,10 @@ function windowBounds(win: Window): Bounds {
 
 function prepareWindow(tab: Tab, bounds?: Bounds): Floating {
   const win = openTermWindow(bounds)
-  if (!win) throw Error('별도 창을 열 수 없습니다.')
+  if (!win) throw Error(tr("별도 창을 열 수 없습니다."))
   try {
     const doc = win.document
-    doc.documentElement.lang = 'ko'
+    doc.documentElement.lang = document.documentElement.lang
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme
     for (const el of document.head.querySelectorAll<HTMLStyleElement | HTMLLinkElement>('style,link[rel="stylesheet"]')) {
       const clone = el.cloneNode(true) as HTMLStyleElement | HTMLLinkElement
@@ -78,7 +79,7 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
   function stop(id: string) {
     if (!live.current.delete(id)) return
     ended.current.delete(id)
-    void window.termRailSsh?.close(id).catch(() => report('SSH 세션을 종료할 수 없습니다.'))
+    void window.termRailSsh?.close(id).catch(() => report(tr("SSH 세션을 종료할 수 없습니다.")))
     setErrors(previous => {
       if (!previous.has(id)) return previous
       const next = new Set(previous)
@@ -100,12 +101,16 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
     const check = () => {
       for (const entry of current.current.windows) {
         if (entry.win.closed) reattach(entry.win)
-        else entry.mount.ownerDocument.documentElement.dataset.theme = document.documentElement.dataset.theme
+        else {
+          const root = entry.mount.ownerDocument.documentElement
+          root.dataset.theme = document.documentElement.dataset.theme
+          root.lang = document.documentElement.lang
+        }
       }
     }
     const timer = window.setInterval(check, 500)
     const observer = new MutationObserver(check)
-    observer.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']})
+    observer.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme', 'lang']})
     return () => {clearInterval(timer); observer.disconnect()}
   }, [workspace.windows.length])
   useEffect(() => () => {
@@ -127,7 +132,7 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
   }
   function hasCapacity() {
     if (live.current.size < termRailSessionLimit) return true
-    report(`터미널은 최대 ${termRailSessionLimit}개까지 열 수 있습니다.`)
+    report(tr("터미널은 최대 {0}개까지 열 수 있습니다.", termRailSessionLimit))
     return false
   }
   function connect(profile: Profile, temporary = false) {
@@ -212,7 +217,7 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
       update({tabs, selected: state.selected === id ? tabs[0]?.id ?? null : state.selected, windows: [...state.windows, floating]})
       watch(floating)
       floating.win.focus()
-    } catch { report('별도 창을 열 수 없습니다.') }
+    } catch { report(tr("별도 창을 열 수 없습니다.")) }
   }
   function temporaryProfiles(): Profile[] {
     const pending = new Map<string, Profile>()
@@ -260,7 +265,7 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
       next = {tabs, selected: tabs[layout.selected]?.id ?? null, windows}
     } catch (error) {
       for (const entry of windows) entry.win.close()
-      report(error instanceof Error ? error.message : '레이아웃을 열 수 없습니다.')
+      report(error instanceof Error ? error.message : tr("레이아웃을 열 수 없습니다."))
       return
     }
     const previous = current.current

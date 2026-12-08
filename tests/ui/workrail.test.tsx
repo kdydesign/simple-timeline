@@ -1041,3 +1041,12 @@ it('keeps the live log toggle local to one running operation and opens its termi
   act(() => fixture.emit({ busy: null, error, operationResult: { id: 'job-2', error } }))
   expect(screen.getByText('two')).toBeVisible()
 })
+
+it('opens the official nvm-sh guide from NodeRail when no Apple Silicon manager is installed', async () => {
+  const fixture = nodeFixture({platform: 'darwin', manager: {status: 'missing', version: null}, installedVersions: [], activeVersion: null,
+    environments: {status: 'ready', items: [], selectedId: null, error: null}})
+  render(<App initialTool="node" api={memoryApi().api} />)
+  fireEvent.click(await within(node()).findByRole('button', {name: 'nvm 설치 안내'}))
+  expect(fixture.api.openManagerRelease).toHaveBeenCalledWith('mac:nvm')
+  expect(within(node()).queryByText(/nvm-windows/)).toBeNull()
+})

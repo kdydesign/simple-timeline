@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {randomUUID} from 'node:crypto'
 import {rename, unlink, writeFile} from 'node:fs/promises'
 import {dialog, type BrowserWindow} from 'electron'
@@ -13,7 +14,7 @@ export function postRailTransferDialogs(window:BrowserWindow) {
   let picking = false
   return {
     async export(store:PostRailStore, check:()=>void) {
-      const picked = await dialog.showSaveDialog(window,{title:'PostRail JSON 내보내기',defaultPath:'postrail.json',filters})
+      const picked = await dialog.showSaveDialog(window,{title:tr('PostRail JSON 내보내기'),defaultPath:'postrail.json',filters})
       check()
       if (picked.canceled || !picked.filePath) return
       const json = encodeLibrary(store.readTransfer())
@@ -29,7 +30,7 @@ export function postRailTransferDialogs(window:BrowserWindow) {
       picking = true
       pending = undefined
       try {
-        const picked = await dialog.showOpenDialog(window,{title:'PostRail JSON 가져오기',properties:['openFile'],filters})
+        const picked = await dialog.showOpenDialog(window,{title:tr('PostRail JSON 가져오기'),properties:['openFile'],filters})
         check()
         if (picked.canceled || !picked.filePaths[0]) return null
         const bytes = await readBounded(picked.filePaths[0],maxTransferBytes).catch(()=>{

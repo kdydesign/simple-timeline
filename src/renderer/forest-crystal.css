@@ -383,8 +383,30 @@ html[data-update-frozen="true"] .saving-content { opacity:.65; }
 }
 .sharing-settings .holiday-weekdays button[aria-pressed=true]:hover:enabled,
 .sharing-settings .sharing-role button[aria-pressed=true]:hover:enabled {background-color:rgba(211,110,110,.25);}
-.settings-tabs {display:flex;gap:6px;border-bottom:1px solid var(--border);padding:8px 0 12px;flex-shrink:0;}
+.settings-tabs {display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border);padding:8px 0 12px;flex-shrink:0;}
 .settings-title-controls {display:flex;align-items:center;gap:6px;}
+.sharing-settings .settings-tabs button { height:auto; min-height:32px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media (max-height:540px) {
+ .sharing-settings.sharing-settings-host { max-height:calc(100dvh - 20px); gap:6px; }
+ .sharing-settings .editor-title h2 { margin-block:4px; }
+ .sharing-settings .settings-tabs { padding-block:4px 8px; }
+}
+@media (max-width:710px) {
+ .toolbar {gap:6px; min-height:48px; padding:6px 8px;}
+ .toolbar .month-controls {padding-inline-start:0;}
+}
+.sharing-settings .settings-language {
+ grid-template-columns:minmax(0, 22rem) auto;
+ justify-content:start;
+ align-items:center;
+ gap:8px;
+ padding-top:12px;
+}
+.settings-language :is(label,p) {grid-column:1/-1; margin:0;}
+.settings-language label {font-weight:600;}
+.settings-language p {color:var(--muted);}
+.settings-language select {max-width:100%;}
+.settings-language button {min-height:36px; justify-self:start;}
 .sharing-settings .settings-tabs button[aria-selected=true] {background:var(--selected-control);border-color:var(--selected-border);}
 .sharing-settings [role=tabpanel][hidden] {display:none;}
 .sharing-settings section.holiday-settings {margin-top:18px;}

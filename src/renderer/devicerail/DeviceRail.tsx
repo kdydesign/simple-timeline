@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { BellOff, Pencil, Plus, RefreshCw, Star, Terminal, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { deviceServices } from '../../shared/device-rail'
@@ -20,7 +21,7 @@ type MacroAction = { kind: 'edit'; macro?: DeviceMacro } | { kind: 'delete'; mac
 function ServerIdentity({ device, rail, children }: {
   device: RailDevice; rail: DeviceRailController; children: ReactNode
 }) {
-  const label = device.name + ' 즐겨찾기 ' + (device.favorite ? '해제' : '추가')
+  const label = device.favorite ? tr("{0} 즐겨찾기 해제", device.name) : tr("{0} 즐겨찾기 추가", device.name)
   const pending = rail.pendingFavorites.has(device.id)
   return <div className="device-identity">
     <button type="button" className="device-icon-button workrail-favorite" title={label}
@@ -32,7 +33,7 @@ function ServerIdentity({ device, rail, children }: {
       <Star size={18} fill={device.favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
     </button>
     {children}
-    {device.alertsEnabled && <span className="device-alert-bell" role="img" title="SSH 이상 알림 켜짐" aria-label="SSH 이상 알림 켜짐">
+    {device.alertsEnabled && <span className="device-alert-bell" role="img" title={tr("SSH 이상 알림 켜짐")} aria-label={tr("SSH 이상 알림 켜짐")}>
       <Icon name="bell"/>
     </span>}
   </div>
@@ -40,11 +41,11 @@ function ServerIdentity({ device, rail, children }: {
 
 function DeviceTools({ label, disabled, onAction }: { label: string; disabled: boolean; onAction: (kind: ManageAction) => void }) {
   return <div className="device-manage-actions" onClick={event => event.stopPropagation()}>
-    <button type="button" className="device-icon-button" aria-label={label + ' 수정'} title={label + ' 수정'}
+    <button type="button" className="device-icon-button" aria-label={tr("{0} 수정", label)} title={tr("{0} 수정", label)}
       disabled={disabled} onClick={() => onAction('edit')}>
       <Pencil size={15} aria-hidden="true"/>
     </button>
-    <button type="button" className="device-icon-button" aria-label={label + ' 삭제'} title={label + ' 삭제'}
+    <button type="button" className="device-icon-button" aria-label={tr("{0} 삭제", label)} title={tr("{0} 삭제", label)}
       disabled={disabled} onClick={() => onAction('delete')}>
       <Trash2 size={15} aria-hidden="true"/>
     </button>
@@ -56,19 +57,19 @@ function Observation({ label, target, observation, now }: {
 }) {
   const statusText = target && observation?.message.startsWith('HTTP ') ? observation.message : undefined
   const authority = target?.match(/^https?:\/\/[^/?#]+(?=[/?#])/i)?.[0]
-  return <section className="device-observation" aria-label={label + ' 검사 결과'}>
+  return <section className="device-observation" aria-label={tr("{0} 검사 결과", label)}>
     <h4>{label}</h4>
     <div className="device-observation-state">
       <DeviceStatus observation={observation} configured={!!target} statusText={statusText} now={now}/>
-      {target && observation?.checking && <span className="device-checking">검사 중…</span>}
+      {target && observation?.checking && <span className="device-checking">{tr("검사 중…")}</span>}
     </div>
     {target && <>
       <dl className="device-observation-facts">
-        <div><dt>마지막 검사</dt><dd><DeviceTime at={observation?.checkedAt ?? null}/></dd></div>
-        <div><dt>검사 대상</dt><dd className="device-mono">
+        <div><dt>{tr("마지막 검사")}</dt><dd><DeviceTime at={observation?.checkedAt ?? null}/></dd></div>
+        <div><dt>{tr("검사 대상")}</dt><dd className="device-mono">
           {authority ? <>{authority}<wbr/>{target.slice(authority.length)}</> : target}
         </dd></div>
-        <div><dt>마지막 성공</dt><dd><DeviceTime at={observation?.lastSuccessAt ?? null}/></dd></div>
+        <div><dt>{tr("마지막 성공")}</dt><dd><DeviceTime at={observation?.lastSuccessAt ?? null}/></dd></div>
       </dl>
       {observation?.message && !statusText && <p className="device-observation-message">{observation.message}</p>}
     </>}
@@ -95,40 +96,39 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
     finally { setOpeningSsh(false) }
   }
   const close = () => setAction(null)
-  return <section className="workrail-surface device-detail planrail-scroll" aria-label="장비 상세">
+  return <section className="workrail-surface device-detail planrail-scroll" aria-label={tr("장비 상세")}>
     <header className="device-detail-head">
       <ServerIdentity device={device} rail={rail}><h3>{device.name}</h3></ServerIdentity>
       <button type="button" className="workrail-control workrail-primary" disabled={openingSsh} onClick={() => void openSsh()}>
-        <Terminal size={15} aria-hidden="true"/>SSH 열기
-      </button>
+        <Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>
       <div className="device-detail-address">
         <p className="device-address">{sshTarget}</p>
         {device.location && <span className="device-sub">{device.location}</span>}
       </div>
-      <DeviceTools label="장비" disabled={rail.pendingFavorites.has(device.id)} onAction={onManage}/>
+      <DeviceTools label={tr("장비")} disabled={rail.pendingFavorites.has(device.id)} onAction={onManage}/>
     </header>
-    {device.description && <p className="device-metadata" aria-label="장비 설명">{device.description}</p>}
+    {device.description && <p className="device-metadata" aria-label={tr("장비 설명")}>{device.description}</p>}
     {error && <p className="device-error" role="alert">{error}</p>}
     <div className="device-observations">
       <Observation label="SSH" target={sshTarget} now={now} observation={health?.ssh}/>
-      <section className="device-service-results" aria-label="제품 서비스 검사 결과">
-        <header><h4>제품 서비스</h4><ServiceSummary device={device} health={health} now={now}/></header>
-        {services.length > 0 && <table aria-label="제품 서비스 검사">
-          <thead><tr><th>서비스 이름</th><th>검사 대상</th><th>상태</th><th>알림</th><th>마지막 검사</th></tr></thead>
+      <section className="device-service-results" aria-label={tr("제품 서비스 검사 결과")}>
+        <header><h4>{tr("제품 서비스")}</h4><ServiceSummary device={device} health={health} now={now}/></header>
+        {services.length > 0 && <table aria-label={tr("제품 서비스 검사")}>
+          <thead><tr><th>{tr("서비스 이름")}</th><th>{tr("검사 대상")}</th><th>{tr("상태")}</th><th>{tr("알림")}</th><th>{tr("마지막 검사")}</th></tr></thead>
           <tbody>{services.map(({id, name, check, alertsEnabled}) => {
             const result = serviceObservation(health, id)
             const target = check.kind === 'tcp' ? endpoint(device.host, check.port) : check.url
-            const alertLabel = name + ' 이상 알림 ' + (alertsEnabled ? '켜짐' : '꺼짐')
+            const alertLabel = name + tr(" 이상 알림 ") + (alertsEnabled ? tr("켜짐") : tr("꺼짐"))
             return <tr key={id}>
               <th scope="row">{name}</th>
               <td><small>{check.kind === 'tcp' ? 'TCP' : 'HTTP(S)'}</small><span className="device-mono">{target}</span></td>
-              <td><DeviceStatus observation={result} statusText={result?.state === 'ok' ? '정상' : result?.state === 'failed' ? '장애' : '미확인'} now={now}/>
-                {result?.checking && <small>검사 중…</small>}
+              <td><DeviceStatus observation={result} statusText={result?.state === 'ok' ? tr("정상") : result?.state === 'failed' ? tr("장애") : tr("미확인")} now={now}/>
+                {result?.checking && <small>{tr("검사 중…")}</small>}
                 {result?.message && <small>{result.message}</small>}</td>
               <td><span role="img" title={alertLabel} aria-label={alertLabel} className={alertsEnabled ? 'device-alert-bell' : 'device-alert-off'}>
                 {alertsEnabled ? <Icon name="bell"/> : <BellOff size={14} aria-hidden="true"/>}</span></td>
               <td><DeviceTime at={result?.checkedAt ?? null}/>
-                {result?.lastSuccessAt != null && result.state !== 'ok' && <small>마지막 성공 <DeviceTime at={result.lastSuccessAt}/></small>}</td>
+                {result?.lastSuccessAt != null && result.state !== 'ok' && <small>{tr("마지막 성공")} <DeviceTime at={result.lastSuccessAt}/></small>}</td>
             </tr>
           })}</tbody>
         </table>}
@@ -137,10 +137,10 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
     <DeviceMacros device={device} rail={rail} addButtonRef={addMacroButton} edit={macro => setAction({ kind: 'edit', macro })}
       remove={macro => setAction({ kind: 'delete', macro })}/>
     {action?.kind === 'edit' && <MacroEditor device={device} macro={action.macro} save={rail.save} close={close}/>}
-    {action?.kind === 'delete' && <DeviceDialog title="매크로 삭제" confirm="삭제" danger onClose={close}
+    {action?.kind === 'delete' && <DeviceDialog title={tr("매크로 삭제")} confirm={tr("삭제")} danger onClose={close}
       focusAfterSubmit={() => addMacroButton.current?.focus()}
       onSubmit={() => rail.save({...device, macros: device.macros.filter(item => item.id !== action.macro.id)})}>
-      <p>‘{device.name}’의 ‘{action.macro.name}’ 매크로를 삭제할까요?</p>
+      <p>{tr("‘{0}’의 ‘{1}’ 매크로를 삭제할까요?", device.name, action.macro.name)}</p>
     </DeviceDialog>}
   </section>
 }
@@ -170,21 +170,21 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
   }
   return <main className="workrail-screen device-screen" aria-label="DeviceRail">
     <div className="device-workarea">
-      <header className="device-toolbar"><h2>서버 목록</h2>
+      <header className="device-toolbar"><h2>{tr("서버 목록")}</h2>
         <DeviceTransfer rail={rail} reportError={setError}/>
         <button type="button" className="workrail-control" disabled={(!devices.length && !rail.error) || refreshing}
           onClick={() => { if (rail.error && !rail.ready) void rail.reload(); else void refresh() }}>
-          <RefreshCw size={14} aria-hidden="true"/>{refreshing ? '검사 중…' : '다시 검사'}</button>
+          <RefreshCw size={14} aria-hidden="true"/>{refreshing ? tr("검사 중…") : tr("다시 검사")}</button>
         <button ref={registerButton} type="button" className="workrail-control workrail-primary" disabled={!rail.ready} onClick={() => setAction({ kind: 'create' })}>
-          <Plus size={15} aria-hidden="true"/>장비 등록</button>
+          <Plus size={15} aria-hidden="true"/>{tr("장비 등록")}</button>
       </header>
       {(error || rail.error) && <p role="alert" className="device-error">{error || rail.error}</p>}
       {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
       {rail.ready && devices.length > 0 ? <div className="device-panels">
         <div className="workrail-surface device-list">
           <div className="device-table-scroll planrail-scroll">
-            <table className="device-table" aria-label="등록 장비">
-              <thead><tr><th scope="col">서버 이름</th><th scope="col">SSH</th><th scope="col">제품 서비스</th><th scope="col" aria-label="행 도구"/></tr></thead>
+            <table className="device-table" aria-label={tr("등록 장비")}>
+              <thead><tr><th scope="col">{tr("서버 이름")}</th><th scope="col">SSH</th><th scope="col">{tr("제품 서비스")}</th><th scope="col" aria-label={tr("행 도구")}/></tr></thead>
               <tbody>{devices.map(device => {
                 const isSelected = selected?.id === device.id
                 const health = rail.snapshot.health[device.id]
@@ -201,26 +201,26 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
               })}</tbody>
             </table>
           </div>
-          <footer className="device-table-footer"><span>등록 장비 {devices.length}대 · 점검 필요 {rail.needsAttention}대</span><span>마지막 검사 <DeviceTime at={lastCheck || null}/></span></footer>
+          <footer className="device-table-footer"><span>{tr("등록 장비 {0}대 · 점검 필요 {1}대", devices.length, rail.needsAttention)}</span><span>{tr("마지막 검사")} <DeviceTime at={lastCheck || null}/></span></footer>
         </div>
         {selected && <DeviceDetail key={selected.id} device={selected} rail={rail} now={now} onOpenSsh={onOpenSsh}
           onManage={kind => setAction({ kind, deviceId: selected.id })}/>}
       </div> : (rail.ready || !rail.error) && <p className="workrail-surface device-empty">
-        {rail.ready ? <>등록한 장비가 없습니다. 장비 등록에서 SSH 주소와 제품 서비스 검사 대상을 입력하세요.<span className="device-sub">점검 필요 {rail.needsAttention}대</span></> :
-          rail.available ? '장비를 불러오는 중…' : '장비 도구를 사용할 수 없습니다.'}
+        {rail.ready ? <>{tr("등록한 장비가 없습니다. 장비 등록에서 SSH 주소와 제품 서비스 검사 대상을 입력하세요.")}<span className="device-sub">{tr("점검 필요 {0}대", rail.needsAttention)}</span></> :
+          rail.available ? tr("장비를 불러오는 중…") : tr("장비 도구를 사용할 수 없습니다.")}
       </p>}
     </div>
     <DeviceConsole rail={rail}/>
     {action?.kind === 'create' && <DeviceEditor save={rail.save} close={close}/>}
     {action?.kind === 'edit' && actionDevice && <DeviceEditor device={actionDevice} save={rail.save} close={close}/>}
-    {action?.kind === 'delete' && actionDevice && <DeviceDialog title="장비 삭제" confirm="삭제" danger onClose={close}
+    {action?.kind === 'delete' && actionDevice && <DeviceDialog title={tr("장비 삭제")} confirm={tr("삭제")} danger onClose={close}
       focusAfterSubmit={() => {
         const next = selectedName.current
         if (next && next.dataset.deviceId !== actionDevice.id) next.focus()
         else registerButton.current?.focus()
       }}
       onSubmit={() => rail.remove(actionDevice.id)}>
-      <p>‘{actionDevice.name}’ 장비와 이 장비에 저장한 매크로를 삭제할까요?</p>
+      <p>{tr("‘{0}’ 장비와 이 장비에 저장한 매크로를 삭제할까요?", actionDevice.name)}</p>
     </DeviceDialog>}
   </main>
 }

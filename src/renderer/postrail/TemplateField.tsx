@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {createContext,useContext,useId,useLayoutEffect,useRef,useState,type AriaAttributes,type KeyboardEvent,type MouseEvent} from 'react'
 import type {PrRepeatVariable} from '../../shared/postrail'
 import {Popover,PopoverAnchor,PopoverContent} from '../components/ui/popover'
@@ -49,8 +50,8 @@ export function TemplateField({value,onValueChange,completeUrl,repeatVariables,j
   const current=Math.min(selected,choices.length-1)
   const hoverKey=hover?.dataset.variable
   const repeat=repeatVariables?.find(row=>row.name===hoverKey)
-  const tip=repeat ? '요청 반복 변수 · 다음 값 '+repeat.next :
-    environment && hoverKey!==undefined && Object.hasOwn(environment,hoverKey) ? '환경 변수 · '+environment[hoverKey] : ''
+  const tip=repeat ? tr("요청 반복 변수 · 다음 값 ")+repeat.next :
+    environment && hoverKey!==undefined && Object.hasOwn(environment,hoverKey) ? tr("환경 변수 · ")+environment[hoverKey] : ''
 
   function sync() {
     if (ink.current && field.current) {
@@ -128,7 +129,7 @@ export function TemplateField({value,onValueChange,completeUrl,repeatVariables,j
       <PopoverAnchor virtualRef={{current:choices.length ? field.current! : hover!}}/>
       <PopoverContent container={field.current?.closest('dialog')} align="start" sideOffset={3} hideWhenDetached
         role={choices.length ? 'listbox' : 'tooltip'} id={choices.length ? listId : undefined}
-        aria-label={choices.length ? '환경 변수 자동완성' : undefined}
+        aria-label={choices.length ? tr("환경 변수 자동완성") : undefined}
         className={choices.length ? 'pr-variable-options' : 'pr-variable-tip'}
         onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}>
         {choices.length ? choices.map((name,i)=><div key={name} id={listId+i} role="option" aria-selected={i===current}

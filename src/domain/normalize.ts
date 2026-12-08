@@ -1,7 +1,8 @@
+import {tr} from '../shared/locale'
 import { DomainValidationError } from './error'
 export function normalizeName(value: unknown, field = 'name'): string {
   if (typeof value !== 'string' || !value.trim())
-    throw new DomainValidationError(field, '이름을 입력해 주세요.')
+    throw new DomainValidationError(field, tr("이름을 입력해 주세요."))
   return value.trim()
 }
 export function normalizeParticipants(value: unknown): string[] {
@@ -13,7 +14,7 @@ export function normalizeColor(value: unknown): string {
   if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value))
     throw new DomainValidationError(
       'color',
-      '색상은 #RRGGBB 형식으로 입력해 주세요.',
+      tr("색상은 #RRGGBB 형식으로 입력해 주세요."),
     )
   return value.toUpperCase()
 }

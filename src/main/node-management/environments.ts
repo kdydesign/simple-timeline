@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isEnvironmentId, type NodeEnvironment, type NodeManagementError, type NodeManagementState, type StandaloneRemovalConfirmation } from '../../shared/node-management'
+import { missingMacNodeManager, isEnvironmentId, type NodeEnvironment, type NodeManagementError, type NodeManagementState, type StandaloneRemovalConfirmation } from '../../shared/node-management'
 import type { MutationBarrier } from '../updates/installer'
 import { nodeManagementError, type NodeManagementService } from './service'
 
@@ -59,11 +59,13 @@ export function createEnvironmentCoordinator(options: {
   start(environment: NodeEnvironment): Promise<void>
   createWindows(changed: EnvironmentChanged, history?: EnvironmentLogHistory): Backend
   createWsl(environment: NodeEnvironment, changed: EnvironmentChanged, history?: EnvironmentLogHistory): Backend
+  createMac?(environment: NodeEnvironment, changed: EnvironmentChanged, history?: EnvironmentLogHistory): Backend
   changed: EnvironmentChanged
   opener?: { openPath(path: string): Promise<string>; openExternal(url: string): Promise<void> }
   barrier?: MutationBarrier
 }) {
-  const supported = options.platform === 'win32' && options.arch === 'x64'
+  const mac = options.platform === 'darwin' && options.arch === 'arm64'
+  const supported = mac || options.platform === 'win32' && options.arch === 'x64'
   const empty = () => emptyNodeState(options.platform, supported)
   let environments: NonNullable<NodeManagementState['environments']> = { status: 'loading', selectedId: null, items: [], error: null }
   let state: NodeManagementState = { ...empty(), environments }
@@ -113,7 +115,7 @@ export function createEnvironmentCoordinator(options: {
       }
       publish(snapshot)
     }
-    backend = next.kind === 'windows' ? options.createWindows(changed, history) : options.createWsl(next, changed, history)
+    backend = next.kind === 'windows' ? options.createWindows(changed, history) : next.kind === 'macos' ? options.createMac?.(next, changed, history) : options.createWsl(next, changed, history)
   }
 
   function detect() {
@@ -127,13 +129,13 @@ export function createEnvironmentCoordinator(options: {
         ])
         if (generation !== scan) return
         saved = previous ?? null
-        const selected = saved ? items.find(e => e.id === saved) : items.length === 1 ? items[0] : undefined
-        if (!saved && selected) {
+        const selected = mac && items.length === 1 ? items[0] : saved ? items.find(e => e.id === saved) : items.length === 1 ? items[0] : undefined
+        if (!mac && !saved && selected) {
           await options.store.write(selected.id)
           if (generation !== scan) return
           saved = selected.id
         }
-        environments = { status: 'ready', items, selectedId: selected?.id ?? null, error: saved && !selected ? invalid('이전 환경을 찾지 못했습니다. 관리할 환경을 다시 선택해 주세요.') : null }
+        environments = { status: 'ready', items, selectedId: selected?.id ?? null, error: saved && !selected && (!mac || items.length > 0) ? invalid('이전 환경을 찾지 못했습니다. 관리할 환경을 다시 선택해 주세요.') : null }
         activate(selected)
       } catch {
         if (generation !== scan) return
@@ -202,8 +204,14 @@ export function createEnvironmentCoordinator(options: {
     }
     if (busy() || state.busy) return denied(nodeManagementError('busy'))
     const selected = active, target = backend, opener = options.opener
-    if (generation !== epoch || !selected || !targetSelected() || selected.id !== expectedId) return denied(invalid('선택한 환경이 바뀌었습니다. 환경을 다시 확인해 주세요.'))
     if (options.barrier?.blocked()) return denied(nodeManagementError('shutdown'))
+    if (destination === 'release' && expectedId === 'mac:nvm' && missingMacNodeManager(state) && opener) {
+      try {
+        await opener.openExternal('https://github.com/nvm-sh/nvm#installing-and-updating')
+        return state
+      } catch { return denied({code: 'operation-failed', message: '공식 릴리스 페이지를 열지 못했습니다. 환경과 기본 브라우저 설정을 확인해 주세요.'}) }
+    }
+    if (generation !== epoch || !selected || !targetSelected() || selected.id !== expectedId) return denied(invalid('선택한 환경이 바뀌었습니다. 환경을 다시 확인해 주세요.'))
     const failed = (message: string) => denied({ code: 'operation-failed', message })
     const cannotVerify = () => denied(invalid('관리자 폴더를 확인하지 못했습니다. 선택한 환경을 다시 검사해 주세요.'))
     if (destination === 'folder') {
@@ -217,7 +225,7 @@ export function createEnvironmentCoordinator(options: {
       if (!registered) return denied(invalid('선택한 환경의 등록 정보를 다시 확인해 주세요.'))
       if (!opener) throw Error('Missing opener')
       if (destination === 'release') {
-        const url = selected.kind === 'windows' ? 'https://github.com/nvm-windows/nvm/releases/latest' : 'https://github.com/nodenv/nodenv/releases/latest'
+        const url = selected.kind === 'windows' ? 'https://github.com/nvm-windows/nvm/releases/latest' : selected.id === 'mac:nvm' ? 'https://github.com/nvm-sh/nvm/releases/latest' : 'https://github.com/nodenv/nodenv/releases/latest'
         await opener.openExternal(url)
       } else {
         if (!registered.running) return denied(invalid('환경 시작 후 열 수 있습니다.'))

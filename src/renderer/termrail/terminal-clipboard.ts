@@ -1,3 +1,4 @@
+import {primaryShortcut} from '../shortcut'
 import type {Terminal} from '@xterm/xterm'
 
 export function bindTerminalClipboard(host: HTMLElement, term: Terminal, connected: () => boolean) {
@@ -23,10 +24,10 @@ export function bindTerminalClipboard(host: HTMLElement, term: Terminal, connect
     })
   }
   function keyDown(event: KeyboardEvent) {
-    if (!event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.isComposing) return
+    if (!primaryShortcut(event) || event.shiftKey || event.altKey || event.isComposing) return
     const key = event.key.toLowerCase()
     if (key !== 'v' && !(key === 'c' && term.getSelection())) return
-    // Let Chromium deliver Ctrl+V as a native paste to the focused xterm textarea.
+    // Let Chromium deliver the platform paste shortcut to the focused xterm textarea.
     // xterm's keydown handler would otherwise translate it into terminal input.
     event.stopPropagation()
     if (key === 'v' && connected() && !event.repeat) return

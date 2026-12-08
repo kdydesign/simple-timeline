@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { constants, type ReadStream } from 'node:fs'
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { UPDATE_PROTOCOL_VERSION, compareStableVersions, type UpdateCatalogState, type UpdateFile, type UpdateFileId, type UpdatePublication, type UpdateRelease, type UpdateStatus } from '../../shared/updates'
+import { UPDATE_PROTOCOL_VERSION, UPDATE_TARGETS, type UpdateTarget, compareStableVersions, type UpdateCatalogState, type UpdateFile, type UpdateFileId, type UpdatePublication, type UpdateRelease, type UpdateStatus } from '../../shared/updates'
 import { extractUpdateBundle, hashUpdateFile, parseUpdateManifest, validateBundleDirectory } from './bundle'
 
 export interface UpdateCatalogOptions { root: string; hostId: string; hostVersion: string; hostSourceSha: string }
@@ -11,8 +11,25 @@ export class UpdateHostMismatchError extends Error {
   readonly code = 'HOST_MISMATCH'
   constructor() { super('Update must match installed host version and source') }
 }
-interface StoredCatalog { publisherPin?: string; schemaVersion: 1; revision: number; current: UpdateRelease | null; candidate: UpdateRelease | null; publication: UpdatePublication | null; fingerprints: Record<string, string> }
-const emptyCatalog = (): StoredCatalog => ({ schemaVersion: 1, revision: 0, current: null, candidate: null, publication: null, fingerprints: {} })
+interface TargetCatalog {
+  current: UpdateRelease | null
+  candidate: UpdateRelease | null
+  publication: UpdatePublication | null
+  fingerprints: Record<string,string>
+}
+interface StoredCatalog {
+  schemaVersion: 2
+  revision: number
+  publisherPin?: string
+  targets: Record<UpdateTarget,TargetCatalog>
+}
+const emptyTarget = ():TargetCatalog => ({current:null,candidate:null,publication:null,fingerprints:{}})
+const emptyCatalog = ():StoredCatalog => ({schemaVersion:2,revision:0,targets:{'win32-x64':emptyTarget(),'darwin-arm64':emptyTarget()}})
+function targetOf(release:UpdateRelease):UpdateTarget {return release.manifest.platform==='darwin'?'darwin-arm64':'win32-x64'}
+function directoryName(release:UpdateRelease):string {
+  // Existing installations keep their original Windows package directory.
+  return release.manifest.platform==='darwin' ? 'darwin-arm64-'+release.manifest.version : release.manifest.version
+}
 const clone = <T>(value: T): T => structuredClone(value)
 /** One instance per app process. Electron's single-instance lock supplies the process boundary. */
 export class UpdateCatalog {
@@ -32,41 +49,59 @@ export class UpdateCatalog {
       if (!info.isFile() || info.size > 16 * 1024 ** 2) throw new Error('Invalid catalog file')
       catalog.data = catalog.parse(JSON.parse(await readFile(path, 'utf8')))
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('Update catalog corrupt; distribution stopped', { cause: error }) }
-    for (const release of [catalog.data.current, catalog.data.candidate]) {
-      if (!release) continue
-      const verified = await validateBundleDirectory(join(options.root, release.manifest.version))
-      if (verified.releaseId !== release.releaseId || JSON.stringify(verified.manifest) !== JSON.stringify(release.manifest)) throw new Error('Registered update files changed; distribution stopped')
+    let obsolete = false
+    for (const lane of Object.values(catalog.data.targets)) {
+      for (const release of [lane.current,lane.candidate]) {
+        if (!release) continue
+        const verified = await validateBundleDirectory(join(options.root,directoryName(release)))
+        if (verified.releaseId !== release.releaseId || JSON.stringify(verified.manifest) !== JSON.stringify(release.manifest)) throw new Error('Registered update files changed; distribution stopped')
+      }
+      if (lane.publication && (!catalog.matchesHost(lane.publication) || lane.publication.hostId !== options.hostId)) obsolete = true
     }
-    if (catalog.data.publication && (!catalog.matchesHost(catalog.data.publication) || catalog.data.publication.hostId !== options.hostId)) await catalog.withdraw()
+    if (obsolete) await catalog.withdraw()
     await catalog.cleanup()
     return catalog
   }
   private parse(value: unknown): StoredCatalog {
-    const data = value as StoredCatalog
-    if (!data || data.schemaVersion !== 1 || !Number.isSafeInteger(data.revision) || data.revision < 0 || !data.fingerprints || typeof data.fingerprints !== 'object' || Array.isArray(data.fingerprints)) throw new Error('Invalid catalog')
+    const data = value as {schemaVersion:number;revision:number;publisherPin?:string;targets?:Record<UpdateTarget,TargetCatalog>}
+    if (!data || ![1,2].includes(data.schemaVersion) || !Number.isSafeInteger(data.revision) || data.revision < 0) throw new Error('Invalid catalog')
     if (data.publisherPin !== undefined && (typeof data.publisherPin !== 'string' || !/^[a-f0-9]{64}$/.test(data.publisherPin))) throw new Error('Invalid stored publisher pin')
-    for (const [version, digest] of Object.entries(data.fingerprints)) { compareStableVersions(version, version); if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Invalid immutable fingerprint') }
-    const parseRelease = (raw: UpdateRelease | null): UpdateRelease | null => {
-      if (raw === null) return null
-      if (!raw || !/^[a-f0-9]{64}$/.test(raw.releaseId)) throw new Error('Invalid stored release')
-      const manifest = parseUpdateManifest(raw.manifest)
-      if (data.fingerprints[manifest.version] !== raw.releaseId) throw new Error('Invalid stored fingerprint')
-      return { releaseId: raw.releaseId, manifest }
+    const parsed=emptyCatalog()
+    parsed.revision=data.revision
+    parsed.publisherPin=data.publisherPin
+    for (const target of UPDATE_TARGETS) {
+      if (data.schemaVersion===1 && target!=='win32-x64') continue
+      const lane=data.schemaVersion===1 ? value as TargetCatalog : data.targets?.[target]
+      if (!lane || !lane.fingerprints || typeof lane.fingerprints!=='object' || Array.isArray(lane.fingerprints)) throw new Error('Invalid catalog target')
+      for (const [version,digest] of Object.entries(lane.fingerprints)) {
+        compareStableVersions(version,version)
+        if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Invalid immutable fingerprint')
+      }
+      const parseRelease = (raw:UpdateRelease|null):UpdateRelease|null => {
+        if(raw===null) return null
+        if(!raw || !/^[a-f0-9]{64}$/.test(raw.releaseId)) throw new Error('Invalid stored release')
+        const release={releaseId:raw.releaseId,manifest:parseUpdateManifest(raw.manifest)}
+        if(targetOf(release)!==target || lane.fingerprints[release.manifest.version]!==release.releaseId) throw new Error('Invalid stored fingerprint')
+        return release
+      }
+      const current=parseRelease(lane.current), candidate=parseRelease(lane.candidate)
+      let publication:UpdatePublication|null=null
+      if(lane.publication!==null) {
+        const p=lane.publication
+        if(!p || p.protocolVersion!==1 || typeof p.hostId!=='string' || !/^[a-f0-9-]{36}$/.test(p.publicationId) || p.revision!==data.revision || !current || JSON.stringify(parseRelease(p))!==JSON.stringify(current)) throw new Error('Invalid publication')
+        publication={...current,protocolVersion:1,hostId:p.hostId,publicationId:p.publicationId,revision:p.revision}
+      }
+      parsed.targets[target]={current,candidate,publication,fingerprints:{...lane.fingerprints}}
     }
-    const current = parseRelease(data.current), candidate = parseRelease(data.candidate)
-    let publication: UpdatePublication | null = null
-    if (data.publication !== null) {
-      const p = data.publication
-      if (!p || p.protocolVersion !== 1 || typeof p.hostId !== 'string' || typeof p.publicationId !== 'string' || !/^[a-f0-9-]{36}$/.test(p.publicationId) || p.revision !== data.revision || !current || p.releaseId !== current.releaseId || JSON.stringify(parseRelease(p)) !== JSON.stringify(current)) throw new Error('Invalid publication')
-      publication = { ...current, protocolVersion: 1, hostId: p.hostId, publicationId: p.publicationId, revision: p.revision }
-    }
-    return { publisherPin: data.publisherPin, schemaVersion: 1, revision: data.revision, current, candidate, publication, fingerprints: { ...data.fingerprints } }
+    return parsed
   }
-  private publicationFor(publisherPin?: string): UpdatePublication | null {
-    return this.data.publisherPin === publisherPin ? this.data.publication : null
+  status(publisherPin?:string,target:UpdateTarget='win32-x64'):UpdateCatalogState {
+    const {current,candidate,publication}=this.data.targets[target]
+    return clone({revision:this.data.revision,current,candidate,publication:this.data.publisherPin===publisherPin ? publication : null, cleanupPending:this.cleanupPending})
   }
-  status(publisherPin?: string): UpdateCatalogState { return clone({ revision: this.data.revision, current: this.data.current, candidate: this.data.candidate, publication: this.publicationFor(publisherPin), cleanupPending: this.cleanupPending }) }
-  wireStatus(publisherPin?: string): UpdateStatus { return clone({ protocolVersion: UPDATE_PROTOCOL_VERSION, hostId: this.options.hostId, revision: this.data.revision, publication: this.publicationFor(publisherPin) }) }
+  wireStatus(publisherPin?:string,target:UpdateTarget='win32-x64'):UpdateStatus {
+    return {protocolVersion:UPDATE_PROTOCOL_VERSION,hostId:this.options.hostId,revision:this.data.revision,publication:this.status(publisherPin,target).publication}
+  }
   private exclusive<T>(operation: () => Promise<T>): Promise<T> { const next = this.queue.then(operation); this.queue = next.catch(() => {}); return next }
   private matchesHost(release: UpdateRelease): boolean { return release.manifest.version === this.options.hostVersion && release.manifest.sourceSha === this.options.hostSourceSha }
   private async save(next: StoredCatalog): Promise<void> {
@@ -82,58 +117,76 @@ export class UpdateCatalog {
     return this.exclusive(async () => {
       const temp = await mkdtemp(join(this.options.root, '.import-'))
       try {
-        const release = await extractUpdateBundle(zipPath, temp), version = release.manifest.version, known = this.data.fingerprints[version]
+        const release = await extractUpdateBundle(zipPath, temp), target=targetOf(release), lane=this.data.targets[target]
+        const version = release.manifest.version, known = lane.fingerprints[version]
         if (known && known !== release.releaseId) throw new Error('Immutable version already has different bytes')
-        const existing = [this.data.current, this.data.candidate].find(r => r?.releaseId === release.releaseId)
+        const existing = [lane.current, lane.candidate].find(r => r?.releaseId === release.releaseId)
         if (existing) {
-          if (existing.releaseId === this.data.current?.releaseId && this.data.candidate && this.data.candidate.releaseId !== existing.releaseId) {
-            const next = clone(this.data); next.candidate = null
+          if (existing.releaseId === lane.current?.releaseId && lane.candidate && lane.candidate.releaseId !== existing.releaseId) {
+            const next = clone(this.data); next.targets[target].candidate = null
             await this.save(next); await this.cleanup()
           }
-          return this.status()
+          return this.status(undefined,target)
         }
-        const destination = join(this.options.root, version)
+        const destination = join(this.options.root, directoryName(release))
         // Recover only an exact completed directory left by a crash before catalog commit.
         try { const orphan = await validateBundleDirectory(destination); if (orphan.releaseId !== release.releaseId) throw new Error('Immutable version directory differs') }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; await rename(temp, destination) }
-        const next = clone(this.data); next.candidate = release; next.fingerprints[version] = release.releaseId
+        const next = clone(this.data); next.targets[target].candidate = release; next.targets[target].fingerprints[version] = release.releaseId
         try { await this.save(next) } catch (error) { await this.cleanup(); throw error }
         await this.cleanup()
-        return this.status()
+        return this.status(undefined,target)
       } finally { await rm(temp, { recursive: true, force: true }).catch(() => { this.cleanupPending = true }) }
     })
   }
   publish(publisherPin?: string): Promise<UpdatePublication> {
     return this.exclusive(async () => {
       if (publisherPin !== undefined && !/^[a-f0-9]{64}$/.test(publisherPin)) throw new Error('Invalid publisher pin')
-      const release = this.data.candidate ?? this.data.current
-      if (!release) throw new Error('No registered update')
-      if (!this.matchesHost(release)) throw new UpdateHostMismatchError()
-      const verified = await validateBundleDirectory(join(this.options.root, release.manifest.version))
-      if (verified.releaseId !== release.releaseId) throw new Error('Registered update files changed')
-      const next = clone(this.data); next.revision++
+      const next = clone(this.data)
+      next.revision++
       if (!Number.isSafeInteger(next.revision)) throw new Error('Update revision exhausted')
-      next.current = release; next.candidate = null
-      const publication: UpdatePublication = { ...release, protocolVersion: 1, hostId: this.options.hostId, revision: next.revision, publicationId: randomUUID() }
-      next.publisherPin = publisherPin; next.publication = publication; await this.save(next); await this.cleanup()
-      return clone(publication)
+      let first:UpdatePublication|undefined
+      for (const target of UPDATE_TARGETS) {
+        const lane=next.targets[target],release=lane.candidate ?? lane.current
+        lane.publication=null
+        if (!release) continue
+        // A retained package for the previous app version stays available for inspection.
+        if (!this.matchesHost(release)) {
+          if(lane.candidate) throw new UpdateHostMismatchError()
+          continue
+        }
+        const verified=await validateBundleDirectory(join(this.options.root,directoryName(release)))
+        if (verified.releaseId!==release.releaseId) throw new Error('Registered update files changed')
+        lane.publication={...release,protocolVersion:1,hostId:this.options.hostId,revision:next.revision,publicationId:randomUUID()}
+        lane.current=release
+        lane.candidate=null
+        first??=lane.publication
+      }
+      if(!first) {
+        if(Object.values(next.targets).some(lane=>lane.current)) throw new UpdateHostMismatchError()
+        throw new Error('No registered update')
+      }
+      next.publisherPin=publisherPin
+      await this.save(next);await this.cleanup()
+      return clone(first)
     })
   }
   withdraw(onlyIfPublished = false): Promise<UpdateCatalogState> {
     return this.exclusive(async () => {
-      if (onlyIfPublished && !this.data.publication) return this.status()
-      const next = clone(this.data); next.revision++; next.publisherPin = undefined; next.publication = null
+      if (onlyIfPublished && !Object.values(this.data.targets).some(lane=>lane.publication)) return this.status()
+      const next=clone(this.data);next.revision++;next.publisherPin=undefined
       if (!Number.isSafeInteger(next.revision)) throw new Error('Update revision exhausted')
-      await this.save(next); return this.status()
+      for(const lane of Object.values(next.targets)) lane.publication=null
+      await this.save(next);return this.status()
     })
   }
   readFile(releaseId: string, fileId: UpdateFileId, publisherPin?: string): Promise<UpdateFileLease> {
     return this.exclusive(async () => {
-      const publication = this.publicationFor(publisherPin)
+      const publication = this.data.publisherPin===publisherPin && Object.values(this.data.targets).find(lane=>lane.publication?.releaseId===releaseId)?.publication
       if (!publication || publication.releaseId !== releaseId) throw new Error('Update is no longer published')
       const file = publication.manifest.files.find(f => f.id === fileId)
       if (!file) throw new Error('Unknown update file')
-      const path = join(this.options.root, publication.manifest.version, file.name), actual = await hashUpdateFile(path)
+      const path = join(this.options.root, directoryName(publication), file.name), actual = await hashUpdateFile(path)
       if (actual.sha256 !== file.sha256 || actual.sha512 !== file.sha512 || actual.size !== file.size) throw new Error('Published update file changed')
       const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
       this.leases.set(releaseId, (this.leases.get(releaseId) ?? 0) + 1)
@@ -150,11 +203,13 @@ export class UpdateCatalog {
   private async cleanup(): Promise<void> {
     this.cleanupPending = false
     try {
-      const keep = new Set([this.data.current?.manifest.version, this.data.candidate?.manifest.version])
+      const keep = new Set(Object.values(this.data.targets).flatMap(lane=>[lane.current,lane.candidate].filter((r):r is UpdateRelease=>r!==null).map(directoryName)))
       for (const entry of await readdir(this.options.root, { withFileTypes: true })) {
         // Only owned bundle/staging names; member cache and user files are outside this cleanup.
-        const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(entry.name)
-        if (version && (keep.has(entry.name) || (this.leases.get(this.data.fingerprints[entry.name]) ?? 0) > 0)) continue
+        const version = /^(?:darwin-arm64-)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(entry.name)
+        const mac=entry.name.startsWith('darwin-arm64-')
+        const fingerprint=this.data.targets[mac?'darwin-arm64':'win32-x64'].fingerprints[entry.name.replace(/^darwin-arm64-/,'')]
+        if (version && (keep.has(entry.name) || (this.leases.get(fingerprint) ?? 0) > 0)) continue
         if ((version && entry.isDirectory()) || /^\.import-/.test(entry.name) || /^\.catalog-[a-f0-9-]+\.tmp$/.test(entry.name)) {
           try { await rm(join(this.options.root, entry.name), { recursive: true, force: true }) } catch { this.cleanupPending = true }
         }

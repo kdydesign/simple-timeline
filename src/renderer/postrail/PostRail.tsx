@@ -1,3 +1,5 @@
+import {postRailDiagnostic} from '../../shared/postrail-display'
+import { tr } from '../../shared/locale'
 import {useEffect, useState, type CSSProperties} from 'react'
 import type {PostRailController} from './usePostRail'
 import type {PostRailResultTarget} from '../workrail/PostRailWidget'
@@ -39,14 +41,14 @@ export function PostRail({postrail, active, onDirtyChange, resultTarget, onResul
   return <section className="workrail-screen postrail-workspace" aria-label="PostRail" hidden={!active}
     data-pointer-focus={pointerFocus} onPointerDownCapture={()=>setPointerFocus(true)}
     onKeyDownCapture={e=>{if(e.key==='Tab')setPointerFocus(false)}}>
-    {error && <div role="alert" className="pr-workspace-alert">{error}
-      <button onClick={()=>{postrail.clearError();void postrail.refresh()}}>다시 읽기</button></div>}
+    {error && <div role="alert" className="pr-workspace-alert">{postRailDiagnostic(error)}
+      <button onClick={()=>{postrail.clearError();void postrail.refresh()}}>{tr("다시 읽기")}</button></div>}
     <div className="pr-workarea">
       <Sidebar postrail={postrail} selectedId={request?.id ?? null} onSelect={setRequestId}/>
       <div className="pr-editor-column" style={{'--pr-request-share':ratio,'--pr-response-share':100-ratio} as CSSProperties}>
         <RequestEditor postrail={postrail} request={request} onDirtyChange={onDirtyChange}
           onOpenEnvironment={()=>setEnvironmentOpen(true)} onOpenConsole={()=>setConsoleKey(key=>key+1)}/>
-        <div className="pr-resizer pane-divider" role="separator" aria-orientation="horizontal" aria-label="요청과 응답 영역 크기"
+        <div className="pr-resizer pane-divider" role="separator" aria-orientation="horizontal" aria-label={tr("요청과 응답 영역 크기")}
           aria-valuemin={10} aria-valuemax={90} aria-valuenow={ratio} tabIndex={0}
           onDoubleClick={()=>setRatio(30)} onKeyDown={event=>{
             if(event.key==='ArrowUp'||event.key==='ArrowDown'){
@@ -60,8 +62,7 @@ export function PostRail({postrail, active, onDirtyChange, resultTarget, onResul
             const upper=grip.previousElementSibling?.getBoundingClientRect(), lower=grip.nextElementSibling?.getBoundingClientRect()
             if(upper && lower && upper.height+lower.height>0) resize(100*(event.clientY-upper.top-grip.offsetHeight/2)/(upper.height+lower.height))
           }}/>
-        {unavailable ? <section className="pr-pane" role="alert">이 실행의 결과가 교체되어 열 수 없습니다.
-          <button onClick={()=>setUnavailable(false)}>현재 실행 보기</button></section> :
+        {unavailable ? <section className="pr-pane" role="alert">{tr("이 실행의 결과가 교체되어 열 수 없습니다.")}<button onClick={()=>setUnavailable(false)}>{tr("현재 실행 보기")}</button></section> :
         <ResponsePane bodyFocusKey={bodyFocusKey} key={run?.runId} postrail={postrail} active={active} selected={selected}/>}
       </div>
     </div>

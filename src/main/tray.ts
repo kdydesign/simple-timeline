@@ -1,3 +1,4 @@
+import {getLocale, tr} from '../shared/locale'
 import {sharingDescription} from '../shared/sharing-status'
 import {Menu,Tray,nativeImage} from 'electron'
 import type {createLoginStartup,LoginStartupState} from './login-startup'
@@ -11,7 +12,7 @@ function invalidate(tray:Tray){const a=actions.get(tray);if(a)a.sequence++}
 function serial<T>(a:Actions,operation:()=>Promise<T>):Promise<T>{const p=a.queue.then(operation);a.queue=p.catch(()=>{});return p}
 function deadline<T>(operation:()=>Promise<T>):Promise<T>{
  let timer:ReturnType<typeof setTimeout>
- return Promise.race([Promise.resolve().then(operation),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('상태 확인 시간 초과')),10000)})]).finally(()=>clearTimeout(timer))
+ return Promise.race([Promise.resolve().then(operation),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error(tr('상태 확인 시간 초과'))),10000)})]).finally(()=>clearTimeout(timer))
 }
 function readSettings(tray:Tray,a:Actions){
  if(a.reading)return a.reading
@@ -29,43 +30,58 @@ function statusIcon(color:'green'|'red'|'gray') {
 export function updateSharingTray(tray:Tray,state?:SharingState) {
  const callback=actions.get(tray);if(!callback)return;
  callback.state=state
- const key=JSON.stringify([state?.role,state?.status,state?.message,state?.hostingEnabled,callback.startupState,callback.muted,callback.writing]);if(rendered.get(tray)===key)return
+ const key=JSON.stringify([getLocale(),state?.role,state?.status,state?.message,state?.hostingEnabled,callback.startupState,callback.muted,callback.writing]);if(rendered.get(tray)===key)return
  const normal=state?.role==='member'?state.status==='connected':state?.role==='host'&&state.hostingEnabled&&state.status==='connected';
- const label=state?.role==='host'?`호스트 · ${sharingDescription(state)}`:state?.role==='member'?sharingDescription(state):'공유 미설정';
+ const label=state?.role==='host'?tr('호스트 · {0}',tr(sharingDescription(state))):state?.role==='member'?tr(sharingDescription(state)):tr('공유 미설정');
  rendered.set(tray,key)
  tray.setToolTip(`WorkRail · ${label}`)
  const menu=Menu.buildFromTemplate([
-  {label:'연결 상태',icon:statusIcon(state?.role==='personal'||!state?'gray':normal?'green':'red'),enabled:false},
-  {type:'separator'}, {label:'About',click:callback.about},
-  ...(callback.startup?[{label:callback.startupState?'Windows 시작 시 자동 실행':'자동 실행 상태 확인 불가',type:callback.startupState?'checkbox' as const:'normal' as const,checked:callback.startupState?.enabled??false,enabled:!callback.writing&&(callback.startupState?.supported??false),click:async(item:{checked:boolean})=>{
+  {label:tr('연결 상태'),icon:statusIcon(state?.role==='personal'||!state?'gray':normal?'green':'red'),enabled:false},
+  {type:'separator'}, {label:tr('앱 정보'),click:callback.about},
+  ...(callback.startup?[{label:callback.startupState?(process.platform==='darwin'?tr('로그인 시 자동 실행'):tr('Windows 시작 시 자동 실행')):tr('자동 실행 상태 확인 불가'),type:callback.startupState?'checkbox' as const:'normal' as const,checked:callback.startupState?.enabled??false,enabled:!callback.writing&&(callback.startupState?.supported??false),click:async(item:{checked:boolean})=>{
    invalidate(tray);callback.writing=true
    try{await serial(callback,async()=>{const result=await callback.startup!.set(item.checked);callback.startupState=result.state;if(result.error)callback.startupError?.(result.error)})}catch(error){callback.startupState=undefined;callback.startupError?.(error)}
    finally{callback.writing=false;if(!tray.isDestroyed?.()){rendered.delete(tray);updateSharingTray(tray,callback.state)}}
   }}]:[]),
-  ...(callback.notifications?[{label:callback.muted===undefined?'알림 상태 확인 불가':'전체 알림 끄기',type:callback.muted===undefined?'normal' as const:'checkbox' as const,checked:callback.muted??false,enabled:!callback.writing&&callback.muted!==undefined,click:async(item:{checked:boolean})=>{
+  ...(callback.notifications?[{label:callback.muted===undefined?tr('알림 상태 확인 불가'):tr('전체 알림 끄기'),type:callback.muted===undefined?'normal' as const:'checkbox' as const,checked:callback.muted??false,enabled:!callback.writing&&callback.muted!==undefined,click:async(item:{checked:boolean})=>{
    invalidate(tray);callback.writing=true
    try{await serial(callback,async()=>{callback.muted=callback.notifications!.set(item.checked)})}catch(error){try{callback.muted=callback.notifications!.read()}catch{callback.muted=undefined}callback.notifications!.error?.(error)}
    finally{callback.writing=false;if(!tray.isDestroyed?.()){rendered.delete(tray);updateSharingTray(tray,callback.state)}}
   }}]:[]), {type:'separator'},
-  {label:'Open',click:()=>{invalidate(tray);callback.show()}}, {label:'Exit',click:()=>{invalidate(tray);callback.quit()}},
+  {label:tr('열기'),click:()=>{invalidate(tray);callback.show()}}, {label:tr('완전 종료'),click:()=>{invalidate(tray);callback.quit()}},
  ])
  if(callback.startup||callback.notifications){menus.set(tray,menu)}else tray.setContextMenu(menu)
 }
+// Keep the mint branch of the approved app mark as a transparent macOS template.
+// Electron supplies premultiplied BGRA. The green channel separates the branch from the dark tile.
+function macTrayTemplate(icon:string) {
+ const pixels=nativeImage.createFromPath(icon).resize({width:44,height:44}).toBitmap()
+ for(let i=0;i<pixels.length;i+=4){
+  const alpha=Math.min(255,Math.max(0,(pixels[i+1]-115)*4))
+  pixels.fill(0,i,i+3)
+  pixels[i+3]=alpha
+ }
+ const template=nativeImage.createFromBitmap(pixels,{width:44,height:44,scaleFactor:2})
+ template.setTemplateImage(true)
+ return template
+}
 export function createTray(icon:string,show:()=>void,requestQuit:()=>void,showAbout?:()=>void,openSharingSettings?:()=>void,state?:SharingState,startup?:ReturnType<typeof createLoginStartup>,startupError?:(error:unknown)=>void,notifications?:TrayNotifications):Tray {
- const tray=new Tray(icon)
+ const tray=new Tray(process.platform==='darwin' ? macTrayTemplate(icon) : icon)
  try {
   const callback:Actions={show,quit:requestQuit,about:showAbout,settings:openSharingSettings,startup,startupError,notifications,sequence:0,queue:Promise.resolve(),writing:false}
   actions.set(tray,callback)
   updateSharingTray(tray,state)
-  tray.on('click',()=>{invalidate(tray);show()})
+  if(process.platform!=='darwin')tray.on('click',()=>{invalidate(tray);show()})
   if(startup||notifications){
    void readSettings(tray,callback)
-   tray.on('right-click',async()=>{
+   const openMenu=async()=>{
     const request=++callback.sequence
     await readSettings(tray,callback)
     if(tray.isDestroyed?.()||request!==callback.sequence)return
     tray.popUpContextMenu(menus.get(tray))
-   })
+   }
+   tray.on('right-click',openMenu)
+   if(process.platform==='darwin')tray.on('click',openMenu)
   }
   return tray
  }catch(error){actions.delete(tray);tray.destroy();throw error}

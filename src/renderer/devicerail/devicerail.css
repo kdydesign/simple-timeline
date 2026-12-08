@@ -335,3 +335,11 @@
 .device-dialog.device-discard-dialog { z-index: 73; width: min(368px, calc(100vw - 24px)); }
 
 .device-macro-row .workrail-control[aria-disabled=true] { opacity: .6; cursor: default; }
+
+.device-favorites-list { container-type: inline-size; }
+@container (max-width: 350px) {
+  .device-favorites-list > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .device-widget-name { grid-column: 1; }
+  .device-widget-ssh { grid-column: 2; grid-row: 1; }
+  .device-favorites-list .device-service-summary { white-space: normal; }
+}

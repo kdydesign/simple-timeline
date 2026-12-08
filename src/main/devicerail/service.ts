@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import type {ReminderSender} from '../reminders/engine'
@@ -57,7 +58,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       const claimed = store.recordObservations(device.id, results, canNotify, claimId)
       if (!claimed.length) return
       const body = claimed.map(axis => (axis === 'ssh' ? 'SSH' : serviceForAxis(device, axis)!.name) + ' · ' + results[axis]!.detail).join('\n')
-      const message = {title:device.name + ' · 장비 이상', body}
+      const message = {title:device.name + ' · ' + tr('장비 이상'), body}
       // An indeterminate delivery remains claimed: Windows may already have shown it.
       void notifications.send(message, notifications.open, release).then(outcome => {
         if (outcome === 'failed') release()
@@ -73,13 +74,13 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
   let timer = startTimer()
 
   function ensureOpen() {
-    if (closed) throw new DeviceInputError('장비 감시가 종료되었습니다.')
+    if (closed) throw new DeviceInputError(tr("장비 감시가 종료되었습니다."))
   }
 
   function registered(id: string) {
     ensureOpen()
     const device = devices.get(id)
-    if (!device) throw new DeviceInputError('등록된 장비를 찾을 수 없습니다.')
+    if (!device) throw new DeviceInputError(tr("등록된 장비를 찾을 수 없습니다."))
     return device
   }
 
@@ -144,7 +145,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       const previous = registered(device.id)
       checkStartupOwnership(device,previous)
       const macro = device.macros.find(item => item.id === macroId)
-      if (!macro) throw new DeviceInputError('등록할 매크로를 확인하세요.')
+      if (!macro) throw new DeviceInputError(tr("등록할 매크로를 확인하세요."))
       return drafts.bind(device,macroId,editorId,() => !closed && devices.get(device.id) === previous && current(), ref => {
         delete macro.requiresStartup
         macro.startup = ref
@@ -156,7 +157,7 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     importDevices(values: RailDevice[]) {
       ensureOpen()
       if (values.some(device => device.id && macros.state(device.id).runs.some(run => run.finishedAt === undefined))) {
-        throw new DeviceInputError('실행 중인 장비의 매크로가 끝난 뒤 다시 가져오세요.')
+        throw new DeviceInputError(tr("실행 중인 장비의 매크로가 끝난 뒤 다시 가져오세요."))
       }
       const saved = store.saveBatch(values)
       for (const device of saved) {
@@ -206,14 +207,14 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
     runMacro(id: string, macroId: string, current = () => true) {
       const device = registered(id)
       const macro = device.macros.find(item => item.id === macroId)
-      if (!macro) throw new DeviceInputError('등록된 매크로를 찾을 수 없습니다.')
-      if (macro.requiresStartup) throw new DeviceInputError('시작 파일을 다시 선택하세요.')
+      if (!macro) throw new DeviceInputError(tr("등록된 매크로를 찾을 수 없습니다."))
+      if (macro.requiresStartup) throw new DeviceInputError(tr("시작 파일을 다시 선택하세요."))
       if (!macro.startup) return macros.start(device, macro)
-      if (!files) throw new DeviceInputError('시작 파일을 열 수 없습니다.')
+      if (!files) throw new DeviceInputError(tr("시작 파일을 열 수 없습니다."))
       return files.resolve(macro.startup.id,device).catch(() => {
-        throw new DeviceInputError('이 장비의 시작 파일을 열 수 없습니다. 파일을 다시 선택하세요.')
+        throw new DeviceInputError(tr("이 장비의 시작 파일을 열 수 없습니다. 파일을 다시 선택하세요."))
       }).then(startup => {
-        if (closed || devices.get(id) !== device || !current()) throw new DeviceInputError('장비가 변경되었거나 실행이 취소되었습니다.')
+        if (closed || devices.get(id) !== device || !current()) throw new DeviceInputError(tr("장비가 변경되었거나 실행이 취소되었습니다."))
         macros.start(device,macro,startup)
       })
     },

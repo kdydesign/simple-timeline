@@ -30,8 +30,8 @@ export function createPublisherServer({ identity, catalog, acl }: PublisherServe
   }
   setAcl(acl)
   const routes = createUpdateRoutes({
-    wireStatus() {
-      const status = catalog.wireStatus(identity.pin)
+    wireStatus(_pin,target) {
+      const status = catalog.wireStatus(identity.pin,target)
       return { ...status, hostId: identity.hostId, publication: status.publication && { ...status.publication, hostId: identity.hostId } }
     },
     readFile: (releaseId, id) => catalog.readFile(releaseId, id, identity.pin),

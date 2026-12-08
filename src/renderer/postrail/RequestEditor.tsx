@@ -1,3 +1,5 @@
+import {postRailDiagnostic} from '../../shared/postrail-display'
+import { tr } from '../../shared/locale'
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {PrField,PrMethod,PrRepeatVariable,PrRequest} from '../../shared/postrail'
 import {environmentLoginErrors, missingLoginSettings, requestAuthMode, usesEnvironmentLogin} from '../../shared/postrail-environment'
@@ -17,7 +19,7 @@ import './request-editor.css'
 type Tab='params'|'body'|'headers'|'auth'
 type Field=Tab|'url'|'timeout'
 type Draft=Partial<PrRequest> & {rawText?:string,timeoutText?:string,repeatBase?:PrRepeatVariable[]}
-const tabs:Record<Tab,string>={params:'파라미터',body:'본문',headers:'헤더',auth:'인증'}
+const tabs:Record<Tab,string>={get params() { return tr("파라미터") },get body() { return tr("본문") },get headers() { return tr("헤더") },get auth() { return tr("인증") }}
 const methods=[
   {value:'GET',label:'GET',textColor:'var(--workrail-status-green)'},
   {value:'POST',label:'POST',textColor:'#eac191'},
@@ -100,7 +102,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   const environment=library.environments.find(e=>e.id===library.environmentId)
   const authMode=requestAuthMode(input)
   const useAuth=usesEnvironmentLogin(authMode,environment)
-  const authLabel=useAuth ? '환경 로그인 사용' : '인증 없음'
+  const authLabel=useAuth ? tr("환경 로그인 사용") : tr("인증 없음")
   const rows=useMemo(()=>input.headerRows ?? Object.entries(input.headers).map(([name,value])=>({enabled:true,name,value})),[input.headerRows,input.headers])
   const raw=useMemo(()=>rawText ?? rawHeaders(rows),[rawText,rows])
   const parsed=useMemo(()=>rawText===undefined ? null : parseRawHeaders(rawText),[rawText])
@@ -124,9 +126,9 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
     edit({repeatVariables,repeatBase:draft?.repeatBase ?? postRailRepeatVariables(base)})
   }
   let range=''
-  if (!count) range='횟수는 양의 정수로 입력하세요.'
-  else if (indexed && !repeatIssue && nextIndex) range='인덱스 '+nextIndex+(count>1n ? ' – '+(BigInt(nextIndex)+count-1n) : '')
-  else if (repeating && count>1n && repeatRows.length===1) range='같은 요청을 반복합니다.'
+  if (!count) range=tr("횟수는 양의 정수로 입력하세요.")
+  else if (indexed && !repeatIssue && nextIndex) range=tr("인덱스 ")+nextIndex+(count>1n ? ' – '+(BigInt(nextIndex)+count-1n) : '')
+  else if (repeating && count>1n && repeatRows.length===1) range=tr("같은 요청을 반복합니다.")
 
   const tab=view.tab && !(view.tab==='body' && input.method==='GET') ? view.tab : input.method==='GET'?'headers':'body'
   const queryRows=useMemo(()=>input.queryRows ?? queryFromUrl(input.url),[input.queryRows,input.url])
@@ -134,7 +136,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   const pathIssue=(name:string)=>{
     if (!input.pathValues) return ''
     const value=Object.hasOwn(input.pathValues,name) ? input.pathValues[name] : ''
-    return !value ? '경로 값 '+name+'을 입력하세요.' : variableIssue(value,environment,'URL')
+    return !value ? "경로 값 "+name+"을 입력하세요." : variableIssue(value,environment,'URL')
   }
   const badPath=paths.find(name=>pathIssue(name))
   const address=useMemo(()=>checkAddress(input.url,environment,input.queryRows),[input.url,environment,input.queryRows])
@@ -146,11 +148,11 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   },[environment,useAuth])
   const errors:Record<Field,string>={
     url:address.error,
-    headers:parsed?.error || (tableIssue ? (tableIssue.index+1)+'행 · '+tableIssue.message : '') || checkHeaderVariables(headers,environment,useAuth),
+    headers:parsed?.error || (tableIssue ? (tableIssue.index+1)+"행 · "+tableIssue.message : '') || checkHeaderVariables(headers,environment,useAuth),
     params:badPath ? pathIssue(badPath) : '',
     body:bodyIssue,
     auth:authIssue,
-    timeout:invalidTimeout?'응답 대기 시간을 양수로 입력하세요(최대 2147483.647초).':'',
+    timeout:invalidTimeout?"응답 대기 시간을 양수로 입력하세요(최대 2147483.647초).":'',
   }
   const sendError=request && postrail.sendError(request.id,library.environmentId)
   useEffect(()=>{
@@ -166,7 +168,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
     return {id:id+field,'aria-invalid':!!request && !!errors[field],'aria-describedby':request && errors[field] ? id+field+'-error' : undefined}
   }
   function fieldError(field:Field) {
-    return request && errors[field] ? <p id={id+field+'-error'} className="pr-error">{errors[field]}</p> : null
+    return request && errors[field] ? <p id={id+field+'-error'} className="pr-error">{postRailDiagnostic(errors[field])}</p> : null
   }
   function changeRows(headerRows:PrField[]) {
     const originalHeaders=Object.entries(base.headers)
@@ -225,72 +227,72 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   return <EnvironmentVariables.Provider value={environment?.variables}>
     <div className="workrail-surface pr-compose">
       <div className="pr-request-name">
-        {request && <span>{library.groups.find(g=>g.id===request.groupId)?.name ?? '미분류'} /</span>}
-        <h1>{request?.name ?? '저장한 요청 없음'}</h1>
+        {request && <span>{library.groups.find(g=>g.id===request.groupId)?.name ?? tr("미분류")} /</span>}
+        <h1>{request?.name ?? tr("저장한 요청 없음")}</h1>
         {request && <button className="pr-auth-badge" onClick={()=>viewAs({tab:'auth'})}>{authLabel}</button>}
-        {dirty && <button className="pr-link" disabled={saving || saveBlocked} onClick={()=>void save()}>{saving?'저장 중…':'변경 저장'}</button>}
+        {dirty && <button className="pr-link" disabled={saving || saveBlocked} onClick={()=>void save()}>{saving?tr("저장 중…"):tr("변경 저장")}</button>}
       </div>
       <div className="pr-endpoint">
         <div className="pr-address">
-          <div className="pr-method"><Select compact escapeClipping label="HTTP 메서드" value={input.method} disabled={!request} options={methods} onChange={value=>{
+          <div className="pr-method"><Select compact escapeClipping label={tr("HTTP 메서드")} value={input.method} disabled={!request} options={methods} onChange={value=>{
             const method=value as PrMethod
             edit({method,...(method!=='POST' && input.savedRepeatCount!=null ? {savedRepeatCount:null} : {})})
             viewAs({tab:method==='GET'?'headers':'body'})
           }}/></div>
           {sendError && <TooltipProvider delayDuration={150}><Tooltip>
-            <TooltipTrigger asChild><button type="button" className="pr-send-diagnostic" aria-label="전송 오류 · console 열기"
-              aria-description={sendError.message} onClick={onOpenConsole}>!</button></TooltipTrigger>
+            <TooltipTrigger asChild><button type="button" className="pr-send-diagnostic" aria-label={tr("전송 오류 · console 열기")}
+              aria-description={postRailDiagnostic(sendError.message)} onClick={onOpenConsole}>!</button></TooltipTrigger>
             <TooltipContent className="pr-send-tooltip" side="bottom" align="start" sideOffset={5}
-              hideWhenDetached collisionPadding={{top:48,bottom:8,left:8,right:8}}>{sendError.message}</TooltipContent>
+              hideWhenDetached collisionPadding={{top:48,bottom:8,left:8,right:8}}>{postRailDiagnostic(sendError.message)}</TooltipContent>
           </Tooltip></TooltipProvider>}
-          <TemplateField completeUrl {...fieldProps('url')} aria-label="요청 URL" value={input.url} disabled={!request || saving} onValueChange={url=>edit(changedAddress(input,url))}/>
+          <TemplateField completeUrl {...fieldProps('url')} aria-label={tr("요청 URL")} value={input.url} disabled={!request || saving} onValueChange={url=>edit(changedAddress(input,url))}/>
         </div>
         {busy ? <button className="workrail-control" disabled={run?.phase==='stopping'} onClick={()=>void postrail.stop()}>
-          {run?.phase==='stopping'?'중지 중…':'중지'}</button> :
+          {run?.phase==='stopping'?tr("중지 중…"):tr("중지")}</button> :
           <button className="workrail-control workrail-primary pr-send" onClick={()=>void send()}
-            disabled={!request || !environment || !count || !!repeatIssue || saving || postrail.submitting || !postrail.available}>{repeating && count ? count+'회 보내기':'보내기'}</button>}
+            disabled={!request || !environment || !count || !!repeatIssue || saving || postrail.submitting || !postrail.available}>{repeating && count ? tr("{0}회 보내기", count):tr("보내기")}</button>}
       </div>
       {fieldError('url')}
       <div className="pr-options">
-        {!environment && postrail.available && <span>오른쪽 아래 환경 관리에서 전송할 환경을 추가하세요.</span>}
+        {!environment && postrail.available && <span>{tr("오른쪽 아래 환경 관리에서 전송할 환경을 추가하세요.")}</span>}
         {request && input.method==='POST' && <label><input type="checkbox" checked={repeating}
-          onChange={e=>edit({savedRepeatCount:e.target.checked?'1':null})}/>반복 보내기</label>}
-        {repeating && <label>횟수 <input inputMode="numeric" value={rawCount} aria-invalid={!count}
+          onChange={e=>edit({savedRepeatCount:e.target.checked?'1':null})}/>{tr("반복 보내기")}</label>}
+        {repeating && <label>{tr("횟수")} <input inputMode="numeric" value={rawCount} aria-invalid={!count}
           aria-describedby={!count?id+'count-error':undefined} onChange={e=>edit({savedRepeatCount:e.target.value})}/></label>}
         {range && <span id={!count?id+'count-error':undefined}>{range}</span>}
-        {busy && <span>{run?.completed} / {run?.total}회 완료</span>}
-        {address.plaintext && <span className="pr-http">HTTP 평문 연결</span>}
+        {busy && <span>{tr("{0} / {1}회 완료", run?.completed, run?.total)}</span>}
+        {address.plaintext && <span className="pr-http">{tr("HTTP 평문 연결")}</span>}
       </div>
       {(repeating || !!repeatIssue) && <div className="pr-counter-settings">
-        <div className="pr-counter-rows pr-scroll" role="group" aria-label="반복 키와 다음 번호">
+        <div className="pr-counter-rows pr-scroll" role="group" aria-label={tr("반복 키와 다음 번호")}>
           {repeatRows.map((row,i)=>{
             const fixed=i===repeatRows.findIndex(item=>item.name==='index')
             return <div className="pr-counter-row" key={i}>
-              <label>반복 키 <input aria-label={(i+1)+'행 반복 키'} value={row.name} readOnly={fixed} disabled={busy || saving}
+              <label>{tr("반복 키")} <input aria-label={(i+1)+tr("행 반복 키")} value={row.name} readOnly={fixed} disabled={busy || saving}
                 onChange={e=>editCounters(repeatRows.map((item,j)=>j===i ? {...row,name:e.target.value} : item))}/></label>
-              <label>다음 번호 <input aria-label={(i+1)+'행 다음 번호'} value={row.next} inputMode="numeric" disabled={busy || saving}
+              <label>{tr("다음 번호")} <input aria-label={(i+1)+tr("행 다음 번호")} value={row.next} inputMode="numeric" disabled={busy || saving}
                 onChange={e=>editCounters(repeatRows.map((item,j)=>j===i ? {...row,next:e.target.value} : item))}/></label>
-              {!fixed && <button aria-label={(i+1)+'행 반복 키 삭제'} disabled={busy || saving}
+              {!fixed && <button aria-label={(i+1)+tr("행 반복 키 삭제")} disabled={busy || saving}
                 onClick={()=>editCounters(repeatRows.filter((_,j)=>j!==i))}>×</button>}
             </div>
           })}
         </div>
-        <button className="pr-link" disabled={busy || saving} onClick={()=>editCounters([...repeatRows,{name:'',next:'1'}])}>반복 키 추가</button>
+        <button className="pr-link" disabled={busy || saving} onClick={()=>editCounters([...repeatRows,{name:'',next:'1'}])}>{tr("반복 키 추가")}</button>
         {draft?.repeatBase && !equivalent(draft.repeatBase,postRailRepeatVariables(base)) &&
-          <button className="pr-link" disabled={busy || saving} onClick={()=>edit({repeatVariables:undefined})}>저장된 다음 번호 불러오기</button>}
-        {repeatIssue && <span className="pr-error">{repeatIssue}</span>}
+          <button className="pr-link" disabled={busy || saving} onClick={()=>edit({repeatVariables:undefined})}>{tr("저장된 다음 번호 불러오기")}</button>}
+        {repeatIssue && <span className="pr-error">{postRailDiagnostic(repeatIssue)}</span>}
       </div>}
     </div>
-    <section className="workrail-surface pr-pane pr-request-pane" aria-label="요청">
-      <div className="pr-bar"><h2>요청</h2>
-        <div className="pr-tabs" role="tablist" aria-label="요청 편집">
+    <section className="workrail-surface pr-pane pr-request-pane" aria-label={tr("요청")}>
+      <div className="pr-bar"><h2>{tr("요청")}</h2>
+        <div className="pr-tabs" role="tablist" aria-label={tr("요청 편집")}>
           {(Object.keys(tabs) as Tab[]).map(key=><button key={key} role="tab" aria-selected={tab===key}
             disabled={!request || (input.method==='GET' && key==='body')} onClick={()=>viewAs({tab:key})}>{tabs[key]}</button>)}
         </div>
-        {environment && <small>{environment.name} · {run?.authenticatedEnvironmentIds.includes(environment.id)?'인증됨':environment.loginUrl?'로그인 필요':'로그인 미설정'}</small>}
+        {environment && <small>{environment.name} · {run?.authenticatedEnvironmentIds.includes(environment.id)?tr("인증됨"):environment.loginUrl?tr("로그인 필요"):tr("로그인 미설정")}</small>}
       </div>
       <div className="pr-content pr-scroll" ref={content}>
-        {!request ? <p>왼쪽 ＋에서 요청을 추가하세요.</p>
+        {!request ? <p>{tr("왼쪽 ＋에서 요청을 추가하세요.")}</p>
         : tab==='body' ? <RequestBody key={request.id} request={input} change={edit} mime={mime} changeMime={changeMime}
             headersInvalid={!!parsed?.error} explicitMime={mimeRow>=0} id={id+'body'} error={errors.body} fileError={sendError?.message ?? ''}/>
         : tab==='headers' ? <>
@@ -298,36 +300,36 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
             <button aria-pressed={!view.raw} disabled={!!parsed?.error} onClick={()=>{if (parsed) changeRows(headerRows);viewAs({raw:false})}}>Key / Value</button>
             <button aria-pressed={!!view.raw} onClick={()=>{if (tableIssue && rawText===undefined) edit({rawText:raw});viewAs({raw:true})}}>raw</button>
           </div>
-          {view.raw ? <TemplateField {...fieldProps('headers')} className="pr-raw-editor pr-scroll" multiline value={raw} aria-label="raw 요청 헤더"
+          {view.raw ? <TemplateField {...fieldProps('headers')} className="pr-raw-editor pr-scroll" multiline value={raw} aria-label={tr("raw 요청 헤더")}
             placeholder="Accept: application/json" onValueChange={rawText=>edit({rawText:rawText===rawHeaders(rows)?undefined:rawText})}/> :
-            <ParameterTable key={request.id+'-headers'} entryRow rows={headerRows} label="헤더" newRow={emptyField} onChange={changeRows} issue={tableIssue}/>}
+            <ParameterTable key={request.id+'-headers'} entryRow rows={headerRows} label={tr("헤더")} newRow={emptyField} onChange={changeRows} issue={tableIssue}/>}
           {(!tableIssue || view.raw) && fieldError('headers')}
         </> : tab==='params' ? <>
           <div className="pr-modes">
-            <button aria-pressed={!view.path} onClick={()=>viewAs({path:false})}>쿼리</button>
-            <button aria-pressed={!!view.path} onClick={()=>viewAs({path:true})}>경로</button>
+            <button aria-pressed={!view.path} onClick={()=>viewAs({path:false})}>{tr("쿼리")}</button>
+            <button aria-pressed={!!view.path} onClick={()=>viewAs({path:true})}>{tr("경로")}</button>
           </div>
-          {view.path ? <div className="pr-field-list pr-scroll" role="region" aria-label="경로" tabIndex={paths.length ? 0 : undefined}>
+          {view.path ? <div className="pr-field-list pr-scroll" role="region" aria-label={tr("경로")} tabIndex={paths.length ? 0 : undefined}>
             {paths.length ? paths.map(name=><label className="pr-path-field" key={name}>:{name}
-              <TemplateField aria-label={name+' 경로 값'} id={name===badPath?id+'params':undefined} aria-invalid={!!pathIssue(name)}
+              <TemplateField aria-label={name+tr(" 경로 값")} id={name===badPath?id+'params':undefined} aria-invalid={!!pathIssue(name)}
                 value={input.pathValues && Object.hasOwn(input.pathValues,name) ? input.pathValues[name] : ''} onValueChange={value=>edit({pathValues:{...input.pathValues,[name]:value}})}/>
-              {pathIssue(name) && <small className="pr-error">{pathIssue(name)}</small>}</label>)
-              : <p>URL의 경로에 :id처럼 이름을 입력하세요.</p>}
+              {pathIssue(name) && <small className="pr-error">{postRailDiagnostic(pathIssue(name))}</small>}</label>)
+              : <p>{tr("URL의 경로에 :id처럼 이름을 입력하세요.")}</p>}
           </div> :
-            <ParameterTable key={request.id+'-query'} entryRow label="쿼리" rows={queryRows} newRow={emptyField} onChange={queryRows=>edit({
+            <ParameterTable key={request.id+'-query'} entryRow label={tr("쿼리")} rows={queryRows} newRow={emptyField} onChange={queryRows=>edit({
               queryRows:queryRows.length || base.queryRows ? queryRows : undefined,url:urlWithQuery(input.url,queryRows),
             })}/>}
         </> : <div className="pr-auth">
-          <div role="group" aria-label="이 요청의 인증" className="pr-modes"><span>이 요청의 인증</span>
-            <button aria-pressed={authMode==='inherit'} onClick={()=>edit({authMode:'inherit',useAuth:false})}>환경 설정 따르기</button>
-            <button aria-pressed={authMode==='environment'} onClick={()=>edit({authMode:'environment',useAuth:true})}>환경 로그인 사용</button>
-            <button aria-pressed={authMode==='none'} onClick={()=>edit({authMode:'none',useAuth:false})}>인증 없음</button>
+          <div role="group" aria-label={tr("이 요청의 인증")} className="pr-modes"><span>{tr("이 요청의 인증")}</span>
+            <button aria-pressed={authMode==='inherit'} onClick={()=>edit({authMode:'inherit',useAuth:false})}>{tr("환경 설정 따르기")}</button>
+            <button aria-pressed={authMode==='environment'} onClick={()=>edit({authMode:'environment',useAuth:true})}>{tr("환경 로그인 사용")}</button>
+            <button aria-pressed={authMode==='none'} onClick={()=>edit({authMode:'none',useAuth:false})}>{tr("인증 없음")}</button>
           </div>
-          <output aria-label="현재 적용 결과">현재 적용 결과 · {environment ? environment.name+' · '+authLabel : '환경 미선택'}</output>
-          {!useAuth ? <p>환경 토큰을 보내지 않습니다. 직접 입력한 요청 헤더는 전송됩니다.</p> :
-            errors.auth ? <div>{fieldError('auth')}<button id={id+'auth'} onClick={onOpenEnvironment}>환경 관리 열기</button></div> :
-            <p>{run?.authenticatedEnvironmentIds.includes(environment!.id)?'이 환경에 발급된 토큰을 재사용합니다.':'첫 전송 전에 이 환경의 로그인 요청으로 토큰을 발급받습니다.'}</p>}
-          <label>응답 대기 시간(초)<input {...fieldProps('timeout')} inputMode="decimal" placeholder="공통 기본값" value={seconds}
+          <output aria-label={tr("현재 적용 결과")}>{tr("현재 적용 결과 ·")} {environment ? environment.name+' · '+authLabel : tr("환경 미선택")}</output>
+          {!useAuth ? <p>{tr("환경 토큰을 보내지 않습니다. 직접 입력한 요청 헤더는 전송됩니다.")}</p> :
+            errors.auth ? <div>{fieldError('auth')}<button id={id+'auth'} onClick={onOpenEnvironment}>{tr("환경 관리 열기")}</button></div> :
+            <p>{run?.authenticatedEnvironmentIds.includes(environment!.id)?tr("이 환경에 발급된 토큰을 재사용합니다."):tr("첫 전송 전에 이 환경의 로그인 요청으로 토큰을 발급받습니다.")}</p>}
+          <label>{tr("응답 대기 시간(초)")}<input {...fieldProps('timeout')} inputMode="decimal" placeholder={tr("공통 기본값")} value={seconds}
             onChange={e=>edit({timeoutText:e.target.value})}/></label>
           {fieldError('timeout')}
         </div>}

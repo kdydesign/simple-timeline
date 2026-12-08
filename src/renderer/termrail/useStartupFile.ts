@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useLayoutEffect, useRef, useState} from 'react'
 import type {TermRailEndpoint, TermRailStartupRef} from '../../shared/termrail-ssh'
 import type {Profile} from './layout'
@@ -14,7 +15,7 @@ export function useStartupFile(source: Profile | undefined, endpoint: TermRailEn
 
   function finishDraft(savedId?: string) {
     if (!owner.current) return
-    void window.termRailSsh.finishStartup(owner.current, savedId).catch(() => report('가져온 시작 파일을 정리할 수 없습니다.'))
+    void window.termRailSsh.finishStartup(owner.current, savedId).catch(() => report(tr("가져온 시작 파일을 정리할 수 없습니다.")))
     owner.current = undefined
   }
   useLayoutEffect(() => () => finishDraft(), [])
@@ -27,7 +28,7 @@ export function useStartupFile(source: Profile | undefined, endpoint: TermRailEn
       const imported = await window.termRailSsh.pickStartup(editorId)
       if (imported && owner.current === editorId) select(imported)
     } catch {
-      if (owner.current === editorId) setPickError('시작 파일을 가져올 수 없습니다. 파일 형식과 보안 저장소를 확인하세요.')
+      if (owner.current === editorId) setPickError(tr("시작 파일을 가져올 수 없습니다. 파일 형식과 보안 저장소를 확인하세요."))
     } finally {
       if (owner.current === editorId) setBusy(false)
     }
@@ -38,7 +39,7 @@ export function useStartupFile(source: Profile | undefined, endpoint: TermRailEn
     let bound: TermRailStartupRef | undefined
     try {
       bound = await window.termRailSsh.bindStartup(editorId, endpoint).catch(() => {
-        throw Error('시작 파일을 보호하여 저장할 수 없습니다.')
+        throw Error(tr("시작 파일을 보호하여 저장할 수 없습니다."))
       })
       if (owner.current !== editorId) return
       persist(bound)
@@ -46,7 +47,7 @@ export function useStartupFile(source: Profile | undefined, endpoint: TermRailEn
       bound = undefined
       done()
     } finally {
-      if (bound) await window.termRailSsh.discardStartup(bound.id).catch(() => report('가져온 시작 파일을 정리할 수 없습니다.'))
+      if (bound) await window.termRailSsh.discardStartup(bound.id).catch(() => report(tr("가져온 시작 파일을 정리할 수 없습니다.")))
       if (owner.current === editorId) setBusy(false)
     }
   }

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { randomUUID } from 'node:crypto'
 import { mkdir, open } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -55,9 +56,9 @@ function classifyLine(line: string): NodeOperation['phase'] | undefined {
 // authentication headers or CLI credentials. Hide the whole diagnostic so
 // quoting, escaping and repeated values cannot leave part of a secret behind.
 function publicLogLine(line: string) {
-  if (/\b407\b.*proxy|proxy.*\b407\b/i.test(line)) return 'HTTP 407 · 프록시 인증이 필요합니다.'
+  if (/\b407\b.*proxy|proxy.*\b407\b/i.test(line)) return tr('HTTP 407 · 프록시 인증이 필요합니다.')
   if (/proxy|authorization|\b(?:Basic|Digest|Bearer|Negotiate|NTLM)\s+|\b(?:curl|wget|aria2c)\s+\S|\S@\S|^\s*[\da-f]{4,}:\s/i.test(line))
-    return '네트워크 인증 관련 출력을 숨겼습니다.'
+    return tr('네트워크 인증 관련 출력을 숨겼습니다.')
   return line.slice(-1500)
 }
 
@@ -168,7 +169,7 @@ export function createWslService(options: {
   function completed(operation: NodeOperation, failure: NodeManagementError | null) {
     // inspect already dropped the old target's log. Never recreate its history under the new target.
     if (operationTargetChanged || !knownIdentity) return { busy: null, error: operationTargetChanged ? changedTarget : failure }
-    const summary = [operation.kind, operation.version, failure?.code ?? '성공'].filter(Boolean).join(' · ')
+    const summary = [operation.kind, operation.version, failure?.code ?? tr('성공')].filter(Boolean).join(' · ')
     return { busy: null, error: failure, operationResult: { id: operation.id ?? randomUUID(), error: failure },
       operationLog: state.operationLog?.length ? state.operationLog : [summary] }
   }
@@ -224,7 +225,7 @@ export function createWslService(options: {
     }
     const lines: string[] = []
     const log = await options.openLog?.().catch(() => undefined)
-    if (options.openLog && !log) lines.push('작업 로그 파일을 열지 못했습니다.')
+    if (options.openLog && !log) lines.push(tr('작업 로그 파일을 열지 못했습니다.'))
     if (log) publish({ operationLogPath: log.path })
     progress('waiting', true)
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -261,7 +262,7 @@ export function createWslService(options: {
       outcome = 'failed' as const
     }
     if (log) {
-      try { await log.close(outcome) } catch { lines.push('작업 로그 파일을 끝까지 저장하지 못했습니다.') }
+      try { await log.close(outcome) } catch { lines.push(tr('작업 로그 파일을 끝까지 저장하지 못했습니다.')) }
     }
     flush()
     progress('verifying', false)

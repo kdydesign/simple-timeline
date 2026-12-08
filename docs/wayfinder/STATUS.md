@@ -1,5 +1,7 @@
 # 진행 상태
 
+2026-12-08 **WorkRail 1.9.0 · 네 언어와 Apple Silicon Mac.** 공통 설정에서 언어를 적용하고, Mac에서 Node 관리와 팀 업데이트 배포·수신을 사용할 수 있다. [구현과 검증 범위](../implementation/2026-12-08-locales-macos.md) · [설치·사용 안내](../release/user-guide.md#190-표시-언어와-mac-설치)
+
 2026-12-07 **WorkRail 1.8.3 · DeviceRail 상세 스크롤.** 매크로 결과를 펼치면 상세 패널 안에서 출력을 읽을 수 있습니다. 목록과 상세가 위아래로 배치되는 좁은 창에서도 각 패널을 따로 스크롤합니다. [Electron 회귀 검사](../../tests/e2e/devicerail-detail-scroll.spec.ts)
 
 2026-12-04 **WorkRail 1.8.2 · PlanRail 프로젝트 JSON 이전.** PlanRail 하단 공유 설정 왼쪽에서 프로젝트 단위로 가져오기·내보내기를 실행합니다. [사용 범위와 중복 처리](../release/user-guide.md#planrail-프로젝트-json-이전)

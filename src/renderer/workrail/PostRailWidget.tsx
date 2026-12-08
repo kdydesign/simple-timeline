@@ -1,3 +1,5 @@
+import {postRailDiagnostic} from '../../shared/postrail-display'
+import { tr } from '../../shared/locale'
 import { ChevronRight, LoaderCircle, Play } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { PrEnv, PrRequest } from '../../shared/postrail'
@@ -22,22 +24,22 @@ function FavoriteRow({request, environment, disabled, loading, completedRunId, s
   },[completedRunId,request.savedRepeatCount])
   const repeatable = request.method === 'POST' && validPostRailCount(request.savedRepeatCount ?? '')
   const invalid = repeat && !validPostRailCount(count)
-  const action = loading ? '실행 중' : repeat ? '반복 실행' : '실행'
+  const action = loading ? tr("실행 중") : repeat ? tr("반복 실행") : tr("실행")
   return <li>
     <b className="postrail-home-method" data-method={request.method}>{request.method}</b>
     <span className="postrail-home-name">{request.name}</span>
     <button type="button" className="workrail-control" disabled={disabled || invalid} aria-busy={loading}
-      aria-label={request.name+' '+(!repeat && !loading?'즉시 실행':action)}
+      aria-label={request.name+' '+(!repeat && !loading?tr("즉시 실행"):action)}
       onClick={()=>environment && void start(request,environment.id,repeat ? count : '1',repeat)}>
       {loading ? <LoaderCircle className="postrail-home-spin" aria-hidden="true" size={12}/> : <Play aria-hidden="true" size={12}/>}
       {action}
     </button>
     {repeatable && <div className="postrail-home-repeat">
-      <label><input type="checkbox" aria-label={request.name+' 반복 보내기'} checked={repeat} disabled={disabled}
-        onChange={event=>setRepeat(event.target.checked)}/>반복 보내기</label>
-      <input aria-label={request.name+' 반복 횟수'} inputMode="numeric" value={count} aria-invalid={invalid}
-        disabled={disabled || !repeat} onChange={event=>setCount(event.target.value)}/><span>회</span>
-      {invalid && <small role="alert">횟수는 양의 정수로 입력하세요.</small>}
+      <label><input type="checkbox" aria-label={request.name+tr(" 반복 보내기")} checked={repeat} disabled={disabled}
+        onChange={event=>setRepeat(event.target.checked)}/>{tr("반복 보내기")}</label>
+      <input aria-label={request.name+tr(" 반복 횟수")} inputMode="numeric" value={count} aria-invalid={invalid}
+        disabled={disabled || !repeat} onChange={event=>setCount(event.target.value)}/><span>{tr("회")}</span>
+      {invalid && <small role="alert">{tr("횟수는 양의 정수로 입력하세요.")}</small>}
     </div>}
   </li>
 }
@@ -69,12 +71,12 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
   return <section className="workrail-surface workrail-widget postrail-home-widget" aria-labelledby="postrail-home-heading">
     <HomeWidgetHeading tool="postrail" id="postrail-home-heading">
       {environment && <div className="postrail-home-environment">
-        <div><small>사용 중인 환경</small> <strong>{environment.name}</strong></div>
-        <small>{!run ? '인증 상태 확인 중' : authenticated ? '인증됨' : environment.loginUrl.trim() ? '로그인 필요' : '로그인 미설정'}</small>
+        <div><small>{tr("사용 중인 환경")}</small> <strong>{environment.name}</strong></div>
+        <small>{!run ? tr("인증 상태 확인 중") : authenticated ? tr("인증됨") : environment.loginUrl.trim() ? tr("로그인 필요") : tr("로그인 미설정")}</small>
       </div>}
     </HomeWidgetHeading>
-    {!available && !error && <p className="workrail-muted">저장한 요청을 아직 확인할 수 없습니다.</p>}
-    {available && !environment && <p className="workrail-muted">PostRail에서 대상 환경을 선택하세요.</p>}
+    {!available && !error && <p className="workrail-muted">{tr("저장한 요청을 아직 확인할 수 없습니다.")}</p>}
+    {available && !environment && <p className="workrail-muted">{tr("PostRail에서 대상 환경을 선택하세요.")}</p>}
     {favorites.length > 0 && <ul className="postrail-home-list" aria-labelledby="postrail-home-heading">
       {visible.map(request=><FavoriteRow
         key={JSON.stringify([request.id,environment?.id,request.savedRepeatCount])}
@@ -82,27 +84,26 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
         request={request} environment={environment} disabled={disabled} start={send}
         loading={!!(submitting && postrail.submittingRequestId===request.id || busy && run?.requestId===request.id)}/>)}
     </ul>}
-    {available && !favorites.length && <p className="workrail-muted">PostRail에서 저장한 요청 옆의 ☆를 누르면 여기에 표시됩니다.</p>}
+    {available && !favorites.length && <p className="workrail-muted">{tr("PostRail에서 저장한 요청 옆의 ☆를 누르면 여기에 표시됩니다.")}</p>}
     {run && homeRun && run.runId === homeRun.id && <div className="postrail-home-result">
-      <div role="status" aria-label="최근 실행" className="postrail-home-summary">
+      <div role="status" aria-label={tr("최근 실행")} className="postrail-home-summary">
         <div className="postrail-home-result-title">
-          <span className="postrail-home-badge">{finished ? '결과' : '진행'}</span>
+          <span className="postrail-home-badge">{finished ? tr("결과") : tr("진행")}</span>
           <strong>{run.requestName}</strong>
         </div>
         <span className="postrail-home-result-environment">{run.environmentName}</span>
         <span>{formatPostRailStatus(run)}</span>
-        {run.message && <span>{run.message}</span>}
+        {run.message && <span>{postRailDiagnostic(run.message)}</span>}
       </div>
       {finished && onResult && <button type="button" className="postrail-home-inspect"
         onClick={()=>{
           setHomeRun(null)
           onResult({runId:run.runId,requestId:run.requestId,iteration:run.completed==='0'?'':run.completed,
             ...(homeRun.repeat && run.total==='1' ? {repeat:true} : {})})
-        }}>
-        결과 보기<ChevronRight size={12} aria-hidden="true"/>
+        }}>{tr("결과 보기")}<ChevronRight size={12} aria-hidden="true"/>
       </button>}
     </div>}
     {(failure || error) && <p className="workrail-note" role="alert">{(failure && failure.message) || error}</p>}
-    <HomeWidgetFooter tool="postrail" onOpen={onOpen}>{available && '즐겨찾기 ' + favorites.length + '개'}</HomeWidgetFooter>
+    <HomeWidgetFooter tool="postrail" onOpen={onOpen}>{available && tr("즐겨찾기 {0}개", favorites.length)}</HomeWidgetFooter>
   </section>
 }

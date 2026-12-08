@@ -1,3 +1,4 @@
+import { tr, weekdayLabel, monthLabel } from '../../shared/locale'
 import {ownsOverlayTarget} from '../state/overlayOwnership';
 import {Button} from './ui/button';
 import {Input} from './ui/input';
@@ -28,20 +29,20 @@ export function DatePicker({id, label, value, onChange, invalid, describedBy, no
       aria-invalid={invalid || undefined} aria-describedby={describedBy}
       aria-expanded={open} aria-controls={`${id}-calendar`}
       onClick={show} onChange={e=>onChange(e.target.value)} onBlur={()=>onCommit?.(value,"blur")} onKeyDown={e=>{if(e.key==='Enter')onCommit?.(value);if(e.altKey && e.key==='ArrowDown'){e.preventDefault();show()}}}/>
-      {!noIcon && <IconButton icon="calendar" label={`${label} 달력 열기`} onClick={()=>open ? close() : show()}/>}</div>
-    {open && <Popover anchor={anchor} onClose={close} id={`${id}-calendar`} className="date-popover" label={`${label} 달력`} width={296}>
+      {!noIcon && <IconButton icon="calendar" label={tr("{0} 달력 열기", label)} onClick={()=>open ? close() : show()}/>}</div>
+    {open && <Popover anchor={anchor} onClose={close} id={`${id}-calendar`} className="date-popover" label={tr("{0} 달력", label)} width={296}>
       <div className="picker-navigation">
-        <IconButton icon="left" label="달력 이전 달" disabled={!shiftMonth(month,-1)} onClick={()=>navigate(shiftMonth(month,-1)!)}/>
-        <Input data-update-dirty={yearText!==String(month.year)} aria-label="달력 연도" type="number" min="1" max="9999" value={yearText} onBlur={()=>setYearText(String(month.year))} onChange={e=>{setYearText(e.target.value);const y=Number(e.target.value);if(Number.isInteger(y)&&y>=1&&y<=9999)setMonth({...month,year:y})}}/>
-        <Select escapeClipping label="달력 월" value={String(month.month)} onChange={v=>setMonth({...month,month:Number(v)})}
-          options={Array.from({length:12},(_,i)=>({value:String(i+1),label:`${i+1}월`}))}/>
-        <IconButton icon="right" label="달력 다음 달" disabled={!shiftMonth(month,1)} onClick={()=>navigate(shiftMonth(month,1)!)}/>
+        <IconButton icon="left" label={tr("달력 이전 달")} disabled={!shiftMonth(month,-1)} onClick={()=>navigate(shiftMonth(month,-1)!)}/>
+        <Input data-update-dirty={yearText!==String(month.year)} aria-label={tr("달력 연도")} type="number" min="1" max="9999" value={yearText} onBlur={()=>setYearText(String(month.year))} onChange={e=>{setYearText(e.target.value);const y=Number(e.target.value);if(Number.isInteger(y)&&y>=1&&y<=9999)setMonth({...month,year:y})}}/>
+        <Select escapeClipping label={tr("달력 월")} value={String(month.month)} onChange={v=>setMonth({...month,month:Number(v)})}
+          options={Array.from({length:12},(_,i)=>({value:String(i+1),label:monthLabel(i+1)}))}/>
+        <IconButton icon="right" label={tr("달력 다음 달")} disabled={!shiftMonth(month,1)} onClick={()=>navigate(shiftMonth(month,1)!)}/>
       </div>
-      <div className="picker-grid">{['월','화','수','목','금','토','일'].map(d=><span key={d}>{d}</span>)}
+      <div className="picker-grid">{[1,2,3,4,5,6,0].map(day => weekdayLabel(day)).map(d=><span key={d}>{d}</span>)}
         {calendarGrid(month).weeks.flat().map((d,i)=>d ? <Button type="button" key={d} aria-label={d}
           aria-current={d===today ? "date" : undefined} aria-pressed={d===value} className={Number(d.slice(5,7))===month.month ? '' : 'adjacent-date'}
           onClick={()=>{onChange(d);onCommit?.(d);close()}}>{Number(d.slice(8))}</Button> : <span key={`empty:${i}`}/>)}</div>
-      <Button type="button" onClick={()=>close()}>달력 닫기</Button>
+      <Button type="button" onClick={()=>close()}>{tr("달력 닫기")}</Button>
     </Popover>}
   </div>
 }

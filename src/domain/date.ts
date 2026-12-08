@@ -1,3 +1,4 @@
+import {tr} from '../shared/locale'
 import type { YearMonth } from '../shared/types'
 import { DomainValidationError } from './error'
 const leap = (y: number) => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)
@@ -12,13 +13,13 @@ export function parseBusinessDate(value: unknown, field = 'date'): string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     throw new DomainValidationError(
       field,
-      '날짜는 YYYY-MM-DD 형식으로 입력해 주세요.',
+      tr("날짜는 YYYY-MM-DD 형식으로 입력해 주세요."),
     )
   const [y, m, d] = value.split('-').map(Number)
   if (y < 1 || y > 9999 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m))
     throw new DomainValidationError(
       field,
-      '실제 달력에 존재하는 날짜를 입력해 주세요.',
+      tr("실제 달력에 존재하는 날짜를 입력해 주세요."),
     )
   return value
 }
@@ -51,7 +52,7 @@ export function inclusiveDays(start: string, end: string): number {
   if (count < 1)
     throw new DomainValidationError(
       'endDate',
-      '종료일은 시작일보다 빠를 수 없습니다.',
+      tr("종료일은 시작일보다 빠를 수 없습니다."),
     )
   return count
 }

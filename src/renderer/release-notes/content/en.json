@@ -1,0 +1,388 @@
+{
+  "1.9.0": {
+    "summary": "Display language selection and support for Apple Silicon Macs",
+    "menus": {
+      "settings": [
+        "In General Settings → Language, follow the system language or choose English, Korean, Japanese, or Simplified Chinese. Your choice is saved on this device and applies to open work.",
+        "Install WorkRail on an Apple Silicon Mac from the DMG. The team distribution computer serves separate updates for Windows x64 and macOS arm64."
+      ],
+      "noderail": [
+        "On Mac, use nvm-sh or nodenv to install Node and choose the default version for new terminals. Project-specific version settings are preserved."
+      ]
+    }
+  },
+  "1.8.3": {
+    "summary": "Scrolling in DeviceRail server details",
+    "menus": {
+      "devicerail": [
+        "Scroll within server details even with several macro results expanded. The server list and bottom console stay in place."
+      ]
+    }
+  },
+  "1.8.2": {
+    "summary": "Import and export PlanRail projects and schedules as JSON",
+    "menus": {
+      "planrail": [
+        "Select projects to the left of Sharing Settings at the bottom of PlanRail to transfer schedules and reminder settings as JSON. Before importing, check the schedule count for each project and choose whether to update existing projects."
+      ]
+    }
+  },
+  "1.8.1": {
+    "summary": "Service editor layout, scrolling and per-service status",
+    "menus": {
+      "home": [
+        "Hover over or focus the healthy and unhealthy counts in DeviceRail favorites to see each service's check result in registration order."
+      ],
+      "devicerail": [
+        "The device editor aligns each service's name, check method, target, notification setting and removal button in one row. Scroll through long lists to edit later rows.",
+        "The server list shows counts for both healthy and unhealthy product services. Unhealthy counts above zero are highlighted."
+      ]
+    }
+  },
+  "1.8.0": {
+    "summary": "Multiple service checks per device, individual alerts and a revised Home layout",
+    "menus": {
+      "home": [
+        "Wide windows show PlanRail status, Node tasks, PostRail favorites and DeviceRail favorites in one row. DeviceRail favorites show each server's SSH status and failed service count. Select its name to open details."
+      ],
+      "termrail": [
+        "The server, new terminal, layout editor and task tab dialogs now share a common style."
+      ],
+      "devicerail": [
+        "Add multiple named TCP or HTTP(S) checks to each device. Device details show the target, status, failure reason, last check time and alert setting.",
+        "Enable Windows alerts separately for SSH and each service. Two consecutive failures of the same check trigger an alert. Failures on the same device in the same round appear together with their names and reasons.",
+        "Device and macro editors, transfer dialogs and run confirmations share one style. Long editors scroll while their bottom buttons remain accessible.",
+        "Existing single checks migrate under the name “Product service,” preserving SSH and service alert settings. Alerts for new services default to off.",
+        "JSON exports use format version 2. Imports accept versions 1 and 2. Update the receiving PC to 1.8.0 or later before transferring devices."
+      ]
+    }
+  },
+  "1.7.0": {
+    "summary": "A designated team update server and line-by-line startup files in TermRail and DeviceRail",
+    "menus": {
+      "settings": [
+        "Under General Settings → Update Distribution, the host can designate an approved member as the distribution PC. After designation, the distribution PC and recipients can restart and exchange updates directly even while the schedule-sharing host is offline.",
+        "Teams on 1.6.1 should install 1.7.0 on their existing host first and distribute the matching build ZIP using the sharing host. Designate another PC after all members install 1.7.0 with the existing UPDATE button."
+      ],
+      "planrail": [
+        "Manage roles, host connections, participants and approvals in Sharing Settings at the bottom of PlanRail. Personal PCs also make their first connection here. From Home, select “Manage in sharing settings.”"
+      ],
+      "termrail": [
+        "Server startup files are sent one line at a time after SSH authentication. The server editor includes a sample file and instructions for sleep."
+      ],
+      "devicerail": [
+        "Clicking outside the macro editor preserves the draft. Cancel or Esc prompts you to confirm changes before closing. The startup file section shows the same examples as TermRail.",
+        "Running a macro opens an in-app confirmation with the target server and macro name. Cancel is the default. The task starts when you choose Run.",
+        "With a startup file attached, SSH login is followed by line-by-line delivery of its contents and the shell commands in the same terminal. The next line is sent even if the device produces no output.",
+        "In shell commands, sleep 1 makes WorkRail wait one second, while sleep1 is entered literally. The next line is sent even when a device asks for more input, so check the input order in existing macros."
+      ]
+    }
+  },
+  "1.6.2": {
+    "summary": "TermRail sends startup files in order with the specified delays",
+    "menus": {
+      "termrail": [
+        "After authentication, line-by-line mode enters each startup file line and presses Enter as soon as the SSH terminal opens, regardless of output. sleep 2 waits two seconds before the next line.",
+        "For servers saved in legacy prompt-wait mode, edit the server and select line-by-line delivery after authentication."
+      ]
+    }
+  },
+  "1.6.1": {
+    "summary": "Per-menu help and release notes; better TermRail device prompt detection",
+    "menus": {
+      "settings": [
+        "Choose a menu at the top of Help to see its features in the left contents pane. Search across menus and return to your previous reading position. Each feature article describes the steps and results.",
+        "Release notes group changes and usage guidance by menu for every version since 0.8.0."
+      ],
+      "termrail": [
+        "Legacy prompt-wait mode now sends the first startup command when the device shows a device-name(IPv4)#> prompt."
+      ]
+    }
+  },
+  "1.6.0": {
+    "summary": "PostRail request environments and iteration variables, and TermRail terminal controls",
+    "menus": {
+      "home": [
+        "Opening a repeated run's result from Home opens its last processed iteration and per-iteration results in PostRail."
+      ],
+      "termrail": [
+        "Drag to copy and right-click to paste in TermRail.",
+        "Use the right side of the task tabs to close a tab or all tabs in the current window.",
+        "Even with a device-name prompt containing an IP address, complete additional authentication manually and continue the startup file in the same working shell."
+      ],
+      "postrail": [
+        "New requests inherit the environment login settings. Select authentication and method per request, and autocomplete environment variables in URLs.",
+        "Use a named iteration number in a POST body.",
+        "Transfer environments, groups, requests and next numbers as JSON. Exported files include saved environment variable values.",
+        "The Close and Save buttons remain visible while scrolling through login settings in the environment editor.",
+        "New environments default to skipping SSL certificate verification. Existing environments keep their saved choice."
+      ]
+    }
+  },
+  "1.5.0": {
+    "summary": "Per-environment HTTPS settings and login editing in PostRail",
+    "menus": {
+      "postrail": [
+        "In environment settings, skipping SSL certificate verification applies to both login and API calls for that environment. It defaults to off.",
+        "Edit login bodies and headers as key/value rows. Use raw JSON for bodies containing numbers, arrays or objects.",
+        "The token recipient server defaults to the login URL's server. Select “Use another API server” if the API address differs.",
+        "Previously saved login passwords on this PC migrate to the password variable of the existing environment. Environment variable values, including passwords, are stored as plain text in this PC's SQLite database."
+      ]
+    }
+  },
+  "1.4.1": {
+    "summary": "SSH startup file delivery and device prompt detection",
+    "menus": {
+      "termrail": [
+        "New TermRail startup files send commands one line at a time to the authenticated shell. sleep 0.5 waits half a second, and a blank line sends Enter. Choose the delivery mode for existing attachments in the editor.",
+        "The first startup command is delivered when device-name#> appears just after SSH login, including prompts with cursor visibility control characters. Enter additional passwords directly in TermRail."
+      ],
+      "devicerail": [
+        "New startup files attached to DeviceRail macros use the same post-authentication, line-by-line delivery as TermRail. Set the mode for existing attachments in the editor."
+      ]
+    }
+  },
+  "1.4.0": {
+    "summary": "Direct terminal input and device run results",
+    "menus": {
+      "home": [
+        "DeviceRail favorites on Home show the server name, SSH status, service status and a small button to open SSH in TermRail on one line."
+      ],
+      "termrail": [
+        "Type directly into TermRail even when using a startup file. If a device requires more authentication, respond in the terminal."
+      ],
+      "postrail": [
+        "Select Clear in the bottom PostRail console to clear its log. Only later actions appear afterward."
+      ],
+      "devicerail": [
+        "Select Clear in the bottom DeviceRail console to clear its log. Only later actions appear afterward.",
+        "A DeviceRail macro's results expand as soon as it runs."
+      ]
+    }
+  },
+  "1.3.0": {
+    "summary": "Device startup files, macros and server list navigation",
+    "menus": {
+      "home": [
+        "Home lists schedules by nearest deadline first.",
+        "Open each menu from the bottom of its widget.",
+        "Selecting SSH in DeviceRail favorites opens TermRail."
+      ],
+      "devicerail": [
+        "Attach TermRail-format startup files to DeviceRail macros. Enter additional device authentication in a masked field; the file contents run in the prepared shell.",
+        "The bottom console in DeviceRail shows macro runs and errors.",
+        "Export registered devices and macros as JSON or choose which ones to import.",
+        "Invalid entries appear below the corresponding field when adding or editing devices.",
+        "Select a result row to expand that macro run's details."
+      ]
+    }
+  },
+  "1.2.0": {
+    "summary": "Device status and SSH tasks in DeviceRail",
+    "menus": {
+      "settings": [
+        "WorkRail's new mint-glass icon appears in windows, the tray, Start menu and taskbar. New installations use Workrail in the per-user programs directory; existing installations update in place."
+      ],
+      "home": [
+        "Home's server status favorites show SSH and product service status for up to five servers. Select a name for details or Open DeviceRail at the bottom for the full list."
+      ],
+      "postrail": [
+        "Fixed the Add, Group and Request menus appearing at the bottom of the screen when PostRail was the first tool opened after launch.",
+        "Long requests and responses scroll independently in PostRail. Hover or focus with the keyboard to reveal the scrollbar thumb."
+      ],
+      "devicerail": [
+        "Enable device alerts when adding or editing a device. Two consecutive SSH or product service failures trigger a Windows notification.",
+        "DeviceRail checks SSH and product service status separately for registered devices. Product services are checked by HTTP(S) URL or TCP port. Checks refresh every 30 seconds, including while in the tray.",
+        "Open SSH in DeviceRail connects through a matching saved TermRail server or a temporary tab. Register the server before saving a temporary tab in a layout.",
+        "Device-specific Linux macros show their target and commands for confirmation before running. Inspect the exit status, standard output and standard error afterward.",
+        "Toggle favorites with the star left of each server name; edit or delete on the right. A bell marks servers with alerts enabled. DeviceRail and PostRail use the same yellow favorite star.",
+        "Server details show the last check times for SSH and the product service separately. The latest macro result expands automatically, whether it succeeded or failed.",
+        "Clicking outside the device registration dialog preserves the values entered so far.",
+        "Press F1 in DeviceRail for help with device registration, check results, TermRail connections and macros."
+      ]
+    }
+  },
+  "1.1.0": {
+    "summary": "PostRail request editor and running favorites from Home",
+    "menus": {
+      "home": [
+        "Adjust the repeat count of a saved POST in Home favorites and open the last processed iteration's response in PostRail.",
+        "Refined how Home displays results."
+      ],
+      "termrail": [
+        "Refined terminal split dividers."
+      ],
+      "postrail": [
+        "Edit request queries, paths, headers, POST form fields and files, and manage login settings and variables per environment.",
+        "Edit, search, sort or copy a response body and switch to its original text. Send errors appear beside the address and in the console.",
+        "Enter queries and headers directly in an empty row. The selected state distinguishes the edited response from the original.",
+        "Inspect HTTP error bodies and connection errors in the console. The request list and dropdowns are more compact."
+      ]
+    }
+  },
+  "1.0.0": {
+    "summary": "Integrated WorkRail tools and Node version management",
+    "menus": {
+      "settings": [
+        "The app is now named WorkRail and has a new icon. Home, PlanRail, NodeRail and TermRail appear in the top menu.",
+        "Icons of 24 px and larger use a rail symbol scaled to 92%. The 16 and 20 px icons retain their existing small design.",
+        "Existing schedules, settings, sharing approvals and installer identity are preserved. The Planrail name may still appear in the internal executable and data paths."
+      ],
+      "home": [
+        "Home shows today's schedules, a compact PlanRail status widget and this PC's Node environment."
+      ],
+      "planrail": [
+        "Switching menus in Planrail preserves in-progress input, dates and view state.",
+        "Switch between host and member after confirmation. Previous host data remains available in a separate view. Restart sharing and update distribution manually.",
+        "The existing scheduling help still applies to the Planrail menu."
+      ],
+      "noderail": [
+        "On Windows x64, WorkRail verifies the signed checksum list and official Node ZIP and installs the ZIP in nvm's version storage directory. After the first install with nvm 2.x, select Use to activate a version.",
+        "Sort official Node releases by version, category, npm or status. The release and installed-version lists scroll independently.",
+        "Remove a recognized official MSI installation of Node through Windows uninstall settings, then continue with nvm-windows installation. Development runs offer a separate management window and a recovery shortcut.",
+        "On-screen guidance covers Node installation, permissions and conflicts.",
+        "Switching Node versions affects processes started afterward. Running programs keep their current version. Windows asks for permission only for operations that require it."
+      ],
+      "termrail": [
+        "Connect to SSH servers in TermRail and save split layouts for tabs and separate windows.",
+        "Authenticating with a TermRail startup file opens the default terminal. Previously registered files also send each next line when the prompt returns. Continue multiline Bash syntax or additional prompts manually in the terminal.",
+        "Server editing now uses the same input sizes and button layout as server creation."
+      ]
+    }
+  },
+  "0.8.8": {
+    "summary": "Settings tabs, personal holidays and working days",
+    "menus": {
+      "settings": [
+        "The title bar now has a Settings button with General and Sharing tabs. Update distribution moved to the host's General Settings.",
+        "Run npm run dev:member to launch a development member with separate data. Actual update installation is blocked in this mode.",
+        "Updated the full feature help and screenshots, including how to open Settings and use the tray.",
+        "Existing shared holidays and personal data are preserved.",
+        "This version does not include a performance fix for the delay on first opening Help."
+      ],
+      "planrail": [
+        "Personal-only users, hosts and members can all save personal holidays separately. They are displayed together with shared holidays and stay on the local PC.",
+        "The schedule editor shows the total duration and the number of working days excluding holidays.",
+        "Restored the red active indicator for recurring holidays and host/member selection.",
+        "Trying to add a schedule without a project displays a warning toast with guidance.",
+        "Date-specific holidays now have consistent text-based Delete buttons and labels that distinguish shared and personal entries.",
+        "Updated the guidance on personal holidays and working days.",
+        "Personal recurring holidays default to Saturday and Sunday. A date that is both a personal and a shared holiday is excluded only once."
+      ]
+    }
+  },
+  "0.8.7": {
+    "summary": "Holiday date ranges and improved date display",
+    "menus": {
+      "planrail": [
+        "Use start and end dates to add, edit or delete a holiday as one range. An overlapping range is not saved; the existing holiday is shown instead.",
+        "Holiday entry now fits on one row and matches the schedule date picker. Fixed month lists being clipped or squeezed in Sharing Settings.",
+        "Triangles mark registered holidays on the Gantt date scale and calendar cells. Hover or focus with the keyboard to see their names. Recurring weekday text has been removed.",
+        "Updated guidance for managing holiday ranges and compatibility with older members.",
+        "Holiday change notifications and schedule duration calculations keep their previous behavior. Older members receive each date in a range individually."
+      ]
+    }
+  },
+  "0.8.6": {
+    "summary": "Member versions and the shared holiday calendar",
+    "menus": {
+      "planrail": [
+        "The host's participant list shows each member's last reported running version.",
+        "Manage date-specific holidays and recurring weekdays in Sharing Settings. They synchronize to the Gantt charts and calendars of all approved members.",
+        "The host receives a Windows notification when a member confirms the verification code and waits for approval.",
+        "Help now covers the shared holiday calendar, member versions and connection approval request notifications.",
+        "Holiday changes do not send notifications or affect schedule duration or reminder date calculations. Official public holidays are not collected automatically.",
+        "Older versions continue synchronizing projects and schedules. The new holiday calendar and version reporting require both host and members to update."
+      ]
+    }
+  },
+  "0.8.5": {
+    "summary": "Change confirmations and release notes by version",
+    "menus": {
+      "settings": [
+        "Open release notes by version in a separate window from the title bar.",
+        "Added a separator between Help and the window controls, and removed the application's outer border.",
+        "The Windows taskbar relaunch entry uses the current app name and icon.",
+        "Expanded diagnostics for individual stages of the first Help load. The preloading schedule stays the same.",
+        "The delay on first opening Help is still under investigation. This release adds diagnostics; a performance fix is pending.",
+        "Icons on older items still pinned in Windows may need a separate check."
+      ],
+      "planrail": [
+        "Review changes before adding, editing, deleting or dragging schedules, and before saving reminder settings.",
+        "Deleting a project from the list now shows how many schedules it contains."
+      ]
+    }
+  },
+  "0.8.4": {
+    "summary": "Editing workflows and help for all features",
+    "menus": {
+      "settings": [
+        "A host/member role badge appears beside the main window title.",
+        "Closing, switching or quitting discards unsaved input without confirmation. Unsaved input alone no longer makes UPDATE installation wait.",
+        "Help is prepared after the main view is ready. Closed Help windows are reused to speed up subsequent opens.",
+        "Added help for application-wide features, including the tray.",
+        "The main window's X hides it in the tray and preserves input. Saves in progress and saves with unknown outcomes have separate safeguards.",
+        "The time to first open Help varies by PC. Delays observed on company PCs are being investigated."
+      ],
+      "planrail": [
+        "Fixed Space+drag becoming unavailable after scrolling the Gantt chart.",
+        "Instructions to save or discard changes now appear as a four-second warning toast.",
+        "Added help for projects, schedules, the Gantt chart, calendar and reminders."
+      ]
+    }
+  },
+  "0.8.3": {
+    "summary": "Notification controls and connected member details",
+    "menus": {
+      "settings": [
+        "Windows notifies you when a new update is found.",
+        "The tray now includes an option to mute all notifications on this PC.",
+        "Fixed the incorrect Windows startup checkbox state when the tray first appeared.",
+        "Members must also update to 0.8.3 or later to use the new features.",
+        "Synchronization and the UPDATE button continue working when all notifications are muted."
+      ],
+      "planrail": [
+        "The host shows the connected member count, connection state and last confirmed connection time."
+      ]
+    }
+  },
+  "0.8.2": {
+    "summary": "Offline help for hosts and members",
+    "menus": {
+      "settings": [
+        "The question-mark button in the title bar opens a separate Help window.",
+        "Help has role-specific start pages, contents search and screenshots that you can zoom and pan.",
+        "Added update instructions."
+      ],
+      "planrail": [
+        "Added instructions for starting sharing, approving participants, synchronizing, notifications and troubleshooting connections."
+      ]
+    }
+  },
+  "0.8.1": {
+    "summary": "Windows startup and installation improvements",
+    "menus": {
+      "settings": [
+        "Choose whether the app opens when the current user signs in from the installer or the tray menu.",
+        "Automatic startup opens the app in the tray and preserves saved sharing and notification settings.",
+        "Refined the UPDATE button's colors and border.",
+        "Manual installation can close the running app and then continue installing.",
+        "Manual installation discards unsaved input. The 0.8.0 installer uses a different shutdown procedure from the normal shutdown used in later versions."
+      ],
+      "planrail": [
+        "Refined the Delete button's colors and border."
+      ]
+    }
+  },
+  "0.8.0": {
+    "summary": "Internal app updates through the host",
+    "menus": {
+      "settings": [
+        "The host can register and verify an update ZIP, then distribute it to approved members.",
+        "Members use UPDATE to download, verify, install and relaunch.",
+        "Download progress, cancellation and retries are available, with handling for withdrawn or replaced packages.",
+        "Update the host app manually first. Members then receive the same new release as the host."
+      ]
+    }
+  }
+}

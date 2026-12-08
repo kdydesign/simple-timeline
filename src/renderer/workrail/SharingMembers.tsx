@@ -1,10 +1,11 @@
+import { tr } from '../../shared/locale'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import type { SharingState } from '../../shared/sharing'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
 
-export const sharingRoles = { personal: '개인 전용', host: '호스트', member: '멤버' } as const
+export const sharingRoles = { get personal() { return tr("개인 전용") }, get host() { return tr("호스트") }, get member() { return tr("멤버") } } as const
 
 export function connectedMembers(sharing: SharingState | null) {
   if (sharing?.role !== 'host' || sharing.status !== 'connected') return []
@@ -22,7 +23,7 @@ function MemberName({ name }: { name: string }) {
 }
 
 function versionLabel(version: string | null) {
-  return version ? '버전 ' + version : '버전 확인 불가'
+  return version ? tr("버전 ") + version : tr("버전 확인 불가")
 }
 
 function MemberVersion({ version, footer }: { version: string | null; footer: boolean }) {
@@ -52,26 +53,25 @@ export function SharingMembers({ members, footer = false }: { members: Connected
     : Math.max(0, Math.floor((footerWidth - moreWidth) / memberWidth))
   const overflow = members.length - limit
   return <div ref={container} className={footer ? 'planrail-members' : 'workrail-widget-members'}>
-    {!members.length && <span className="workrail-muted">연결된 참여자 없음</span>}
-    {!!members.length && limit > 0 && <ul aria-label="연결된 참여자">
+    {!members.length && <span className="workrail-muted">{tr("연결된 참여자 없음")}</span>}
+    {!!members.length && limit > 0 && <ul aria-label={tr("연결된 참여자")}>
       {members.slice(0, limit).map(member => <li key={member.id}>
         <MemberName name={member.name} />
         <MemberVersion version={member.version} footer={footer} />
-        {!footer && <span className="workrail-member-connected">연결됨</span>}
+        {!footer && <span className="workrail-member-connected">{tr("연결됨")}</span>}
       </li>)}
     </ul>}
     {overflow > 0 && <Popover.Root>
-      <Popover.Trigger type="button" className={footer ? 'workrail-control workrail-member-more' : 'workrail-link workrail-widget-more'}>
-        외 {overflow}명 {!footer && <ChevronDown aria-hidden="true" size={14} />}
+      <Popover.Trigger type="button" className={footer ? 'workrail-control workrail-member-more' : 'workrail-link workrail-widget-more'}>{tr("외 {0}명", overflow)} {!footer && <ChevronDown aria-hidden="true" size={14} />}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="workrail-member-popover" aria-label="연결된 참여자" side={footer ? 'top' : 'bottom'}
+        <Popover.Content className="workrail-member-popover" aria-label={tr("연결된 참여자")} side={footer ? 'top' : 'bottom'}
           align="end" sideOffset={6} collisionPadding={8}>
-          <strong>연결된 참여자</strong>
+          <strong>{tr("연결된 참여자")}</strong>
           <ul>{members.map(member => <li key={member.id}>
-            <span>{member.name}</span><span>{versionLabel(member.version)}</span><span className="workrail-member-connected">연결됨</span>
+            <span>{member.name}</span><span>{versionLabel(member.version)}</span><span className="workrail-member-connected">{tr("연결됨")}</span>
           </li>)}</ul>
-          <Popover.Close type="button" className="workrail-control">닫기</Popover.Close>
+          <Popover.Close type="button" className="workrail-control">{tr("닫기")}</Popover.Close>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>}

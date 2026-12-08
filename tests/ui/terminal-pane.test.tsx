@@ -272,3 +272,19 @@ it('pastes into the clicked live pane on the first right click with a selection 
   expect(fireEvent.keyDown(ended, {key:'v',ctrlKey:true})).toBe(false)
   expect(readPaste).toHaveBeenCalledOnce()
 })
+
+it('uses Command to copy on macOS and leaves Control+C for the terminal', async () => {
+ const platform=vi.spyOn(navigator,'platform','get').mockReturnValue('MacIntel')
+ const copy=vi.fn(()=>true)
+ Object.defineProperty(document,'execCommand',{configurable:true,value:copy})
+ try {
+  bridge(async()=>frame('connected'))
+  const view=render(<TerminalPane sessionId="mac-shortcuts" onClose={vi.fn()}/>)
+  const term=view.container.querySelector<HTMLElement>('.xterm')!
+  emulator.selection='selection'
+  expect(fireEvent.keyDown(term,{key:'c',ctrlKey:true})).toBe(true)
+  expect(copy).not.toHaveBeenCalled()
+  expect(fireEvent.keyDown(term,{key:'c',metaKey:true})).toBe(false)
+  expect(copy).toHaveBeenCalledExactlyOnceWith('copy')
+ } finally { platform.mockRestore(); Reflect.deleteProperty(document,'execCommand') }
+})

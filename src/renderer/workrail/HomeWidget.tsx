@@ -1,12 +1,13 @@
+import { tr } from '../../shared/locale'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ToolIcon } from './ToolIcon'
 
 const widgets = {
-  planrail: {title: 'PlanRail 상태', menu: 'PlanRail'},
-  node: {title: 'Node 작업', menu: 'NodeRail'},
-  postrail: {title: 'PostRail 즐겨찾기', menu: 'PostRail'},
-  devicerail: {title: 'DeviceRail 즐겨찾기', menu: 'DeviceRail'},
+  planrail: {get title() { return tr("PlanRail 상태") }, menu: 'PlanRail'},
+  node: {get title() { return tr("Node 작업") }, menu: 'NodeRail'},
+  postrail: {get title() { return tr("PostRail 즐겨찾기") }, menu: 'PostRail'},
+  devicerail: {get title() { return tr("DeviceRail 즐겨찾기") }, menu: 'DeviceRail'},
 } as const
 type WidgetTool = keyof typeof widgets
 
@@ -21,7 +22,7 @@ export function HomeWidgetFooter({ tool, onOpen, children }: { tool: WidgetTool;
   return <div className="workrail-widget-meta">
     {children && <span>{children}</span>}
     <button type="button" className="workrail-link workrail-widget-open" onClick={onOpen}>
-      {widgets[tool].menu} 열기<ChevronRight size={12} aria-hidden="true"/>
+      {tr("{0} 열기", widgets[tool].menu)}<ChevronRight size={12} aria-hidden="true"/>
     </button>
   </div>
 }

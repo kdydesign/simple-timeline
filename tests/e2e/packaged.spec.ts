@@ -124,7 +124,7 @@ test("real production package installs, works offline, updates and retains DB af
     app = instance;
     const page = await instance.firstWindow();
     if (scale) {
-      await expect(page.getByRole('navigation', {name:'WorkRail 도구'}).getByRole('button', {name:'Home', exact:true})).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('nav.workrail-dock').getByRole('button', {name:'Home', exact:true})).toHaveAttribute('aria-current', 'page');
       expect(await page.evaluate(() => window.devicePixelRatio)).toBe(scale);
     }
     await openPackagedPlanrail(page);

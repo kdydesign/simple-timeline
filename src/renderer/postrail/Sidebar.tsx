@@ -1,3 +1,5 @@
+import { tr } from '../../shared/locale'
+import {primaryShortcut} from '../shortcut'
 import {useId, useLayoutEffect, useRef, useState, type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {Star} from 'lucide-react'
@@ -84,12 +86,12 @@ export function Sidebar({postrail, selectedId, onSelect}: {
   }
 
   function shortcut(event: KeyboardEvent<HTMLButtonElement>, groupId: string | null, request?: PrRequest) {
-    if (!library || event.target !== event.currentTarget || !event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return
+    if (!library || event.target !== event.currentTarget || !primaryShortcut(event) || event.shiftKey || event.altKey || event.nativeEvent.isComposing) return
     const key = event.key.toLowerCase()
     if (key === 'c' && request) {
       event.preventDefault()
       copied.current = structuredClone(request)
-      setCopyStatus(request.name + ' 복사됨')
+      setCopyStatus(request.name + tr(" 복사됨"))
     } else if (key === 'v' && copied.current) {
       event.preventDefault()
       if (event.repeat) return
@@ -97,7 +99,7 @@ export function Sidebar({postrail, selectedId, onSelect}: {
       const name = postRailCopyName(snapshot.name, library.requests.filter(item => item.groupId === groupId).map(item => item.name))
       void save({type:'request.save', copyFilesFrom:snapshot.id,
         request:{...snapshot, id:'', name, groupId, nextIndex:'1', favorite:false}}, true)
-        .then(ok => {if (ok) setCopyStatus(name + ' 추가됨')})
+        .then(ok => {if (ok) setCopyStatus(name + tr(" 추가됨"))})
     }
   }
 
@@ -107,14 +109,14 @@ export function Sidebar({postrail, selectedId, onSelect}: {
     let items: CommandMenuState['items']
     if (target === 'add') {
       const groupId = library?.requests.find(r => r.id === selectedId)?.groupId ?? null
-      items = [['요청 추가', () => open({kind:'request',groupId})], ['그룹 추가', () => open({kind:'group'})]]
+      items = [[tr("요청 추가"), () => open({kind:'request',groupId})], [tr("그룹 추가"), () => open({kind:'group'})]]
     } else if (target && 'method' in target) {
-      items = [['수정', () => open({kind:'request', request:target, groupId:target.groupId})],
-        ['복제', () => {void save({type:'request.duplicate',id:target.id,groupId:target.groupId}, true)}],
-        ['삭제', () => open({kind:'deleteRequest',request:target})]]
+      items = [[tr("수정"), () => open({kind:'request', request:target, groupId:target.groupId})],
+        [tr("복제"), () => {void save({type:'request.duplicate',id:target.id,groupId:target.groupId}, true)}],
+        [tr("삭제"), () => open({kind:'deleteRequest',request:target})]]
     } else {
-      items = [['요청 추가', () => open({kind:'request', groupId:target?.id ?? null})]]
-      if (target) items.push(['수정', () => open({kind:'group',group:target})], ['삭제', () => open({kind:'deleteGroup',group:target})])
+      items = [[tr("요청 추가"), () => open({kind:'request', groupId:target?.id ?? null})]]
+      if (target) items.push([tr("수정"), () => open({kind:'group',group:target})], [tr("삭제"), () => open({kind:'deleteGroup',group:target})])
     }
     const bounds = anchor.getBoundingClientRect()
     setMenu({anchor, x:point?.x ?? bounds.left, y:point?.y ?? bounds.bottom, items})
@@ -127,26 +129,26 @@ export function Sidebar({postrail, selectedId, onSelect}: {
       onClick={event => showMenu(event.currentTarget, target)}>{add ? <Icon name="plus"/> : '…'}</button>
   }
 
-  const groups = [...(library?.groups ?? []), {id:null, name:'미분류'}]
+  const groups = [...(library?.groups ?? []), {id:null, name:tr("미분류")}]
   const needle = search.toLowerCase()
   const matches = library?.requests.filter(item => item.name.toLowerCase().includes(needle)) ?? []
   function endDrag() {
     setDragged(null)
     setDropTarget(undefined)
   }
-  return <aside className="pr-sidebar" aria-label="PostRail 요청 목록">
-    <div className="pr-env-choice"><span>환경</span>
-      <Select compact label="실행 환경 선택" escapeClipping disabled={!library?.environments.length}
+  return <aside className="pr-sidebar" aria-label={tr("PostRail 요청 목록")}>
+    <div className="pr-env-choice"><span>{tr("환경")}</span>
+      <Select compact label={tr("실행 환경 선택")} escapeClipping disabled={!library?.environments.length}
         value={library?.environmentId ?? 'none'} onChange={id => void save({type:'env.select',id})}
         options={library?.environments.length ? library.environments.map(env => ({value:env.id,label:env.name}))
-          : [{value:'none',label:'환경 없음'}]}/>
+          : [{value:'none',label:tr("환경 없음")}]}/>
     </div>
     <div className="pr-add-bar">
-      <input type="search" aria-label="요청 이름 검색" placeholder="요청 이름 검색" value={search} onChange={e => setSearch(e.target.value)}/>
-      {menuButton('추가 메뉴', 'add')}
+      <input type="search" aria-label={tr("요청 이름 검색")} placeholder={tr("요청 이름 검색")} value={search} onChange={e => setSearch(e.target.value)}/>
+      {menuButton(tr("추가 메뉴"), 'add')}
     </div>
     <div className="pr-request-tree" ref={tree}>
-      {needle && !matches.length && <p className="pr-no-matches" role="status">일치하는 요청이 없습니다.</p>}
+      {needle && !matches.length && <p className="pr-no-matches" role="status">{tr("일치하는 요청이 없습니다.")}</p>}
       {groups.map(({id,name}) => {
         const requests = matches.filter(item => item.groupId === id)
         if (needle && !requests.length && !dragged) return null
@@ -170,12 +172,12 @@ export function Sidebar({postrail, selectedId, onSelect}: {
             endDrag()
           }}>
           <div className="pr-group-heading">
-            <button type="button" aria-label={name} aria-description={requests.length + '개 요청'} aria-expanded={open} onClick={() => {if (!needle) toggle(id, !open)}}
+            <button type="button" aria-label={name} aria-description={requests.length + tr("개 요청")} aria-expanded={open} onClick={() => {if (!needle) toggle(id, !open)}}
               onContextMenu={e => {e.preventDefault(); showMenu(e.currentTarget,group,{x:e.clientX,y:e.clientY})}}
               onKeyDown={event => shortcut(event, id)}>
               <Icon name={open ? 'down' : 'right'}/><span>{name}</span><small>{requests.length}</small>
             </button>
-            {menuButton(name + ' 그룹 메뉴', group)}
+            {menuButton(name + tr(" 그룹 메뉴"), group)}
           </div>
           {open && requests.map(request => <div key={request.id} className="pr-request-row" data-selected={selectedId === request.id}
             draggable onDragStart={event => {
@@ -188,10 +190,10 @@ export function Sidebar({postrail, selectedId, onSelect}: {
               onContextMenu={e => {e.preventDefault(); showMenu(e.currentTarget,request,{x:e.clientX,y:e.clientY})}}>
               <b className={'pr-list-method ' + request.method}>{request.method}</b> <span>{request.name}</span>
             </button>
-            <button type="button" className="pr-star workrail-favorite" aria-label={request.name + ' 즐겨찾기'} aria-pressed={request.favorite}
-              title={request.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+            <button type="button" className="pr-star workrail-favorite" aria-label={request.name + tr(" 즐겨찾기")} aria-pressed={request.favorite}
+              title={request.favorite ? tr("즐겨찾기 해제") : tr("즐겨찾기 추가")}
               onClick={() => void save({type:'request.favorite',id:request.id,favorite:!request.favorite})}><Star size={15} aria-hidden="true"/></button>
-            {menuButton(request.name + ' 요청 메뉴', request)}
+            {menuButton(request.name + tr(" 요청 메뉴"), request)}
           </div>)}
         </section>
       })}
@@ -224,8 +226,8 @@ function LibraryDialog({editor, library, onClose, onDelete, save}: {
   const environment=library.environments.find(env=>env.id===library.environmentId)
   const urlError = variableIssue(url,environment,'URL')
   const removing = editor.kind === 'deleteGroup' || editor.kind === 'deleteRequest'
-  const noun = editor.kind === 'group' || editor.kind === 'deleteGroup' ? '그룹' : '요청'
-  const title = noun + (removing ? ' 삭제' : request || group ? ' 수정' : ' 추가')
+  const noun = editor.kind === 'group' || editor.kind === 'deleteGroup' ? tr("그룹") : tr("요청")
+  const title = noun + (removing ? tr(" 삭제") : request || group ? tr(" 수정") : tr(" 추가"))
   async function submit() {
     if (busy) return
     setBusy(true)
@@ -255,32 +257,32 @@ function LibraryDialog({editor, library, onClose, onDelete, save}: {
     const ok = await save(command, editor.kind === 'request' && !request)
     setBusy(false)
     if (ok) onClose()
-    else setError('변경을 적용하지 못했습니다.')
+    else setError(tr("변경을 적용하지 못했습니다."))
   }
   return <PostRailPopup title={title} anchor={editor.anchor} onClose={onClose} busy={busy}>
     <form onSubmit={event => {event.preventDefault(); void submit()}}>
       <fieldset disabled={busy}>
-        {removing ? <p>‘{name}’ {noun}을 삭제할까요?{group && ' 소속 요청은 미분류로 이동합니다.'}</p> : <>
-          <label className={'pr-field' + (editor.kind === 'group' ? ' pr-group-name' : '')}>{noun} 이름<input
+        {removing ? <p>{tr("‘{0}’ {1}을 삭제할까요?", name, noun)}{group && tr(" 소속 요청은 미분류로 이동합니다.")}</p> : <>
+          <label className={'pr-field' + (editor.kind === 'group' ? ' pr-group-name' : '')}>{noun} {tr("이름")}<input
             required pattern=".*\S.*" value={name}
             aria-describedby={editor.kind === 'group' && error ? nameErrorId : undefined}
             onInvalid={event => {
               if (editor.kind !== 'group') return
               event.preventDefault()
               event.currentTarget.focus()
-              setError('그룹 이름을 입력하세요.')
+              setError(tr("그룹 이름을 입력하세요."))
             }}
             onChange={e => {setName(e.target.value); setError('')}}/></label>
           {editor.kind === 'request' && <>
-            {!request && <label className="pr-field">HTTP 메서드<select value={method} onChange={e=>setMethod(e.target.value as PrMethod)}>
+            {!request && <label className="pr-field">{tr("HTTP 메서드")}<select value={method} onChange={e=>setMethod(e.target.value as PrMethod)}>
               {(['GET','POST','DELETE'] as const).map(value=><option key={value}>{value}</option>)}
             </select></label>}
             <EnvironmentVariables.Provider value={environment?.variables}><label className="pr-field">URL<TemplateField completeUrl required pattern=".*\S.*" value={url}
               aria-label="URL" aria-invalid={!!urlError} aria-describedby={urlError ? urlErrorId : undefined}
               className="pr-library-url" placeholder="${deviceUrl}/api/samples" onValueChange={setUrl}/></label></EnvironmentVariables.Provider>
             {urlError && <p id={urlErrorId} className="pr-error">{urlError}</p>}
-            <label className="pr-field">그룹<select value={groupId ?? ''} onChange={e => setGroupId(e.target.value || null)}>
-              {library.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="">미분류</option>
+            <label className="pr-field">{tr("그룹")}<select value={groupId ?? ''} onChange={e => setGroupId(e.target.value || null)}>
+              {library.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="">{tr("미분류")}</option>
             </select></label>
           </>}
         </>}
@@ -289,9 +291,9 @@ function LibraryDialog({editor, library, onClose, onDelete, save}: {
           {!removing && (request || group) && <button className="danger pr-leading" type="button" onClick={() => {
             if (request) onDelete({kind:'deleteRequest',request,anchor:editor.anchor})
             else if (group) onDelete({kind:'deleteGroup',group,anchor:editor.anchor})
-          }}>{noun} 삭제</button>}
-          <button type="button" data-initial-focus={removing ? true : undefined} onClick={onClose}>닫기</button>
-          <button type="submit" className={removing ? 'danger' : 'primary'}>{removing ? '삭제' : '저장'}</button>
+          }}>{noun} {tr("삭제")}</button>}
+          <button type="button" data-initial-focus={removing ? true : undefined} onClick={onClose}>{tr("닫기")}</button>
+          <button type="submit" className={removing ? 'danger' : 'primary'}>{removing ? tr("삭제") : tr("저장")}</button>
         </div>
       </fieldset>
     </form>

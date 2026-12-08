@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useLayoutEffect, useRef, useState} from 'react'
 import { IconButton } from '../components/Icon'
 
@@ -11,7 +12,7 @@ export function WorkTabDialog({action, dismiss, apply}: {
   const [name, setName] = useState(action.kind === 'rename' ? action.name : '')
   const dialog = useRef<HTMLDialogElement>(null)
   const rename = action.kind === 'rename'
-  const heading = rename ? '작업 이름 변경' : '작업 탭 닫기'
+  const heading = rename ? tr("작업 이름 변경") : tr("작업 탭 닫기")
   useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -31,7 +32,7 @@ export function WorkTabDialog({action, dismiss, apply}: {
     onCancel={event => {event.preventDefault(); cancel()}}>
     <div className="glass-popup-heading">
       <h2 className="glass-popup-title">{heading}</h2>
-      <IconButton icon="close" label="대화 상자 닫기" onClick={cancel}/>
+      <IconButton icon="close" label={tr("대화 상자 닫기")} onClick={cancel}/>
     </div>
     <form className="glass-popup-form" onSubmit={event => {
       event.preventDefault()
@@ -40,12 +41,12 @@ export function WorkTabDialog({action, dismiss, apply}: {
       apply(name.trim())
     }}>
       <div className="glass-popup-body">
-        {rename ? <label>작업 이름<input autoFocus maxLength={60} value={name} onChange={event => setName(event.target.value)}/></label>
-          : <p>작업 탭 {action.ids.length}개와 연결 중이거나 연결된 터미널 {action.count}개를 닫을까요?</p>}
+        {rename ? <label>{tr("작업 이름")}<input autoFocus maxLength={60} value={name} onChange={event => setName(event.target.value)}/></label>
+          : <p>{tr("작업 탭 {0}개와 연결 중이거나 연결된 터미널 {1}개를 닫을까요?", action.ids.length, action.count)}</p>}
       </div>
       <div className="glass-popup-footer">
-        <button className="workrail-control" type="button" onClick={cancel}>취소</button>
-        <button className="workrail-control workrail-primary" type="submit" disabled={rename && !name.trim()}>{rename ? '저장' : '닫기'}</button>
+        <button className="workrail-control" type="button" onClick={cancel}>{tr("취소")}</button>
+        <button className="workrail-control workrail-primary" type="submit" disabled={rename && !name.trim()}>{rename ? tr("저장") : tr("닫기")}</button>
       </div>
     </form>
   </dialog>

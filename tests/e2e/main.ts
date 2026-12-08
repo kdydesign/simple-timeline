@@ -37,6 +37,7 @@ void bootstrap({
     sendBootstrapUpdate=async()=>changed((await bootstrapUpdates!).getState());
     return bootstrapUpdates;
   }}:{}),
+  preferredLanguages: (process.env.SIMPLE_TIMELINE_TEST_LANGUAGES ?? 'ko').split(','),
   profileDir: profile,
   // All E2E profiles use an independent change queue; never invoke real OS notifications.
   changeSender: async(message,onClick,onFailure) => {

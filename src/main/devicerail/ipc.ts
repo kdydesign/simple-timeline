@@ -1,3 +1,4 @@
+import {tr} from '../../shared/locale'
 import {dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent} from 'electron'
 import {deviceRailChanged, deviceRailChannel} from '../../shared/device-rail'
 import {isTrustedSender} from '../ipc-core'
@@ -35,8 +36,8 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
   try { service = createDeviceService(profile, changed, notifications, files) } catch { /* Surface the storage error on request. */ }
 
   function checkOpen(event:IpcMainInvokeEvent, writing:boolean) {
-    if (closing || !isTrustedSender(event,window,rendererUrl)) throw new DeviceInputError('DeviceRail 접근이 허용되지 않았습니다.')
-    if (writing && blocked()) throw new DeviceInputError('앱 종료 또는 업데이트가 진행 중입니다.')
+    if (closing || !isTrustedSender(event,window,rendererUrl)) throw new DeviceInputError(tr("DeviceRail 접근이 허용되지 않았습니다."))
+    if (writing && blocked()) throw new DeviceInputError(tr("앱 종료 또는 업데이트가 진행 중입니다."))
   }
   function active(event:IpcMainInvokeEvent) {
     return !closing && !blocked() && isTrustedSender(event,window,rendererUrl)
@@ -45,18 +46,18 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
     const snapshot = service!.snapshot()
     const device = snapshot.devices.find(item => item.id === deviceId)
     const macro = device?.macros.find(item => item.id === macroId)
-    if (!device || !macro) throw new DeviceInputError('장비 또는 매크로를 찾을 수 없습니다.')
+    if (!device || !macro) throw new DeviceInputError(tr("장비 또는 매크로를 찾을 수 없습니다."))
     const runs = snapshot.macroState[deviceId]?.runs ?? []
     if (runs.some(run => run.finishedAt === undefined)) {
-      throw new DeviceInputError('이 장비에서 이미 매크로를 실행하고 있습니다.')
+      throw new DeviceInputError(tr("이 장비에서 이미 매크로를 실행하고 있습니다."))
     }
-    if (macro.requiresStartup) throw new DeviceInputError('시작 파일을 다시 선택하세요.')
+    if (macro.requiresStartup) throw new DeviceInputError(tr("시작 파일을 다시 선택하세요."))
     const address = device.host.includes(':') ? `[${device.host}]:${device.port}` : `${device.host}:${device.port}`
     return {name:device.name, address, macro:macro.name, commands:macro.commands, startupId:macro.startup?.id, runIds:new Set(runs.map(run => run.id))}
   }
 
   async function runMacro(event:IpcMainInvokeEvent, deviceId:string, macroId:string) {
-    if (displayed || approvals.has(deviceId)) throw new DeviceInputError('다른 매크로의 실행 확인이 진행 중입니다.')
+    if (displayed || approvals.has(deviceId)) throw new DeviceInputError(tr("다른 매크로의 실행 확인이 진행 중입니다."))
     const target = preview(deviceId,macroId)
     const prompt = new AbortController()
     approvals.set(deviceId,prompt)
@@ -71,7 +72,7 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
       const current = preview(deviceId,macroId)
       if (current.name !== target.name || current.address !== target.address || current.macro !== target.macro ||
           current.commands !== target.commands || current.startupId !== target.startupId ||
-          [...current.runIds].some(id => !target.runIds.has(id))) throw new DeviceInputError('장비 또는 매크로가 변경되었습니다. 다시 확인하세요.')
+          [...current.runIds].some(id => !target.runIds.has(id))) throw new DeviceInputError(tr("장비 또는 매크로가 변경되었습니다. 다시 확인하세요."))
       if (!target.startupId) return service!.runMacro(deviceId,macroId)
       await service!.runMacro(deviceId,macroId,() => !prompt.signal.aborted && active(event))
     } finally {
@@ -83,7 +84,7 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
   ipcMain.handle(deviceRailChannel, async (event, method:unknown, ...args:unknown[]) => {
     try {
       checkOpen(event,method !== 'snapshot' && method !== 'consoleSince' && method !== 'finishStartup')
-      if (!service) throw new DeviceInputError('장비 저장소를 열 수 없습니다. 사용자 데이터 폴더를 확인하세요.')
+      if (!service) throw new DeviceInputError(tr("장비 저장소를 열 수 없습니다. 사용자 데이터 폴더를 확인하세요."))
       const [deviceId] = args
       switch (method) {
         case 'exportDevices':
@@ -104,8 +105,8 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
           const [,macroId,editorId] = args
           if (args.length === 3 && isId(deviceId) && isId(macroId) && isId(editorId)) {
             return await service.pickStartup(deviceId,macroId,editorId,async () => {
-              const choice = await dialog.showOpenDialog(window,{title:'시작 파일 선택',properties:['openFile']})
-                .catch(() => {throw new DeviceInputError('시작 파일 선택 창을 열 수 없습니다.')})
+              const choice = await dialog.showOpenDialog(window,{title:tr('시작 파일 선택'),properties:['openFile']})
+                .catch(() => {throw new DeviceInputError(tr("시작 파일 선택 창을 열 수 없습니다."))})
               return choice.canceled ? undefined : choice.filePaths[0]
             },() => active(event))
           }
@@ -177,10 +178,10 @@ export function registerDeviceRailIpc(window:BrowserWindow, rendererUrl:string, 
           break
         }
       }
-      throw new DeviceInputError('잘못된 DeviceRail 요청입니다.')
+      throw new DeviceInputError(tr("잘못된 DeviceRail 요청입니다."))
     } catch (error) {
       if (error instanceof DeviceInputError || error instanceof DeviceMacroError) throw Error(error.message)
-      throw Error('DeviceRail 작업을 완료할 수 없습니다.')
+      throw Error(tr("DeviceRail 작업을 완료할 수 없습니다."))
     }
   })
 

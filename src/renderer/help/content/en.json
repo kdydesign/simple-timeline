@@ -1,0 +1,1333 @@
+{
+  "workrail-start": {
+    "title": "Getting started with WorkRail",
+    "intro": "Home shows today’s schedules and the development environment on this computer.",
+    "steps": [
+      {
+        "title": "Choose a tool",
+        "text": "Use PlanRail for schedules and sharing, NodeRail for Node versions, TermRail for SSH, PostRail for HTTP requests and DeviceRail for device status."
+      },
+      {
+        "title": "Switch tools",
+        "text": "Click a tool name, or press F6 to focus the current tool and use Tab and Enter. PlanRail keeps your edits, selected date and view position."
+      },
+      {
+        "title": "Open settings and help",
+        "text": "The gear opens general settings. Sharing settings are at the bottom of PlanRail. Press F1 for the current tool’s help or click the document icon for release notes."
+      }
+    ]
+  },
+  "workrail-home": {
+    "title": "Home and tool navigation",
+    "intro": "Home brings together today’s work, the local Node environment, sharing status, favorite requests and favorite devices.",
+    "steps": [
+      {
+        "title": "Today’s schedules",
+        "text": "Review up to ten schedules ordered by end date. Open PlanRail to see all dates and schedules."
+      },
+      {
+        "title": "Connected members",
+        "text": "The PlanRail status widget shows recent connections. Open the member list for the full team."
+      },
+      {
+        "title": "Installed Node versions",
+        "text": "The active version appears first among up to five entries. Open NodeRail for all installed versions or select Use on a version."
+      },
+      {
+        "title": "Development environment",
+        "text": "Check the selected environment, version directory and operation status before installing or switching versions."
+      },
+      {
+        "title": "Favorite requests",
+        "text": "Check the environment before running a saved request. Open its latest result in PostRail."
+      },
+      {
+        "title": "Favorite devices",
+        "text": "Check SSH and service status. Click a name for details, or SSH to connect with TermRail."
+      }
+    ],
+    "image": {
+      "alt": "Four Home widgets below today’s schedule and the local environment",
+      "caption": "Example with six members and six installed versions."
+    }
+  },
+  "home-today": {
+    "title": "Today’s schedules and time remaining",
+    "intro": "Home includes schedules whose start and end dates contain today, including both endpoints.",
+    "steps": [
+      {
+        "title": "Read upcoming deadlines",
+        "text": "Up to ten schedules are sorted by end date, then by start date and name. Remaining days include weekends and holidays."
+      },
+      {
+        "title": "Open other dates",
+        "text": "Open all schedules in PlanRail for the Gantt or calendar. If shared data is cached, check the last successful sync."
+      }
+    ]
+  },
+  "home-node": {
+    "title": "Switch Node versions from Home",
+    "intro": "Home and NodeRail use the same selected environment. Home lists up to five installed versions, with the active one first.",
+    "steps": [
+      {
+        "title": "Select an environment",
+        "text": "Use the environment selector to change targets. Start a stopped WSL2 distribution before querying it. Open NodeRail to see more versions."
+      },
+      {
+        "title": "Apply the version",
+        "text": "Click Use next to a version. Wait for the active marker and environment version to update. A project’s .node-version can override its user default."
+      },
+      {
+        "title": "Verify a change",
+        "text": "Read the operation log and refresh the environment if the result is unclear. NodeRail shows which step failed."
+      }
+    ]
+  },
+  "home-requests": {
+    "title": "Run a favorite request once or repeatedly",
+    "intro": "Star a saved request in PostRail to show it on Home. Up to five favorites appear in library order.",
+    "steps": [
+      {
+        "title": "Check the environment",
+        "text": "Check the widget’s active environment. Select a different one or save edited request values in PostRail before returning to Home."
+      },
+      {
+        "title": "Run once or repeat",
+        "text": "Run sends the saved request once. For a saved repeating POST, turn on repeat, enter a positive count and run. The checkbox resets afterward."
+      },
+      {
+        "title": "Inspect the response",
+        "text": "Open the recent result in PostRail. It opens the last processed iteration; enter another iteration number to view its response."
+      }
+    ]
+  },
+  "device-favorites": {
+    "title": "Favorite devices on Home",
+    "intro": "Home shows the first five starred devices in DeviceRail list order.",
+    "steps": [
+      {
+        "title": "Star a device",
+        "text": "Click the star by its name in DeviceRail or enable Favorite in the device editor."
+      },
+      {
+        "title": "Check status",
+        "text": "Read the SSH result and healthy or failing service counts. Hover or focus the counts for results in registration order."
+      },
+      {
+        "title": "Open a device",
+        "text": "Click its name for details, SSH for a terminal, or Open DeviceRail for the full list."
+      }
+    ],
+    "image": {
+      "alt": "Home device favorite with SSH available and two healthy services",
+      "caption": "Both the web check and the product port are healthy."
+    }
+  },
+  "device-status": {
+    "title": "Register devices and check their status",
+    "intro": "DeviceRail checks SSH and each configured product service separately. The list and detail pane show the latest observations.",
+    "steps": [
+      {
+        "title": "Register the checks",
+        "text": "Enter a device name, SSH host and port. Add named TCP ports or HTTP(S) URLs to monitor product services."
+      },
+      {
+        "title": "Read each result",
+        "text": "SSH checks the protocol before login. TCP checks connectivity and HTTP checks the response status. Open device details for the target and failure reason."
+      },
+      {
+        "title": "Check the time",
+        "text": "Compare the last check and last success for each target. Checks normally repeat every 30 seconds, including while hidden."
+      }
+    ],
+    "image": {
+      "alt": "Device list showing one healthy and one failing service, with HTTP 503 in details",
+      "caption": "The TCP port responds; the web service returns HTTP 503."
+    }
+  },
+  "device-register": {
+    "title": "Add or edit a device",
+    "intro": "Choose Add device in the server list. Have the SSH address and service endpoints ready.",
+    "steps": [
+      {
+        "title": "Set the SSH target",
+        "text": "Enter a display name and host name or IP. The default SSH port is 22. The description is optional."
+      },
+      {
+        "title": "Add services",
+        "text": "Give each service a unique name. TCP uses the device host and service port. HTTP(S) requires a full URL. Remove rows or toggle alerts on the right."
+      },
+      {
+        "title": "Choose favorites",
+        "text": "Enable Favorite before saving or click the star in the list. Home shows up to five starred devices."
+      },
+      {
+        "title": "Edit or remove",
+        "text": "Click the pencil to change a target. Port numbers range from 1 to 65535. Removing a device also removes its saved macros."
+      }
+    ]
+  },
+  "device-alerts": {
+    "title": "Device alerts and consecutive failures",
+    "intro": "SSH and service alerts are independent. New checks have alerts turned off.",
+    "steps": [
+      {
+        "title": "Enable a check",
+        "text": "Edit the device, enable the SSH or service alert and save. Favorites are optional."
+      },
+      {
+        "title": "Read a notification",
+        "text": "Two consecutive failures trigger an alert. Failures from the same device and round are grouped. A successful check resets the counter."
+      },
+      {
+        "title": "Check a missing alert",
+        "text": "A first failure changes the status only. Check per-service alerts, global mute and system notification permissions. Monitoring continues while muted."
+      }
+    ]
+  },
+  "device-transfer": {
+    "title": "Move devices and macros with JSON",
+    "intro": "Choose which devices to transfer. Use version 1.8.0 or later on the receiving computer. It can also read version 1 files.",
+    "steps": [
+      {
+        "title": "Export devices",
+        "text": "Select devices by name and address. Format 2 includes service definitions, alert choices and macro bodies. Transfer startup files and credentials separately."
+      },
+      {
+        "title": "Review duplicates",
+        "text": "Import JSON and check the new, duplicate and invalid entries. Duplicates are skipped by default. Before replacing, check affected services and removed macros."
+      },
+      {
+        "title": "Verify on the new computer",
+        "text": "Open device details after importing. Check targets and macros. Reattach each required startup file in the macro editor."
+      }
+    ]
+  },
+  "device-ssh": {
+    "title": "Open a device in TermRail",
+    "intro": "Open SSH from DeviceRail or a Home favorite to connect to the selected device.",
+    "steps": [
+      {
+        "title": "Find a saved server",
+        "text": "TermRail looks for a saved server matching the host and port. Select the correct profile if several match."
+      },
+      {
+        "title": "Use a temporary tab",
+        "text": "If no profile matches, an unsaved terminal opens. Verify the host fingerprint before logging in."
+      },
+      {
+        "title": "Save the layout",
+        "text": "Register the temporary server when saving a layout to reconnect to it later."
+      }
+    ]
+  },
+  "device-macros": {
+    "title": "Run Linux macros and read their results",
+    "intro": "A macro belongs to one device. Check the target and the complete command each time you run it.",
+    "steps": [
+      {
+        "title": "Review the command",
+        "text": "Add or edit a named macro in device details. Check its target and contents in the run confirmation."
+      },
+      {
+        "title": "Verify the server",
+        "text": "Compare the SSH fingerprint with a trusted source before approving. Enter the account credentials requested for this device."
+      },
+      {
+        "title": "Use a startup file",
+        "text": "Attach the device’s startup file when needed. Complete additional authentication in the masked input before executing the body in the ready shell."
+      },
+      {
+        "title": "Read the result",
+        "text": "Check exit status, standard output and standard error. A command failure and an unreachable device are different results."
+      },
+      {
+        "title": "Reopen recent output",
+        "text": "Device details keep the latest result per macro. Expand a row and scroll within the detail pane."
+      },
+      {
+        "title": "Check after disconnecting",
+        "text": "Read the console and verify the actual device state before retrying a command whose result is unknown."
+      }
+    ],
+    "image": {
+      "alt": "Macro editor showing target server, port and command",
+      "caption": "Check the target server and command before saving."
+    }
+  },
+  "postrail-requests": {
+    "title": "Send a request with PostRail",
+    "intro": "Select an environment and request on the left, then edit it on the right. Start with a read-only GET endpoint.",
+    "steps": [
+      {
+        "title": "Choose an environment",
+        "text": "Open environment management, add an environment named QA, save it and select QA on the left."
+      },
+      {
+        "title": "Create a request",
+        "text": "Click + above the library, add a request and enter its name, GET method and URL. Choose a group and save."
+      },
+      {
+        "title": "Check authentication",
+        "text": "Check the effective setting in Authentication. Choose no authentication for a public endpoint or configure environment login first. Send and inspect the HTTP status and body."
+      },
+      {
+        "title": "Save your edits",
+        "text": "Send uses the current editor values. Save changes to reuse the edited method, URL and headers from the library or Home."
+      }
+    ]
+  },
+  "postrail-library": {
+    "title": "Organize and duplicate requests",
+    "intro": "Use groups to organize saved requests. Searching by request name includes all groups.",
+    "steps": [
+      {
+        "title": "Work with groups",
+        "text": "Use + to create a group or the group menu to add a request. Removing a group moves its requests to Ungrouped."
+      },
+      {
+        "title": "Duplicate a request",
+        "text": "Duplicate from the row menu or copy and paste to another group. The built-in index restarts at 1. Custom repeat keys retain their copied values."
+      },
+      {
+        "title": "Show favorites on Home",
+        "text": "Star a request. Home shows up to five. Check the environment before running. Enable repeat explicitly when sending multiple POSTs from Home."
+      }
+    ]
+  },
+  "postrail-environments": {
+    "title": "Environment variables and login settings",
+    "intro": "Keep a single request definition and switch between environments to change servers or accounts.",
+    "steps": [
+      {
+        "title": "Define values",
+        "text": "Add QA in environment management. Add BASE_URL with the API address in Variables. Add id and password if needed. The repeat key index is reserved."
+      },
+      {
+        "title": "Configure TLS verification",
+        "text": "New environments skip certificate verification by default for both login and API calls, accepting self-signed, expired or mismatched certificates. Disable the skip option and save to verify server identity."
+      },
+      {
+        "title": "Use a variable",
+        "text": "Select the environment, then use ${BASE_URL}/status in the request URL. For an undefined variable, check the selected environment and spelling."
+      }
+    ],
+    "note": "Environment variables, including passwords, are stored as plain text on this computer. If a legacy login password is awaiting migration to password, unlock the OS credential store and reopen environment management."
+  },
+  "postrail-login": {
+    "title": "Choose authentication and reuse tokens",
+    "intro": "Configure login once in environment management. Requests in the same environment can reuse a valid token.",
+    "steps": [
+      {
+        "title": "Configure login",
+        "text": "Enter a login URL such as ${BASE_URL}/auth/login and the required body and headers. Table values are strings. Use raw JSON for numbers, arrays or objects."
+      },
+      {
+        "title": "Set the recipient",
+        "text": "For {\"data\":{\"token\":\"…\"}}, use data.token. Set the token header and prefix. The default recipient is the login origin. Configure another API server explicitly if its scheme, host or port differs."
+      },
+      {
+        "title": "Choose per-request behavior",
+        "text": "Following the environment uses its login switch (on for new environments). An explicit request setting overrides it. Manually entered headers are also sent with no authentication."
+      },
+      {
+        "title": "See token reuse",
+        "text": "Send a request and inspect the console for issuance or reuse. Clear the stored token to log in again next time. Hiding the app preserves tokens; quitting clears them."
+      },
+      {
+        "title": "Diagnose a failure",
+        "text": "If login failed before the API request, check login credentials and token path. Check the recipient for origin errors and remove duplicate authentication headers. A 401 on the authenticated API request discards the token and stops remaining iterations."
+      }
+    ]
+  },
+  "postrail-parameters": {
+    "title": "Edit query, path and header parameters",
+    "intro": "Open the request’s Parameters tab to specify a resource path and query conditions.",
+    "steps": [
+      {
+        "title": "Fill path parameters",
+        "text": "For ${BASE_URL}/jobs/:id, set id to 42 to request /jobs/42. The URL must contain the placeholder for its field to appear."
+      },
+      {
+        "title": "Add query fields",
+        "text": "Enter limit and 10 in a blank query row to add limit=10. Uncheck the row to exclude it."
+      },
+      {
+        "title": "Set headers",
+        "text": "Enter Accept and application/json in the table or write Accept: application/json in raw mode. Check duplicates and colon separators before saving."
+      }
+    ]
+  },
+  "postrail-body": {
+    "title": "Send JSON, forms and files",
+    "intro": "In a POST request, select the body format required by the endpoint.",
+    "steps": [
+      {
+        "title": "Write JSON or text",
+        "text": "Choose JSON for structured data or raw for text. Keep repeat variables inside JSON string values."
+      },
+      {
+        "title": "Add values or files",
+        "text": "Choose the appropriate form type. Enter text fields as key-value pairs. Choose a local file for each multipart file field."
+      },
+      {
+        "title": "Check the request",
+        "text": "Confirm the content type and enabled rows. Save changes for later use. Re-select files whose paths are no longer available."
+      }
+    ]
+  },
+  "postrail-repeat": {
+    "title": "Send POSTs with sequential numbers",
+    "intro": "Confirm the selected environment and test URL. This example sends three requests whose name field contains a sequence number.",
+    "steps": [
+      {
+        "title": "Set the repeat key",
+        "text": "Enable repeat on a saved POST and enter 3. Add sampleName with next number 10. The built-in key is available as ${index}."
+      },
+      {
+        "title": "Write the body",
+        "text": "Choose JSON and enter the example below. Repeat keys work inside JSON strings, raw text and form text values. They take precedence over environment variables in the body."
+      },
+      {
+        "title": "Check the sequence",
+        "text": "Send three times. Review each iteration. After QA_10 through QA_12, the next number is 13. The request retains the counter across environments and restarts. A single send also advances keys used in its body.",
+        "table": {
+          "headers": [
+            "Iteration",
+            "Name sent"
+          ],
+          "rows": [
+            [
+              "1",
+              "QA_10"
+            ],
+            [
+              "2",
+              "QA_11"
+            ],
+            [
+              "3",
+              "QA_12"
+            ]
+          ]
+        }
+      },
+      {
+        "title": "Handle an uncertain result",
+        "text": "A failed login leaves the number unchanged if the API request never went out. If the response was lost after sending, the number is consumed. Check the server before retrying."
+      }
+    ]
+  },
+  "postrail-results": {
+    "title": "Read results for each iteration",
+    "intro": "Open iteration results at the bottom of PostRail or open the latest result from a Home favorite.",
+    "steps": [
+      {
+        "title": "Choose an iteration",
+        "text": "Check its number, status and index. Enter a number and open the response to inspect headers and body. A new run replaces the results."
+      },
+      {
+        "title": "Compare edited and original text",
+        "text": "Edit, format and copy the JSON response. Switch to Original to read what was received. Enter and Shift+Enter move between search matches."
+      },
+      {
+        "title": "Read long content",
+        "text": "Drag the divider to resize the request and response panes. Each scrolls independently; scroll horizontally for long lines."
+      },
+      {
+        "title": "Stop repetitions",
+        "text": "Stop waits for the current response or timeout before cancelling remaining iterations. Escape closes the results list and leaves sending active."
+      }
+    ],
+    "image": {
+      "alt": "Repeat enabled beneath the favorite’s Run button, with a count of two",
+      "caption": "The previous run’s environment and results appear under the request name."
+    }
+  },
+  "postrail-console": {
+    "title": "Diagnose send errors in the console",
+    "intro": "Open the PostRail console to distinguish login failures, transport errors and HTTP responses.",
+    "steps": [
+      {
+        "title": "Find the failed stage",
+        "text": "Look for login, token reuse, request sent and response entries. An authentication error before sending leaves the actual API request unsent."
+      },
+      {
+        "title": "Check missing responses",
+        "text": "For a timeout or lost response, check whether the server processed that iteration before sending it again."
+      },
+      {
+        "title": "Read the next run",
+        "text": "The console shows recent session history. Clear it to isolate new activity. Check response bodies as well as HTTP error codes."
+      }
+    ]
+  },
+  "postrail-transfer": {
+    "title": "Export and import PostRail JSON",
+    "intro": "Use the JSON controls under the request library to move requests and environments to another computer.",
+    "steps": [
+      {
+        "title": "Export saved data",
+        "text": "Save edits first. The file includes groups, requests, environments, favorites, next numbers and attachment paths. Anyone with the JSON can read variable values, passwords, API keys and explicit auth headers."
+      },
+      {
+        "title": "Compare matching IDs",
+        "text": "Review additions, duplicates and updates. New IDs are added; matching IDs are skipped unless selected for replacement. Compare the next repeat numbers before importing."
+      },
+      {
+        "title": "Reopen on the destination",
+        "text": "Check the environment and next number. Attachments keep paths only. Choose the file again if it is missing, then save."
+      }
+    ]
+  },
+  "ssh-terminal": {
+    "title": "Connect to an SSH server",
+    "intro": "Ask the server administrator for its host, SSH port, fingerprint and login account before adding a server in TermRail.",
+    "steps": [
+      {
+        "title": "Register a server",
+        "text": "Click + next to Servers. Enter a display name, host and port (22 by default), then save. Correct any errors shown under the fields."
+      },
+      {
+        "title": "Connect in a tab",
+        "text": "Double-click the server or focus it and press Enter. Verify its fingerprint and log in. New terminal can also save a server and connect immediately."
+      },
+      {
+        "title": "Edit or split",
+        "text": "Right-click the server to edit its address and reconnect. Drag another server onto the edge of an open terminal to split the tab."
+      }
+    ]
+  },
+  "ssh-host-key": {
+    "title": "Verify a host key and log in",
+    "intro": "The first connection or a changed key prompts for verification before entering credentials.",
+    "steps": [
+      {
+        "title": "Compare the fingerprint",
+        "text": "Compare the displayed host, port and full SHA-256 fingerprint with the administrator’s record. Trust only a match. Reject if you cannot verify it."
+      },
+      {
+        "title": "Handle a changed key",
+        "text": "Both old and new fingerprints are shown. Trust the new key only after the administrator confirms the rotation and fingerprint."
+      },
+      {
+        "title": "Log in",
+        "text": "Without a startup file, enter your user name at login as: and password at Password:. Check credentials for authentication errors or host and port for connection errors."
+      }
+    ]
+  },
+  "ssh-layout": {
+    "title": "Split terminals and save layouts",
+    "intro": "Layouts store tabs, split ratios and detached window positions on this computer.",
+    "steps": [
+      {
+        "title": "Split a terminal",
+        "text": "Drag a server onto the left, right, top or bottom edge of an open pane. Drag the divider or focus it and use the arrow keys to resize."
+      },
+      {
+        "title": "Name and save",
+        "text": "Use the tab menu to rename the work tab. Save the layout under a name. Register any temporary servers before saving."
+      },
+      {
+        "title": "Restore the layout",
+        "text": "Finish current sessions before opening a saved layout. It reconnects each pane. Use startup-file login in restored panes if needed. Recreate layouts that reference a removed server."
+      }
+    ]
+  },
+  "ssh-windows": {
+    "title": "Detach windows and close work tabs",
+    "intro": "A window, work tab and terminal pane each have their own close action.",
+    "steps": [
+      {
+        "title": "Move a tab",
+        "text": "Right-click a main-window tab and open it in a separate window. Its panes and sessions move together. Closing that window returns the tab to the main window."
+      },
+      {
+        "title": "Close a pane or tab",
+        "text": "The pane’s × ends one session. The tab’s × closes all panes in that tab. Review the tab and terminal counts before confirming."
+      },
+      {
+        "title": "Close all in this window",
+        "text": "Use Close all in the tab menu. Tabs and sessions in other windows stay open."
+      }
+    ]
+  },
+  "ssh-startup-file": {
+    "title": "Attach a startup file to a server",
+    "intro": "Prepare a UTF-8 text file with account details and optional commands for the default shell.",
+    "steps": [
+      {
+        "title": "Choose a file",
+        "text": "In Add or Edit server, import the startup file. Replace the example placeholders with account details. Write one command per line after the first two lines, or leave those lines out for manual input.",
+        "code": "# workrail-user: <username>\n# workrail-password: <password>\npwd"
+      },
+      {
+        "title": "Save the target",
+        "text": "Check the name, host and port. Saving binds the imported copy to that host and port. Correcting other fields preserves your selection. Cancel discards it."
+      },
+      {
+        "title": "Update a file or address",
+        "text": "Edit the server, import the file again and reconnect after a host, port or source-file change. For a format error, check UTF-8 and the account headers."
+      }
+    ],
+    "note": "WorkRail protects the imported copy with the OS user account. The original file still contains the password. Store it accordingly.",
+    "image": {
+      "alt": "Import startup file and Save server in the Add server dialog",
+      "caption": "A new server before entering its name and host."
+    }
+  },
+  "ssh-startup-login": {
+    "title": "Startup commands and delays",
+    "intro": "A server with a startup file opens its default terminal after host verification and SSH authentication. A restored pane offers startup-file login.",
+    "steps": [
+      {
+        "title": "Write the input sequence",
+        "text": "Each line is sent with Enter, in order, independently of prompt text. sleep 2 waits two seconds. A blank line sends Enter. A trailing newline adds no extra Enter.",
+        "code": "# workrail-user: <username>\n# workrail-password: <password>\nkeyword1\nsleep 2\nkeyword2"
+      },
+      {
+        "title": "Take over manually",
+        "text": "Typing or disconnecting during the sequence stops remaining input. Use just the two credential lines to enter all commands yourself."
+      }
+    ]
+  },
+  "ssh-clipboard": {
+    "title": "Copy and paste terminal text",
+    "intro": "Check the server name above the target pane before pasting into a split terminal.",
+    "steps": [
+      {
+        "title": "Copy output",
+        "text": "Drag to select text and release to copy it. Ctrl+C copies a selection; without a selection it sends an interrupt to the remote program."
+      },
+      {
+        "title": "Paste in the target pane",
+        "text": "Right-click the connected terminal or use the paste shortcut in that pane. Verify the pasted command before pressing Enter."
+      }
+    ]
+  },
+  "node-management": {
+    "title": "Install and switch Node versions",
+    "intro": "Home and NodeRail use the same selected environment. Installations and the default version belong to that environment.",
+    "steps": [
+      {
+        "title": "Select an environment",
+        "text": "A single environment is selected automatically. With multiple choices, select one the first time. Later visits restore the last choice. Use Refresh environment to inspect it again."
+      },
+      {
+        "title": "Install or use",
+        "text": "Filter official releases by LTS. Install downloads a version. Use activates an installed version. The active marker identifies the selected version."
+      },
+      {
+        "title": "Verify the result",
+        "text": "Compare the active or default version in the header with the installed list. Refresh if uncertain. Already running Node processes keep their version."
+      }
+    ]
+  },
+  "node-catalog": {
+    "title": "Find an official Node release",
+    "intro": "The release list shows Node version, release line, bundled npm and installation state in the selected environment.",
+    "steps": [
+      {
+        "title": "Search by number or codename",
+        "text": "Enter a version fragment or codename such as 22 or Krypton. Filter by all, LTS or installed. A codename identifies a release line and does not establish current support."
+      },
+      {
+        "title": "Choose an action",
+        "text": "Hover or focus the status icon. Install adds missing versions and Use switches installed ones. Refresh if the local state is unknown."
+      },
+      {
+        "title": "Find more versions",
+        "text": "Check filters and search, then show the next 30 versions. Click a column header to sort. Refresh the official list for new releases or the environment for local installations."
+      }
+    ]
+  },
+  "node-environments": {
+    "title": "Windows nvm and WSL2 nodenv environments",
+    "intro": "Select Windows or the WSL2 distribution you want to manage. Start a stopped distribution before inspecting it.",
+    "steps": [
+      {
+        "title": "Check Windows nvm",
+        "text": "WorkRail checks nvm and its version directory. Read the environment status for restrictions. nvm 2.x can install its first Node version if the directory is writable. Choose Use to activate it."
+      },
+      {
+        "title": "Install a missing manager",
+        "text": "Use the official nvm-windows 1.2.2 installation option or official releases. Reopen terminals after PATH changes. Back up global tools before removing a conflicting official Node MSI installation."
+      },
+      {
+        "title": "Prepare WSL",
+        "text": "Follow the nodenv and node-build documentation as the distribution’s default user and check shell initialization. Builds can require compiler tools, disk space and time."
+      }
+    ]
+  },
+  "node-install": {
+    "title": "Install official versions and check proxy settings",
+    "intro": "Select the target environment and confirm installation is available. The download needs access to official release servers.",
+    "steps": [
+      {
+        "title": "Install on Windows",
+        "text": "WorkRail downloads the official Windows x64 ZIP, verifies the signed hash list and SHA-256, and extracts it into nvm’s version directory. Click Use after installation."
+      },
+      {
+        "title": "Check proxy settings",
+        "text": "Windows uses the HTTP(S) proxy configured in nvm without credentials. ZIP downloads use official servers. WSL uses its default user’s exported proxy and NO_PROXY. The catalog uses WorkRail’s network."
+      },
+      {
+        "title": "Apply an installed version",
+        "text": "Use is separate from Install. Availability depends on architecture and manager support. In WSL, nodenv’s default can be overridden by .node-version or NODENV_VERSION."
+      },
+      {
+        "title": "Follow progress",
+        "text": "The operation panel shows the current step and cancellation when supported. If a WSL operation has an unknown outcome, keep its log and inspect the distribution before retrying. WorkRail does not stop distributions automatically."
+      }
+    ]
+  },
+  "node-operation-log": {
+    "title": "Operation logs and failure details",
+    "intro": "After an installation or switch fails, the log opens for that environment. Review the summary, failed stage and error code.",
+    "steps": [
+      {
+        "title": "Copy diagnostics",
+        "text": "Use Copy diagnostics. If prompted, copy the selected log with the keyboard. WSL operations may also show a log path."
+      },
+      {
+        "title": "Hide or reopen the log",
+        "text": "Close the warning to collapse the log for this environment. Reopen it to read previous entries. A new failure opens the log again."
+      },
+      {
+        "title": "Cancel an operation",
+        "text": "Closing the log leaves an operation running. Use Cancel operation at a stage that supports cancellation."
+      }
+    ],
+    "image": {
+      "alt": "Node failure summary, log history and controls to copy or close diagnostics",
+      "caption": "Example of missing write access to the Windows nvm version directory."
+    }
+  },
+  "notifications-mute": {
+    "title": "Mute and resume notifications",
+    "intro": "Open the WorkRail tray menu to pause notifications on this computer.",
+    "steps": [
+      {
+        "title": "Mute all notifications",
+        "text": "Check Mute all notifications. This pauses schedule, sharing, approval, update and device alerts. The bell in PlanRail shows the mute status."
+      },
+      {
+        "title": "Resume notifications",
+        "text": "Uncheck the same item to resume. The choice persists after restarting. Sync, update checks and device monitoring continue while muted. Configure individual alerts in the relevant schedule or device."
+      }
+    ]
+  },
+  "settings": {
+    "title": "General settings and PlanRail sharing",
+    "intro": "Open the gear on the title bar for this computer’s settings. Open sharing settings at the bottom of PlanRail to manage the schedule-sharing role.",
+    "steps": [
+      {
+        "title": "Language, updates and holidays",
+        "text": "Choose Language → Display language to follow the system or select English, Korean, Japanese or Simplified Chinese. The choice is local. The other tabs manage the distribution computer and shared or personal holidays. New profiles follow the first supported system language, or English if none match. Existing 1.8.3 profiles start in Korean."
+      },
+      {
+        "title": "Save changes",
+        "text": "Use each setting’s save action. Closing discards unsaved drafts. Manage hosts, connections and approvals in PlanRail sharing settings, also available from Home or approval notifications."
+      }
+    ],
+    "image": {
+      "alt": "Holidays tab and personal holiday fields in general settings",
+      "caption": "Example of a saved personal holiday."
+    }
+  },
+  "personal-holidays": {
+    "title": "Personal holidays and working days",
+    "intro": "Every role can keep private holidays on this computer. A host’s private holidays are not shared with members.",
+    "steps": [
+      {
+        "title": "Save personal holidays",
+        "text": "In General settings → Holidays, choose weekly days off (initially Saturday and Sunday) or add a named inclusive range. Personal ranges cannot overlap one another; they can overlap shared holidays."
+      },
+      {
+        "title": "Count working days",
+        "text": "Working days exclude personal and shared holidays, counting overlaps only once. For 23–29 November 2026, a weekend plus holidays on the 25th and 26th leaves three working days out of seven."
+      },
+      {
+        "title": "Identify the source",
+        "text": "Recurring holidays are shaded. Named holidays have a triangle with their names on hover or focus. Disconnecting or changing roles preserves personal holidays."
+      }
+    ],
+    "note": "Holidays do not move schedule dates or reminder times. Changing holidays does not send a notification."
+  },
+  "app-overview": {
+    "title": "Getting started with PlanRail",
+    "intro": "Group schedules by project and view them on the Gantt chart or calendar. Personal projects work offline. For LAN sharing, choose a host or member role in sharing settings.",
+    "steps": [
+      {
+        "title": "Check your role",
+        "text": "Home and the PlanRail status bar show your role and connection. Green indicates a healthy connection, red an unavailable or unconfirmed one."
+      },
+      {
+        "title": "Create work",
+        "text": "Add a project, then add a schedule. Enter its name, project, start date and end date and save."
+      },
+      {
+        "title": "Change the view",
+        "text": "Switch between Gantt and calendar and filter all, personal or shared projects. Open the project list to select a project."
+      }
+    ],
+    "image": {
+      "alt": "Gantt with add controls above and JSON import and export next to sharing settings below",
+      "caption": "PlanRail with sample projects."
+    }
+  },
+  "projects": {
+    "title": "Create, edit and delete projects",
+    "intro": "A project groups schedules and sets their display color.",
+    "steps": [
+      {
+        "title": "Add a project",
+        "text": "Click Add project, enter a name and color such as #5279BC, then save. Check the new entry in the project list."
+      },
+      {
+        "title": "Edit a project",
+        "text": "Click its name. Every user can edit personal projects. Hosts manage sharing assignments. Members can only read received shared projects."
+      },
+      {
+        "title": "Transfer JSON",
+        "text": "Use export/import next to sharing settings. Select locally managed projects and review their schedule counts. New projects import as personal. Existing matches are skipped unless you select an update."
+      },
+      {
+        "title": "Delete a project",
+        "text": "Delete from the editor or the list. Check the project name and number of schedules. Confirming also deletes those schedules."
+      }
+    ],
+    "note": "Closing an editor or opening another item discards unsaved input.",
+    "image": {
+      "alt": "Add project panel with name and color fields",
+      "caption": "A sample project before saving."
+    }
+  },
+  "schedules": {
+    "title": "Create, edit and delete schedules",
+    "intro": "Duration includes both dates. Working days exclude shared and personal holidays.",
+    "steps": [
+      {
+        "title": "Add a schedule",
+        "text": "Use Add schedule or the + next to an editable project. Clicking a Gantt date or calendar cell starts a schedule on that date."
+      },
+      {
+        "title": "Enter the dates",
+        "text": "Choose a project and name. Enter YYYY-MM-DD or use the picker. Years 0001–9999 are supported. The end must be on or after the start. December 1 through 4 is four days."
+      },
+      {
+        "title": "Save or edit",
+        "text": "Check the project and dates in the confirmation. Cancelling retains your draft. Click a bar or name to edit, or confirm deletion to remove it. Members can set reminders on shared schedules."
+      }
+    ],
+    "image": {
+      "alt": "Add schedule panel with name, project, dates and reminders",
+      "caption": "A sample review schedule before saving."
+    }
+  },
+  "gantt-navigation": {
+    "title": "Navigate and zoom the Gantt chart",
+    "intro": "Pan and zoom the view without changing schedule dates.",
+    "steps": [
+      {
+        "title": "Go to a date",
+        "text": "Enter the selected date and press Enter or use the date picker. The chosen day moves to the left edge. Today moves to the current day."
+      },
+      {
+        "title": "Pan horizontally",
+        "text": "Use the scrollbar, Shift+wheel, or hold Space and drag the date area. Release, press Escape or leave the window to stop."
+      },
+      {
+        "title": "Zoom",
+        "text": "Use Ctrl+wheel around the pointer or the slider to preserve the left edge. Zoom ranges from 50% to 300%; click the value to reset to 100%."
+      },
+      {
+        "title": "Use the keyboard",
+        "text": "The arrow by a project collapses or expands it. Keyboard controls support arrows, Page Up/Down and Home/End. Project expansion and zoom are remembered."
+      }
+    ]
+  },
+  "schedule-drag": {
+    "title": "Move or resize a schedule",
+    "intro": "Drag an editable schedule in PlanRail to preview a date change before saving.",
+    "steps": [
+      {
+        "title": "Move the bar",
+        "text": "Drag its middle to a new date. The duration stays the same. Member copies of shared schedules are read-only."
+      },
+      {
+        "title": "Resize the ends",
+        "text": "Drag the left or right handle to change only the start or end. A one-day schedule has the same start and end date."
+      },
+      {
+        "title": "Confirm or cancel",
+        "text": "Review the before and after dates when you drop the bar. Confirm to save or cancel to keep the original. Escape cancels an active drag."
+      }
+    ]
+  },
+  "calendar": {
+    "title": "Use the monthly calendar",
+    "intro": "View schedules grouped by day and week. Multi-day schedules can span several week rows.",
+    "steps": [
+      {
+        "title": "Select a month or date",
+        "text": "Use the month controls, date picker or Today to move to the desired month. The selected day is highlighted."
+      },
+      {
+        "title": "Show more schedules",
+        "text": "Read a bar’s label and color to identify its project. Open the additional schedules for a crowded day to see the complete list."
+      },
+      {
+        "title": "Add or edit",
+        "text": "Click an empty day to create a schedule. Open an existing bar to edit, or drag its body or handles and confirm the new dates."
+      }
+    ],
+    "image": {
+      "alt": "Monthly calendar with daily schedules and month navigation",
+      "caption": "Sample schedules for November 2026."
+    }
+  },
+  "calendar-dates": {
+    "title": "Change dates on the calendar",
+    "intro": "Find an editable schedule. A bar spanning weeks has one segment in each week.",
+    "steps": [
+      {
+        "title": "Preview the dates",
+        "text": "Drag the body to move the whole schedule. The first segment’s left handle changes the start and the last segment’s right handle changes the end."
+      },
+      {
+        "title": "Cross a month boundary",
+        "text": "During a drag, pause over the month navigation area. Drop on the target day after the month changes, or press Escape to cancel."
+      },
+      {
+        "title": "Check the saved range",
+        "text": "Compare the old and new dates before confirming. Reopen the bar to verify. Save or close an unfinished edit if dragging is blocked."
+      }
+    ]
+  },
+  "personal-reminders": {
+    "title": "Schedule reminders and global mute",
+    "intro": "Configure reminders separately on each computer. Delivery uses system notifications.",
+    "steps": [
+      {
+        "title": "Set dates and times",
+        "text": "Open a schedule, enter 0–365 days before and a local HH:mm time, and enable start or end reminders. The defaults are 2 days before at 09:00, with both switches off."
+      },
+      {
+        "title": "Edit from the bell",
+        "text": "Click the bell beside a schedule with reminders to edit them. Start and end notifications due together are combined. Only missed reminders from today are caught up."
+      },
+      {
+        "title": "Manage notification types",
+        "text": "Sharing change alerts have a separate member setting. Global mute pauses all app notifications on this computer while preserving individual choices."
+      }
+    ],
+    "note": "Shared reminders resume after a current permissions check. System notification settings and Do Not Disturb can limit banners or sound.",
+    "image": {
+      "alt": "Days before, time and start/end switches in schedule reminders",
+      "caption": "Personal reminders for a sample schedule."
+    }
+  },
+  "window-tray": {
+    "title": "Window, tray menu and login startup",
+    "intro": "Closing the main window hides WorkRail. Quit ends the application.",
+    "steps": [
+      {
+        "title": "Control the window",
+        "text": "Minimize, maximize or restore the window. Closing or Alt+F4 hides it in the tray and keeps edits, sync and reminders active. If the tray is unavailable, choose Quit or Cancel."
+      },
+      {
+        "title": "Use the tray",
+        "text": "Check connection status, open About for the version, toggle startup at Windows sign-in, mute alerts or reopen WorkRail. Sharing settings are in PlanRail."
+      },
+      {
+        "title": "Quit",
+        "text": "Exit waits for pending saves and discards unsaved drafts. Reminders, sync and hosting stop. Startup respects the Windows Task Manager setting."
+      }
+    ]
+  },
+  "installation": {
+    "title": "Installation, updates and local data",
+    "intro": "WorkRail installs for the current Windows user. The application directory and user data directory are separate.",
+    "steps": [
+      {
+        "title": "Install the application",
+        "text": "Run the Windows x64 installer. New installations default to %LOCALAPPDATA%\\Programs\\Workrail. Updates retain the registered path. Select whether to start in the tray at sign-in."
+      },
+      {
+        "title": "Install an update",
+        "text": "Check the installed version in About. The distributor imports the matching release bundle and starts distribution. Approved clients use UPDATE. Save drafts before installation, then verify the version after restart."
+      },
+      {
+        "title": "Keep user data",
+        "text": "Updates, uninstall and reinstall preserve the user database. Do not move or remove it when changing the install path. Tool-specific JSON exports have a narrower scope than a full database backup."
+      }
+    ]
+  },
+  "saving-errors": {
+    "title": "Validation, saves and discarded drafts",
+    "intro": "A success notice appears after the application confirms the save.",
+    "steps": [
+      {
+        "title": "Correct fields",
+        "text": "Read the inline message by the first invalid field, correct it and save. Wait for the progress indicator to finish."
+      },
+      {
+        "title": "Manage drafts",
+        "text": "Closing an editor or opening another item discards unsaved input. Switching settings tabs preserves it. Save or close an editor before dragging or using quick actions."
+      },
+      {
+        "title": "Check uncertain saves",
+        "text": "Reload the data and inspect the project or schedule before retrying. Preserve the original database if storage fails. Updates stop if safe shutdown cannot be verified."
+      }
+    ]
+  },
+  "help-reading": {
+    "title": "Search help and enlarge illustrations",
+    "intro": "Press F1 or the question mark for the current tool. The document icon opens versioned release notes in a separate window. Both work offline.",
+    "steps": [
+      {
+        "title": "Use contents or search",
+        "text": "Select a tool and topic. Search looks through titles and text across all sections. Hide the contents for more reading space and show it to search again."
+      },
+      {
+        "title": "Zoom an illustration",
+        "text": "Click an image to enlarge it. Use zoom, fit, the wheel and dragging to inspect it. Escape or × closes the viewer. Numbers correspond to the steps below."
+      },
+      {
+        "title": "Resume reading",
+        "text": "Closing help leaves the main window open. Reopening a section during this session restores its last article and position. Related topics and search also switch to the target section."
+      }
+    ]
+  },
+  "getting-started": {
+    "title": "Understand host and member roles",
+    "intro": "One computer hosts the original projects. Approved members receive only projects shared with them over the local network.",
+    "steps": [
+      {
+        "title": "Choose roles",
+        "text": "Use Host for the source, Member to receive, or Personal for offline use. A computer has one role at a time."
+      },
+      {
+        "title": "Open sharing settings",
+        "text": "Open Sharing settings at the bottom of PlanRail. Choose to host or connect as a member."
+      },
+      {
+        "title": "Change roles",
+        "text": "Save drafts before switching. Former host data remains available read-only and is excluded from active schedules and reminders. Switching away from Member clears received data and credentials. Rejoining requires approval."
+      },
+      {
+        "title": "Separate personal and shared work",
+        "text": "Each user edits personal projects. Only the host edits shared projects and schedules. Members can read them and configure local reminders."
+      }
+    ],
+    "note": "Sharing continues when the host window is hidden. It stops when the host quits or sleeps."
+  },
+  "host-start": {
+    "title": "Start sharing on the LAN",
+    "intro": "The host serves projects while WorkRail is running, including when its window is hidden.",
+    "steps": [
+      {
+        "title": "Choose a LAN address",
+        "text": "Select Host in PlanRail sharing settings and choose the actual LAN IPv4 address. Save the address and port. The default port is 47831; members must use the same port."
+      },
+      {
+        "title": "Start the host",
+        "text": "Start sharing. Follow your organization’s local network and firewall policy. Provide IT with the application and TCP port if access is needed."
+      },
+      {
+        "title": "Register members",
+        "text": "Register each member’s name and IP, verify the connection fingerprint, approve the installation and assign it to projects."
+      }
+    ],
+    "note": "127.0.0.1 only reaches this computer. Use the real LAN address for members. A manually stopped host stays stopped after restarting.",
+    "image": {
+      "alt": "LAN address, port, save address and start sharing controls",
+      "caption": "192.168.0.10 is an example. Choose the actual host address."
+    }
+  },
+  "host-participants": {
+    "title": "Register and approve participants",
+    "intro": "Open Participants and approvals in sharing settings. WorkRail checks both the registered IP and the approved installation.",
+    "steps": [
+      {
+        "title": "Register the member",
+        "text": "Enter the member’s name and actual IPv4. Read field errors for invalid or duplicate addresses."
+      },
+      {
+        "title": "Read the status",
+        "text": "Approval and connection are separate. Connected means an authenticated sync succeeded within the last ten seconds. Read the reported version and last-seen time. Offline values reflect the last report."
+      },
+      {
+        "title": "Verify both fingerprints",
+        "text": "Compare all 64 SHA-256 hexadecimal characters on both screens. The member confirms the match; the host then verifies and approves. A notification opens the list without approving. Expired requests require a new attempt after five minutes."
+      }
+    ],
+    "note": "If the fingerprints differ, check the address and computer before approving. A matching name alone is insufficient.",
+    "image": {
+      "alt": "Registered participant name and IP, approval state, revoke and remove controls",
+      "caption": "The design computer at 192.168.0.20 is an example."
+    }
+  },
+  "shared-holidays": {
+    "title": "Manage and sync shared holidays",
+    "intro": "The host manages one shared holiday calendar in General settings → Holidays. All approved members receive it regardless of project assignment.",
+    "steps": [
+      {
+        "title": "Save weekly days off",
+        "text": "Saturday and Sunday are initially selected. Choose any weekdays, including none, and save. The choice applies to every year."
+      },
+      {
+        "title": "Add a named range",
+        "text": "Enter an inclusive start and end and a name. One range can be edited or deleted as a unit. Named ranges may not overlap and may cover at most 1,000 dates in total. Weekly overlaps are allowed."
+      },
+      {
+        "title": "Read the calendar",
+        "text": "Holidays appear across filters. Named dates have triangles with names on hover or focus; weekly days use shading. Members can view but only the host edits. Older members receive individual dates."
+      },
+      {
+        "title": "Check disconnected members",
+        "text": "A temporary outage retains the last calendar. Reconnecting refreshes it. Disconnecting or confirmed revocation removes received shared holidays but keeps personal ones."
+      }
+    ],
+    "image": {
+      "alt": "Weekday selection and named holiday range fields",
+      "caption": "Sample anniversary holiday and recurring weekends."
+    }
+  },
+  "host-projects": {
+    "title": "Share a project",
+    "intro": "On the host, create a shared project or convert an existing personal project.",
+    "steps": [
+      {
+        "title": "Review participants",
+        "text": "Check the project name, color and participants. Assign a computer to each existing participant or explicitly remove unused names."
+      },
+      {
+        "title": "Save as shared",
+        "text": "Enable Save as shared project. Select each participant’s registered computer and confirm names and IPs when saving. Actual access requires an approved installation."
+      },
+      {
+        "title": "Confirm delivery",
+        "text": "A successful conversion changes the original without leaving a separate personal copy. Failure preserves the original. Connected members check about every two seconds or can sync manually."
+      }
+    ],
+    "note": "Only hosts manage participant registration and change shared names, dates or schedules. Members can configure their own reminders.",
+    "image": {
+      "alt": "Participant assignments and Save as shared project in the project editor",
+      "caption": "A sample project assigned to the design computer."
+    }
+  },
+  "host-access": {
+    "title": "Revoke access, remove participants or stop hosting",
+    "intro": "Revoking approval, removing a participant and deleting a project have different effects.",
+    "steps": [
+      {
+        "title": "Revoke approval",
+        "text": "In Participants and approvals, review the affected projects and confirm revocation. The registered name and IP remain, but the installation loses access. Re-register, approve and reassign before sharing again."
+      },
+      {
+        "title": "Remove a participant",
+        "text": "Use the trash button and confirm the affected projects. This removes registration and all sharing grants, preserving project and schedule originals."
+      },
+      {
+        "title": "Pause hosting",
+        "text": "Stop sharing to suspend updates for every member. Manual stop persists across restarts. If you quit while sharing, hosting resumes on the next launch."
+      }
+    ],
+    "note": "An offline member removes received data and local shared reminders when revocation is confirmed. Deleting the project itself also deletes its schedules.",
+    "image": {
+      "alt": "Registered participant name and IP, approval state, revoke and remove controls",
+      "caption": "The design computer at 192.168.0.20 is an example."
+    }
+  },
+  "host-updates": {
+    "title": "Distribute updates to the team",
+    "intro": "The sharing host is the default distributor. The host can designate an approved member. A designated Windows PC or Apple Silicon Mac can serve both supported platforms.",
+    "steps": [
+      {
+        "title": "Migrate older teams",
+        "text": "To move a 1.6.1 team to 1.7.0, install 1.7.0 on the existing host first. Keep it as distributor, import the matching WorkRail-LAN-UPDATE ZIP and start distribution. Members update using UPDATE."
+      },
+      {
+        "title": "Designate the distributor",
+        "text": "In update distribution settings on the host, select an approved computer, verify its name and address and save. Members receive the designation on their next sync."
+      },
+      {
+        "title": "Publish a release",
+        "text": "Install the new release on the distributor. Import the release bundles for Windows x64 and macOS arm64, check the version and size and start distribution for each target. Clients select their own platform."
+      }
+    ],
+    "note": "After receiving the designation, clients can update while the sharing host is offline. Revocation applies to new downloads after the distributor syncs it.",
+    "image": {
+      "alt": "Update bundle registration, verification, publish and stop controls",
+      "caption": "The sharing host is the default distributor. Versions and addresses are examples."
+    }
+  },
+  "member-connect": {
+    "title": "Connect to the host",
+    "intro": "Ask the host to register your computer’s name and IP and to start sharing before connecting.",
+    "steps": [
+      {
+        "title": "Enter the host address",
+        "text": "Open PlanRail sharing settings, choose Member and enter the host’s actual IP and port. Use the values supplied by the host instead of the example address."
+      },
+      {
+        "title": "Verify the fingerprint",
+        "text": "Compare the entire 64-character fingerprint on both screens. Confirm the match on the member and approve on the host. Reject a mismatch and retry expired requests."
+      },
+      {
+        "title": "Check assigned projects",
+        "text": "Only projects assigned to this computer appear. If one is missing, ask the host to check its participants and target computer."
+      }
+    ],
+    "note": "Ask the host to update your registered IP if it changes. Replacing the computer or losing its credentials requires a new approval.",
+    "image": {
+      "alt": "Host IP and port fields and Connect button on a member computer",
+      "caption": "Enter the actual address and port supplied by the host."
+    }
+  },
+  "member-sync": {
+    "title": "Sync and check connection status",
+    "intro": "Shared data refreshes automatically. Use manual sync when you need to check immediately.",
+    "steps": [
+      {
+        "title": "Check connectivity",
+        "text": "Read the connection status at the bottom of PlanRail. Hover or focus it for the last successful check. Green means recently connected; red indicates an error or revoked approval."
+      },
+      {
+        "title": "Sync now",
+        "text": "Use manual sync beside the view controls. Success appears after the data is received and displayed. Personal projects stay editable while disconnected."
+      },
+      {
+        "title": "Filter the view",
+        "text": "All, Personal and Shared apply to the list, Gantt and calendar together. Filters do not change permissions or reminder settings."
+      }
+    ],
+    "note": "Cached data may be out of date while disconnected. Shared reminders resume after current permissions are verified.",
+    "image": {
+      "alt": "Member connection status below the manual sync and data filter controls",
+      "caption": "A member connected to a sample project."
+    }
+  },
+  "member-reminders": {
+    "title": "Schedule reminders and sharing alerts",
+    "intro": "Each computer sets its own date reminders. Separate sharing alerts report changes to the host’s originals.",
+    "steps": [
+      {
+        "title": "Set reminder time",
+        "text": "Enter 0–365 days before and local HH:mm. Zero means the date itself. Start and end reminders share the same lead time and time of day."
+      },
+      {
+        "title": "Enable start or end",
+        "text": "Both are initially off, with 2 days before at 09:00 prefilled. Enable the reminders you need and confirm the save. The bell opens the quick editor. Shared schedule reminders apply only to this computer."
+      },
+      {
+        "title": "Control sharing alerts",
+        "text": "Members can toggle sharing change notifications in sharing settings. They are initially on. Turning them off leaves synchronization and date reminders active."
+      }
+    ],
+    "note": "Notifications require WorkRail to be running. Only unprocessed reminders from today are caught up. System notification permissions and Do Not Disturb may affect delivery.",
+    "image": {
+      "alt": "Days before, time and start/end switches in schedule reminders",
+      "caption": "Personal reminders for a sample schedule."
+    }
+  },
+  "member-updates": {
+    "title": "Install a team update",
+    "intro": "Update distribution settings show the selected distributor and address. Checks run on connection, reconnection and every five minutes. A newer release for this platform appears in UPDATE.",
+    "steps": [
+      {
+        "title": "Start downloading",
+        "text": "Click UPDATE or Download update. Clicking a notification only opens details. The update panel shows the target version, progress and verification. Closing it leaves the download running."
+      },
+      {
+        "title": "Prepare to install",
+        "text": "Save your work before updating. Once verified, WorkRail finishes pending saves, discards unsaved drafts and installs and restarts. A retained package after restarting requires explicit installation."
+      },
+      {
+        "title": "Cancel or retry",
+        "text": "Cancelling a download removes its temporary file. Retrying downloads from the beginning. A verified retained package is checked again before installation. Quitting normally does not install it."
+      }
+    ],
+    "note": "A verified package can install offline. A new download needs the distributor online. Installation cannot be cancelled from WorkRail once started.",
+    "image": {
+      "alt": "Update details showing target version, download, verification and installation state",
+      "caption": "A member receiving a sample release."
+    }
+  },
+  "member-disconnect": {
+    "title": "Disconnect or end sharing",
+    "intro": "A temporary network outage and an intentional disconnect have different effects on local data.",
+    "steps": [
+      {
+        "title": "Wait out an outage",
+        "text": "Personal data and the last received copy remain. Check the host’s sharing status and address first."
+      },
+      {
+        "title": "Disconnect explicitly",
+        "text": "Confirm Disconnect in sharing settings to remove received data, local shared reminders and credentials. Personal projects and holidays stay. If cleanup is incomplete, check file access and retry. Reconnecting needs approval."
+      },
+      {
+        "title": "Review an ended share",
+        "text": "When revocation is confirmed the affected projects and local reminders disappear. The end-of-sharing notification omits project names and schedules."
+      }
+    ]
+  },
+  "troubleshoot-connection": {
+    "title": "Troubleshoot a sharing connection",
+    "intro": "Check the last successful connection in PlanRail. Personal data remains available while connection errors are investigated.",
+    "steps": [
+      {
+        "title": "Check the host",
+        "text": "It must be awake, running WorkRail and actively sharing. Verify the actual LAN IP and TCP port on both computers. 127.0.0.1 points to the local computer."
+      },
+      {
+        "title": "Check the member",
+        "text": "Match its current IP with the registered address. Re-register revoked participants and assign the new PC to projects. A fresh installation requires a full fingerprint check and approval."
+      },
+      {
+        "title": "Check network policy",
+        "text": "Confirm local network and firewall access for the installed application and required port. A development Electron executable may have different rules. Ask IT for the required LAN scope."
+      }
+    ],
+    "note": "Preserve local data. Disabling the entire firewall, deleting credential storage or resetting the database are not required recovery steps."
+  },
+  "troubleshoot-updates": {
+    "title": "Troubleshoot missing or failed updates",
+    "intro": "Check publication, download, verification and installation separately.",
+    "steps": [
+      {
+        "title": "Check publication",
+        "text": "Confirm the distributor and address. Check that the package is registered, distribution started and the stable release is newer than the installed client and matches its platform."
+      },
+      {
+        "title": "Check the download",
+        "text": "Download is unavailable while disconnected even if a new version was previously seen. Reconnect and retry. Incomplete downloads start again from the beginning."
+      },
+      {
+        "title": "Retry installation",
+        "text": "Resolve pending saves or file errors, then install and restart. Download a fresh package after an integrity error. Recheck the current distributor and approval after a role change."
+      }
+    ]
+  },
+  "troubleshoot-notifications": {
+    "title": "Troubleshoot missing notifications",
+    "intro": "Check both the operating system’s notification permissions and WorkRail’s notification settings.",
+    "steps": [
+      {
+        "title": "Check system notifications",
+        "text": "Allow WorkRail notifications and review Do Not Disturb or Focus. The operating system may group or suppress individual banners."
+      },
+      {
+        "title": "Check app settings",
+        "text": "Keep WorkRail running, turn off global mute and check the schedule’s start/end switches and time. Sharing change alerts are configured separately in sharing settings."
+      },
+      {
+        "title": "Check shared reminders",
+        "text": "The app needs fresh permission information for shared schedules. Reconnect to process today’s remaining reminders. Follow reload or retry instructions for an uncertain save."
+      }
+    ],
+    "note": "Use retry for known delivery failures from today. Unknown deliveries are not resent, to avoid duplicates. DeviceRail alerts are configured per SSH check or service."
+  }
+}

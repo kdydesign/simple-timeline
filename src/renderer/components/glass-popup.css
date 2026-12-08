@@ -19,8 +19,8 @@
   border-bottom: 1px solid var(--rim);
 }
 
-.glass-popup .glass-popup-title { margin: 0; font-size: 16px; }
-.glass-popup-heading .icon-button { width: 28px; height: 28px; }
+.glass-popup .glass-popup-title { min-width: 0; overflow-wrap: anywhere; margin: 0; font-size: 16px; }
+.glass-popup-heading .icon-button { flex: none; width: 28px; height: 28px; }
 
 .glass-popup-form { display: flex; flex-direction: column; min-height: 0; margin: 0; }
 .glass-popup-body {
@@ -56,7 +56,7 @@
 }
 .glass-popup :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger-border); }
 
-.glass-popup .glass-popup-footer button { min-height: 32px; padding: 5px 10px; font-size: 13px; }
+.glass-popup .glass-popup-footer button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 32px; padding: 5px 10px; font-size: 13px; }
 
 @media (forced-colors: active) {
   :is(.workrail-dialog.glass-popup, .glass-popup, .quick-reminder-popup) {

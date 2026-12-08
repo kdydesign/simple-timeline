@@ -1,0 +1,13 @@
+/* Let each platform choose glyphs for the selected writing system, including shared CJK characters. */
+:root {
+  --workrail-ui-font: "Malgun Gothic", "Noto Sans CJK KR", system-ui, sans-serif;
+}
+:root:lang(en) {
+  --workrail-ui-font: system-ui, "Segoe UI", sans-serif;
+}
+:root:lang(ja) {
+  --workrail-ui-font: "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", system-ui, sans-serif;
+}
+:root:lang(zh-CN) {
+  --workrail-ui-font: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+}

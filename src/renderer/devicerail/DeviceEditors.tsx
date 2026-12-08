@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Star } from 'lucide-react'
 import { deviceServices, type NamedDeviceService, type DeviceMacro, type DeviceStartupSelection, type RailDevice } from '../../shared/device-rail'
@@ -14,8 +15,8 @@ import './device-editor.css'
 
 const blank: RailDevice = { id:'', name:'', host:'', port:22, location:'', description:'', favorite:false, service:{kind:'none'}, macros:[] }
 const serviceOptions = [
-  { value: 'http', label: 'HTTP(S) 상태 URL' },
-  { value: 'tcp', label: 'TCP 포트' },
+  { value: 'http', get label() { return tr("HTTP(S) 상태 URL") } },
+  { value: 'tcp', get label() { return tr("TCP 포트") } },
 ]
 
 type ServiceDraft = {id: string; name: string; kind: 'http' | 'tcp'; url: string; port: string; alertsEnabled: boolean}
@@ -60,13 +61,13 @@ export function DeviceEditor({ device = blank, save, close }: {
   function update(patch: Partial<RailDevice>) { setDraft(current => ({...current, ...patch})) }
   function fieldErrors() {
     const next: Record<string, string> = {
-      name: draft.name.trim() ? '' : '장비 이름을 입력하세요.',
+      name: draft.name.trim() ? '' : tr("장비 이름을 입력하세요."),
       host: hostError(draft.host.trim()), sshPort: portError(sshPort),
     }
     const names = new Set<string>()
     for (const row of rows) {
       const name = row.name.trim()
-      next[row.id + '-name'] = !name ? '서비스 이름을 입력하세요.' : names.has(name) ? '같은 이름의 서비스가 있습니다.' : ''
+      next[row.id + '-name'] = !name ? tr("서비스 이름을 입력하세요.") : names.has(name) ? tr("같은 이름의 서비스가 있습니다.") : ''
       names.add(name)
       next[row.id + '-target'] = row.kind === 'tcp' ? portError(row.port) : deviceServiceUrlError(row.url)
     }
@@ -101,58 +102,56 @@ export function DeviceEditor({ device = blank, save, close }: {
     await save({...draft, name: draft.name.trim(), host: draft.host.trim(), port: Number(sshPort),
       location: device.location, macros: device.macros, service: {kind:'none'}, services})
   }
-  return <DeviceDialog title={device.id ? '장비 수정' : '장비 등록'} confirm="저장" showCloseButton className="device-named-editor" keepOpenOnOutside={!device.id} validate={validate} onSubmit={submit} onClose={close}>
+  return <DeviceDialog title={device.id ? tr("장비 수정") : tr("장비 등록")} confirm={tr("저장")} showCloseButton className="device-named-editor" keepOpenOnOutside={!device.id} validate={validate} onSubmit={submit} onClose={close}>
     <div className="device-editor-identity">
-      <div><label>장비 이름<input autoFocus maxLength={256} {...attrs('name', draft.name, name => update({name}))}/></label>{error('name')}</div>
-      <div><label>SSH 주소<input autoCapitalize="none" spellCheck={false} maxLength={253} {...attrs('host', draft.host, host => update({host}))}/></label>{error('host')}</div>
-      <div><label>SSH 포트<input inputMode="numeric" {...attrs('sshPort', sshPort, setSshPort)}/></label>{error('sshPort')}</div>
+      <div><label>{tr("장비 이름")}<input autoFocus maxLength={256} {...attrs('name', draft.name, name => update({name}))}/></label>{error('name')}</div>
+      <div><label>{tr("SSH 주소")}<input autoCapitalize="none" spellCheck={false} maxLength={253} {...attrs('host', draft.host, host => update({host}))}/></label>{error('host')}</div>
+      <div><label>{tr("SSH 포트")}<input inputMode="numeric" {...attrs('sshPort', sshPort, setSshPort)}/></label>{error('sshPort')}</div>
     </div>
     <div className="device-editor-switches reminder-options">
       <label htmlFor="device-alerts-enabled"><Icon name="bell"/>
         <Switch className="reminder-switch" id="device-alerts-enabled" checked={draft.alertsEnabled}
-          onCheckedChange={alertsEnabled => update({ alertsEnabled })}/>SSH 이상 알림
-      </label>
+          onCheckedChange={alertsEnabled => update({ alertsEnabled })}/>{tr("SSH 이상 알림")}</label>
       <label htmlFor="device-favorite"><Star className="icon" aria-hidden="true" color={favoriteColor} fill={favoriteColor ?? 'none'}/>
         <Switch className="reminder-switch" id="device-favorite" checked={draft.favorite}
-          onCheckedChange={favorite => update({ favorite })}/>즐겨찾기
-      </label>
+          onCheckedChange={favorite => update({ favorite })}/>{tr("즐겨찾기")}</label>
     </div>
-    <label>설명<textarea rows={2} maxLength={16384} value={draft.description} onChange={e => update({description:e.target.value})}/></label>
-    <section className="device-service-editor" aria-label="제품 서비스">
+    <label>{tr("설명")}<textarea rows={2} maxLength={16384} value={draft.description} onChange={e => update({description:e.target.value})}/></label>
+    <section className="device-service-editor" aria-label={tr("제품 서비스")}>
       <div className="device-service-heading">
-        <h3>제품 서비스 <small>{rows.length}개</small></h3>
-        <button type="button" ref={addButton} className="workrail-control" onClick={addService}><Icon name="plus"/>서비스 추가</button>
+        <h3>{tr("제품 서비스")} <small>{tr("{0}개", rows.length)}</small></h3>
+        <button type="button" ref={addButton} className="workrail-control" onClick={addService}><Icon name="plus"/>{tr("서비스 추가")}</button>
       </div>
-      {rows.length === 0 ? <small className="workrail-muted">등록한 서비스가 없습니다.</small> : <>
+      {rows.length === 0 ? <small className="workrail-muted">{tr("등록한 서비스가 없습니다.")}</small> : <>
         <div className="device-service-grid planrail-scroll">
           <div className="device-service-headings" aria-hidden="true">
-            <span>서비스 이름</span><span>검사 방식</span><span>제품 포트 / 상태 URL</span><span>이상 알림</span><span>제거</span>
+            <span>{tr("서비스 이름")}</span><span>{tr("검사 방식")}</span><span>{tr("제품 포트 / 상태 URL")}</span><span>{tr("이상 알림")}</span><span>{tr("제거")}</span>
           </div>
-          {rows.map((row, index) => <div key={row.id} className="device-service-row" role="group" aria-label={'서비스 ' + (index + 1)}>
-            <div><input aria-label="서비스 이름" placeholder="서비스 이름" maxLength={256}
+          {rows.map((row, index) => <div key={row.id} className="device-service-row" role="group" aria-label={tr("서비스 ") + (index + 1)}>
+            <div><input aria-label={tr("서비스 이름")} placeholder={tr("서비스 이름")} maxLength={256}
               {...attrs(row.id + '-name', row.name, name => updateRow(row.id, {name}))}/>
               {error(row.id + '-name')}</div>
-            <Select id={row.id + '-kind'} label="검사 방식" value={row.kind} options={serviceOptions} escapeClipping
+            <Select id={row.id + '-kind'} label={tr("검사 방식")} value={row.kind} options={serviceOptions} escapeClipping
               onChange={kind => {
                 updateRow(row.id, {kind: kind as ServiceDraft['kind']})
                 setErrors(previous => ({...previous, [row.id + '-target']: ''}))
               }}/>
             <div className="device-service-target">
-              {row.kind === 'http' ? <input type="url" aria-label="상태 URL" placeholder="https://" autoCapitalize="none" spellCheck={false} maxLength={8192}
+              {row.kind === 'http' ? <input type="url" aria-label={tr("상태 URL")} placeholder="https://" autoCapitalize="none" spellCheck={false} maxLength={8192}
                 {...attrs(row.id + '-target', row.url, url => updateRow(row.id, {url}))}/> :
-                <input aria-label="제품 포트" placeholder="포트" inputMode="numeric"
+                <input aria-label={tr("제품 포트")} placeholder={tr("포트")} inputMode="numeric"
                   {...attrs(row.id + '-target', row.port, port => updateRow(row.id, {port}))}/>}
               {error(row.id + '-target')}
             </div>
             <div className="device-service-alert reminder-options">
-              <Switch className="reminder-switch" aria-label="이 서비스 이상 알림" checked={row.alertsEnabled}
+              <Switch className="reminder-switch" aria-label={tr("이 서비스 이상 알림")} checked={row.alertsEnabled}
                 onCheckedChange={alertsEnabled => updateRow(row.id, {alertsEnabled})}/>
             </div>
-            <IconButton icon="trash" className="device-service-remove" label={(row.name.trim() || '서비스 ' + (index + 1)) + ' 제거'}
+            <IconButton icon="trash" className="device-service-remove" label={(row.name.trim() || tr("서비스 ") + (index + 1)) + tr(" 제거")}
               onClick={() => removeService(index)}/>
           </div>)}
         </div>
-        {draft.host && rows.some(row => row.kind === 'tcp') && <small className="workrail-muted">TCP 검사 호스트 <span className="device-mono">{draft.host}</span></small>}
+        {draft.host && rows.some(row => row.kind === 'tcp') && <small className="workrail-muted">{tr("TCP 검사 호스트")} <span className="device-mono">{draft.host}</span></small>}
       </>}
     </section>
   </DeviceDialog>
@@ -207,7 +206,7 @@ export function MacroEditor({ device, macro, save, close }: {
     }
   }
   async function submit() {
-    if (fileOperation.current) throw new Error('파일 선택을 마친 뒤 저장하세요.')
+    if (fileOperation.current) throw new Error(tr("파일 선택을 마친 뒤 저장하세요."))
     const next: DeviceMacro = {id:macroId, name:name.trim(), commands}
     if (attachment.kind === 'saved') next.startup = attachment.ref
     if (attachment.kind === 'missing' || attachment.kind === 'selected') next.requiresStartup = true
@@ -215,19 +214,19 @@ export function MacroEditor({ device, macro, save, close }: {
     if (attachment.kind === 'selected') await save({...device,macros},{macroId,editorId})
     else await save({...device,macros})
   }
-  return <DeviceDialog title={macro ? '매크로 수정' : '매크로 추가'} confirm="저장" showCloseButton keepOpenOnOutside
-    className="device-macro-editor" discardMessage={dirty ? '저장하지 않은 매크로 변경사항이 있습니다.' : undefined} disabled={changingFile} onSubmit={submit} onClose={close}>
+  return <DeviceDialog title={macro ? tr("매크로 수정") : tr("매크로 추가")} confirm={tr("저장")} showCloseButton keepOpenOnOutside
+    className="device-macro-editor" discardMessage={dirty ? tr("저장하지 않은 매크로 변경사항이 있습니다.") : undefined} disabled={changingFile} onSubmit={submit} onClose={close}>
     <section className="device-macro-target" aria-labelledby="device-macro-target-heading">
-      <h3 id="device-macro-target-heading">대상 서버</h3>
+      <h3 id="device-macro-target-heading">{tr("대상 서버")}</h3>
       <div><strong>{device.name}</strong><span className="device-address device-mono">{endpoint(device.host, device.port)}</span></div>
     </section>
-    <label>매크로 이름<input autoFocus required maxLength={256} value={name} onChange={e => setName(e.target.value)}/></label>
+    <label>{tr("매크로 이름")}<input autoFocus required maxLength={256} value={name} onChange={e => setName(e.target.value)}/></label>
     <StartupFileField fileName={fileName} missing={attachment.kind === 'missing'} disabled={changingFile} onPick={() => void changeAttachment('pick')} onRemove={() => void changeAttachment('remove')}/>
     {pickError && <p role="alert" className="device-error">{pickError}</p>}
     <div className="device-service-field">
-      <label>셸 명령<textarea className="device-code-field" rows={3} spellCheck={false} autoCapitalize="none" required={attachment.kind === 'none'} maxLength={65536}
+      <label>{tr("셸 명령")}<textarea className="device-code-field" rows={3} spellCheck={false} autoCapitalize="none" required={attachment.kind === 'none'} maxLength={65536}
         aria-describedby="device-commands-hint" value={commands} onChange={e => setCommands(e.target.value)}/></label>
-      <small id="device-commands-hint">시작 파일이 있으면 이어서 같은 셸에서 실행합니다.</small>
+      <small id="device-commands-hint">{tr("시작 파일이 있으면 이어서 같은 셸에서 실행합니다.")}</small>
     </div>
   </DeviceDialog>
 }

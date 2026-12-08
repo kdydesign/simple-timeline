@@ -1,9 +1,14 @@
 /// <reference types="electron-vite/node" />
+import {updateTarget} from '../shared/updates'
+import {setLocale, tr} from '../shared/locale'
+import {openLocalePreference,readLocalePreference} from './locale-preference'
+import {registerLocaleIpc} from './locale-ipc'
 import {configureTaskbarDetails} from './taskbar-details'
 import {createNotificationStore} from './db/notifications'
 import {createUpdateNotifications} from './notifications/updates'
 import {dueReminders} from '../domain/reminder'
 import {reportedVersion} from '../domain/holidays'
+import { macLoginStartup } from './macos-login-startup'
 import { windowsLoginStartup } from './windows-login-startup'
 import { createHelpPerformance } from './help-performance'
 import { createHelpWindow } from './help-window'
@@ -21,6 +26,7 @@ import { registerNodeManagementIpc } from './node-management/ipc'
 import {createNodeMaintenanceController} from './node-maintenance/controller'
 import {createNodeRouting} from './node-management-routing'
 import { createEnvironmentCoordinator, environmentSelectionStore } from './node-management/environments'
+import { createMacNodeHost, createMacNodeService } from './node-management/mac'
 import { windowsWslHost } from './node-management/wsl-host'
 import { createWslService, openWslLog } from './node-management/wsl'
 import { createNodeManagementService } from './node-management/service'
@@ -41,7 +47,7 @@ import {createReminderStore} from './db/reminders'
 import {createReminderEngine,type ReminderSender} from './reminders/engine'
 import {createNativeReminderSender} from './reminders/native'
 import {registerReminderIpc} from './reminders/ipc'
-import { app, dialog, net, powerMonitor, safeStorage, shell } from 'electron'
+import { app, Menu, dialog, net, powerMonitor, safeStorage, shell } from 'electron'
 import icon from '../../resources/icon.png?asset'
 import windowsIcon from '../../resources/icon.ico?asset'
 import { startupRecorder, rendererStartupProbe, observeStartupRequests } from './startup'
@@ -66,6 +72,7 @@ declare const __WORKRAIL_SHELL_ICON_NAME__: string
 const desktopIcon = process.platform === 'win32' ? windowsIcon : icon
 
 export interface BootstrapOptions {
+  preferredLanguages?: readonly string[]
   developmentMember?: boolean
   createUpdates?: typeof createUpdateService
   sharingTransport?: Partial<SharingTransport>
@@ -97,6 +104,9 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     app.setName('WorkRail')
     app.setPath('userData', profile)
   } catch (error) {
+    // The profile can fail before Electron exposes the full OS language list.
+    const languages=options.preferredLanguages ?? [Intl.DateTimeFormat().resolvedOptions().locale]
+    setLocale(readLocalePreference(profile,languages).locale)
     const blocked: StorageState = {
       state: 'blocked',
       error: toPublicError(error),
@@ -104,8 +114,8 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     if (options.notifyBlocked) options.notifyBlocked(blocked)
     else
       dialog.showErrorBox(
-        '앱 데이터 폴더를 준비하지 못했습니다',
-        `${blocked.error.message}\n기존 파일은 보존합니다. 경로를 확인하고 앱을 다시 실행해 주세요.\n${profile}`,
+        tr('앱 데이터 폴더를 준비하지 못했습니다'),
+        `${blocked.error.message}\n${tr('기존 파일은 보존합니다. 경로를 확인하고 앱을 다시 실행해 주세요.')}\n${profile}`,
       )
     app.exit(1)
     return null
@@ -120,14 +130,18 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   let nodeIpc: ReturnType<typeof registerNodeManagementIpc> | undefined
   const nodeFetch: Parameters<typeof loadNodeCatalog>[0] = (url, init) => net.fetch(url, init)
   const wsl = windowsWslHost()
+  const mac = createMacNodeHost()
   const nodeManagement = createEnvironmentCoordinator({
     platform: process.platform, arch: process.arch, store: environmentSelectionStore(profile),
-    discover: async () => [{ id: 'windows', label: 'Windows', kind: 'windows', running: true }, ...await wsl.discover()],
+    discover: process.platform === 'darwin' ? mac.discover : async () => [{ id: 'windows', label: 'Windows', kind: 'windows', running: true }, ...await wsl.discover()],
     start: wsl.start, opener: shell,
     createWindows: (changed, history) => createNodeManagementService({
       platform: process.platform, arch: process.arch,
       windows: createWindowsNodeAdapter(globalThis.fetch, officialNodeTransport), loadCatalog: async manager => loadNodeCatalog(await officialNodeTransport(getDownloadProxy(manager))),
       changed, history, barrier: appMutationBarrier,
+    }),
+    createMac: (environment, changed, history) => createMacNodeService({
+      environment, host: mac, loadCatalog: () => loadNodeCatalog(nodeFetch, 'mac-arm64'), changed, history, barrier: appMutationBarrier,
     }),
     createWsl: (environment, changed, history) => createWslService({
       environment, runner: wsl, openLog: () => openWslLog(profile), loadCatalog: linuxArch => loadNodeCatalog(nodeFetch, { linuxArch }),
@@ -139,7 +153,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   const nodeRouting=createNodeRouting(nodeManagement,{required:!app.isPackaged,isActive:()=>nodeMaintenance.isActive(),open:()=>nodeMaintenance.open(),getState:nodeMaintenance.getState})
   function nodeOperationPreventsExit() {
     if (!nodeManagement.isBusy() && !nodeMaintenance.getState().busy) return false
-    dialog.showErrorBox('Node 작업 진행 중', 'Node 작업이 완료된 뒤 WorkRail 종료 또는 업데이트를 다시 시도해 주세요.')
+    dialog.showErrorBox(tr('Node 작업 진행 중'), tr('Node 작업이 완료된 뒤 WorkRail 종료 또는 업데이트를 다시 시도해 주세요.'))
     return true
   }
   let installPending = false, pendingShow = false, installExitFailed = false
@@ -163,15 +177,20 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     void installExit.request().catch(() => {
       installExitFailed = true
       showExisting()
-      dialog.showErrorBox('설치를 위한 종료를 완료하지 못했습니다', '저장소 정리가 완료되지 않아 설치를 중단했습니다. 데이터 보호를 위해 편집은 차단합니다. 트레이 Exit에서 안전한 종료를 다시 시도한 뒤 설치 프로그램을 실행해 주세요.')
+      dialog.showErrorBox(tr('설치를 위한 종료를 완료하지 못했습니다'), tr('저장소 정리가 완료되지 않아 설치를 중단했습니다. 데이터 보호를 위해 편집은 차단합니다. 트레이 메뉴에서 완전 종료를 다시 시도한 뒤 설치 프로그램을 실행해 주세요.'))
     })
   }
   const startup = startupRecorder(profile, app.getVersion())
   startup.mark('bootstrap')
   await app.whenReady()
   startup.mark('app-ready')
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]))
+  }
   if (installPending) { app.exit(0); return null }
   if (process.platform === 'win32') app.setAppUserModelId('com.kdydesign.simpletimeline')
+  const language = openLocalePreference(profile, options.preferredLanguages ?? app.getPreferredSystemLanguages())
+  setLocale(language.read().locale)
   const storage = await initializeStorage(profile)
   startup.mark('storage-' + storage.state)
   if (installPending) { if (storage.state === 'ready' && storage.db.open) storage.db.close(); app.exit(0); return null }
@@ -191,8 +210,10 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     rendererUrl,
     () => startup.mark('window-shown'),
     desktopIcon,
-    { hidden: autoStart && storage.state === 'ready' && !pendingShow, mark: startup.mark, observeRequests: w => { stopRequestObservation = observeStartupRequests(w, startup) } },
+    { hidden: (autoStart || (process.platform === 'darwin' && app.isPackaged && app.getLoginItemSettings().wasOpenedAtLogin)) && storage.state === 'ready' && !pendingShow, mark: startup.mark, observeRequests: w => { stopRequestObservation = observeStartupRequests(w, startup) } },
   )
+  const unregisterLocale = registerLocaleIpc(window, rendererUrl, language, () => installPending || appMutationBarrier.blocked(),
+    () => { nodeMaintenance.updateLocale(); if (tray) updateSharingTray(tray, sharing?.getState()) })
   const postRailIpc = registerPostRailIpc(window, rendererUrl, profile, () => installPending || appMutationBarrier.blocked())
   const termRailSsh = new TermRailSshService(join(profile, 'termrail-known-hosts.json'))
   const termRailIpc = registerTermRailSshIpc(termRailSsh,
@@ -200,7 +221,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
       (method === 'read' || method === 'close' || method === 'finishStartup' || (!installPending && !appMutationBarrier.blocked())),
     new TermRailStartupFiles(profile, safeStorage),
     async () => {
-      const choice = await dialog.showOpenDialog(window, {title: '시작 파일 가져오기', properties: ['openFile']})
+      const choice = await dialog.showOpenDialog(window, {title: tr('시작 파일 가져오기'), properties: ['openFile']})
       return choice.canceled ? undefined : choice.filePaths[0]
     },
   )
@@ -258,8 +279,8 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     },transport:options.sharingTransport,secrets:options.sharingSecrets,clock:options.sharingClock,reminderClock:options.reminderClock,changeSender:options.changeSender??nativeReminders.send,onChangeClick:show,changed:state=>{sharingIpc?.changed(state);if(tray)updateSharingTray(tray,state)}}):undefined
   sharingIpc=registerSharingIpc(window,rendererUrl,sharing,()=>evaluateReminders())
   const updatesIpc=registerUpdateIpc(window,rendererUrl,()=>updates)
-  const localAppData=process.env.LOCALAPPDATA??join(homedir(),'AppData','Local')
-  const updateRoot=options.profileDir||process.platform!=='win32'?join(profile,'updates'):join(localAppData,'Planrail','updates')
+  const localAppData=process.platform==='win32' ? process.env.LOCALAPPDATA??join(homedir(),'AppData','Local') : undefined
+  const updateRoot=options.profileDir||!localAppData?join(profile,'updates'):join(localAppData,'Planrail','updates')
   const catalogs=new Map<string|undefined,Promise<UpdateCatalog>>()
   function catalog(scope?:string):Promise<UpdateCatalog>{
     if(scope!==undefined&&!/^[a-f0-9]{64}$/.test(scope))return Promise.reject(new Error('Invalid update catalog scope'))
@@ -297,13 +318,13 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     shutdown:async()=>{await stopServices();await finishShutdown();exiting=true;shutdownComplete=true},
   })
   // Rehash/catalog I/O never delays window creation, initial snapshot, or sharing startup.
-  if(storage.state==='ready')void (options.createUpdates??createUpdateService)({notifications:updateNotifications,root:join(updateRoot,'member'),version:app.getVersion(),catalog,
+  if(storage.state==='ready')void (options.createUpdates??createUpdateService)({target:updateTarget(process.platform,process.arch),notifications:updateNotifications,root:join(updateRoot,'member'),version:app.getVersion(),catalog,
     onSetPublisher:async id=>{
       if(!publisher)throw Error('배포 설정을 사용할 수 없습니다.')
       await publisher.select(id)
     },
-    updaterCacheRoot:options.developmentMember?join(profile,'updates','updater-cache'):join(localAppData,'simple-timeline-updater'),editingBlocked:()=>appMutationBarrier.blocked(),
-    chooseBundle:async()=>{const choice=await dialog.showOpenDialog(window,{title:'업데이트 ZIP 등록',properties:['openFile'],filters:[{name:'Planrail update ZIP',extensions:['zip']}]});return choice.canceled?undefined:choice.filePaths[0]},
+    updaterCacheRoot:localAppData ? (options.developmentMember?join(profile,'updates','updater-cache'):join(localAppData,'simple-timeline-updater')) : undefined,editingBlocked:()=>appMutationBarrier.blocked(),
+    chooseBundle:async()=>{const choice=await dialog.showOpenDialog(window,{title:tr('업데이트 ZIP 등록'),properties:['openFile'],filters:[{name:'Planrail update ZIP',extensions:['zip']}]});return choice.canceled?undefined:choice.filePaths[0]},
     install:async input=>{if(options.developmentMember)throw Error('개발용 멤버에서는 앱 업데이트를 설치할 수 없습니다.');if(nodeOperationPreventsExit())throw Error('Node 작업이 진행 중입니다.');return coordinator.install(input)},changed:state=>updatesIpc.changed(state),
   }).then(async service=>{
     if(exiting||window.isDestroyed()){await service.dispose();return}
@@ -313,9 +334,9 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   }).catch(()=>{/* Storage initialization failure is exposed by unavailable update IPC; existing app data remains usable. */})
   void sharing?.start()
   help=createHelpWindow({performance:createHelpPerformance(profile,app.getVersion()),mainWindow:window,url:new URL('help.html',rendererUrl).href,preload:join(__dirname,'../preload/help.cjs'),role:()=>sharing?.getState().role??'personal',version:runningVersion,icon:desktopIcon,
-    onError:()=>{show();dialog.showErrorBox('도움말을 열지 못했습니다','주 창은 계속 사용할 수 있습니다. 물음표 버튼을 눌러 도움말을 다시 열어 주세요.')},
+    onError:()=>{show();dialog.showErrorBox(tr('도움말을 열지 못했습니다'),tr('주 창은 계속 사용할 수 있습니다. 물음표 버튼을 눌러 도움말을 다시 열어 주세요.'))},
   })
-  const releases=createReleaseWindow({mainWindow:window,url:new URL('release-notes.html',rendererUrl).href,preload:join(__dirname,'../preload/release-notes.cjs'),version:runningVersion??'',icon:desktopIcon,onError:()=>{show();dialog.showErrorBox('릴리즈노트를 열지 못했습니다','주 창은 계속 사용할 수 있습니다. 릴리즈노트 버튼을 눌러 다시 열어 주세요.')}})
+  const releases=createReleaseWindow({mainWindow:window,url:new URL('release-notes.html',rendererUrl).href,preload:join(__dirname,'../preload/release-notes.cjs'),version:runningVersion??'',icon:desktopIcon,onError:()=>{show();dialog.showErrorBox(tr('릴리즈노트를 열지 못했습니다'),tr('주 창은 계속 사용할 수 있습니다. 릴리즈노트 버튼을 눌러 다시 열어 주세요.'))}})
   const unregisterWindow = registerWindowIpc(window, rendererUrl,section=>{if(!exiting&&!installPending)help?.open(section)},()=>{if(!exiting&&!installPending)releases.open()},runningVersion)
   const unregister = registerTimelineIpc(
     window,
@@ -346,8 +367,8 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     if (options.notifyBlocked) options.notifyBlocked(storage)
     else
       dialog.showErrorBox(
-        '저장소를 열 수 없습니다',
-        `${storage.error.message}\n원본을 보존합니다.\n${join(profile, 'data', 'timeline.sqlite3')}`,
+        tr('저장소를 열 수 없습니다'),
+        `${storage.error.message}\n${tr('원본을 보존합니다.')}\n${join(profile, 'data', 'timeline.sqlite3')}`,
       )
   }
   function show() {
@@ -410,17 +431,17 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     requestClose()
   }
   try {
-    tray = (options.createTray ?? createTray)(desktopIcon, show, requestQuit, showAbout, openSharingSettings, sharing?.getState(), windowsLoginStartup(app.isPackaged), error => { show(); dialog.showErrorBox('Windows 시작 설정을 변경하지 못했습니다', String(error)) }, {read:()=>{if(!notificationPolicy)throw Error('저장소를 사용할 수 없습니다');return notificationPolicy.state().muted},set:muted=>{if(!notificationPolicy||storage.state!=='ready'||appMutationBarrier.blocked())throw Error('지금 알림 설정을 변경할 수 없습니다');const result=notificationPolicy.setMuted(muted,()=>localReminderStore!.suppress(readLocalReminders!().schedules.flatMap(s=>dueReminders(s,(options.reminderClock??(()=>new Date()))()))));reminderIpc?.changed();evaluateReminders();if(!muted){void sharing?.sync().catch(()=>{});void updates?.check(true)}return result.muted},error:error=>{show();dialog.showErrorBox('알림 설정을 변경하지 못했습니다',String(error))}})
+    tray = (options.createTray ?? createTray)(desktopIcon, show, requestQuit, showAbout, openSharingSettings, sharing?.getState(), (process.platform === 'darwin' ? macLoginStartup(app) : windowsLoginStartup(app.isPackaged)), error => { show(); dialog.showErrorBox(process.platform === 'darwin' ? tr('로그인 시 자동 실행을 변경하지 못했습니다') : tr('Windows 시작 설정을 변경하지 못했습니다'), String(error)) }, {read:()=>{if(!notificationPolicy)throw Error(tr('저장소를 사용할 수 없습니다'));return notificationPolicy.state().muted},set:muted=>{if(!notificationPolicy||storage.state!=='ready'||appMutationBarrier.blocked())throw Error(tr('지금 알림 설정을 변경할 수 없습니다'));const result=notificationPolicy.setMuted(muted,()=>localReminderStore!.suppress(readLocalReminders!().schedules.flatMap(s=>dueReminders(s,(options.reminderClock??(()=>new Date()))()))));reminderIpc?.changed();evaluateReminders();if(!muted){void sharing?.sync().catch(()=>{});void updates?.check(true)}return result.muted},error:error=>{show();dialog.showErrorBox(tr('알림 설정을 변경하지 못했습니다'),String(error))}})
   } catch {
     show()
     if (options.notifyTrayFailure) options.notifyTrayFailure()
-    else dialog.showErrorBox('트레이를 만들지 못했습니다', '창 닫기로 앱을 종료할 수 있습니다. 저장하지 않은 입력은 완전 종료 시 폐기됩니다.')
+    else dialog.showErrorBox(tr('트레이를 만들지 못했습니다'), tr('창 닫기로 앱을 종료할 수 있습니다. 저장하지 않은 입력은 완전 종료 시 폐기됩니다.'))
   }
   const requestClose = installCloseGuard(
     window,
     options.confirmClose ??
       (async () => {
-        dialog.showErrorBox('종료 준비를 확인하지 못했습니다', '진행 중인 저장 상태를 확인할 수 없습니다. 잠시 후 다시 종료해 주세요.')
+        dialog.showErrorBox(tr('종료 준비를 확인하지 못했습니다'), tr('진행 중인 저장 상태를 확인할 수 없습니다. 잠시 후 다시 종료해 주세요.'))
         return false
       }),
     {
@@ -429,9 +450,9 @@ export async function bootstrap(options: BootstrapOptions = {}) {
       chooseClose: tray ? undefined : () => options.chooseClose ? options.chooseClose(!!tray) : (async () => {
         const choices: CloseChoice[] = ['quit', 'cancel']
         const result = await dialog.showMessageBox(window, {
-          type: 'question', title: 'WorkRail 닫기', message: '어떻게 닫을까요?',
-          detail: '트레이에서는 일정 알림과 편집 중인 입력이 유지됩니다. 완전히 종료하면 일정 알림이 제공되지 않습니다.' + (tray ? '' : '\n트레이를 사용할 수 없습니다.'),
-          buttons: ['완전 종료', '취소'],
+          type: 'question', title: tr('WorkRail 닫기'), message: tr('어떻게 닫을까요?'),
+          detail: tr('트레이에서는 일정 알림과 편집 중인 입력이 유지됩니다. 완전히 종료하면 일정 알림이 제공되지 않습니다.') + (tray ? '' : '\n' + tr('트레이를 사용할 수 없습니다.')),
+          buttons: [tr('완전 종료'), tr('취소')],
           defaultId: choices.length - 1, cancelId: choices.length - 1, noLink: true,
         })
         return choices[result.response] ?? 'cancel'
@@ -442,6 +463,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     },
   )
   window.webContents.on('before-input-event', (event) => { if (installPending) event.preventDefault() })
+  if (process.platform === 'darwin') app.on('activate', () => { if (!exiting) show() })
   showExisting = show
   if (pendingShow) show()
   app.on('before-quit', event => {
@@ -451,6 +473,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   })
   app.on('window-all-closed', () => { if (exiting) app.quit() })
   async function finishShutdown(){
+    unregisterLocale()
     deviceRailIpc.dispose()
     postRailIpc.dispose()
     termRailIpc.unregister()
@@ -467,7 +490,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     finishingShutdown=true
     void stopServices().then(finishShutdown).then(()=>{shutdownComplete=true;updatesIpc.dispose();unregisterWindow();app.quit()}).catch(()=>{
       finishingShutdown=false
-      dialog.showErrorBox('앱 종료를 완료하지 못했습니다','저장소 정리가 완료되지 않아 업데이트 설치를 중단했습니다. 앱을 다시 종료한 뒤 실행해 주세요.')
+      dialog.showErrorBox(tr('앱 종료를 완료하지 못했습니다'),tr('저장소 정리가 완료되지 않아 업데이트 설치를 중단했습니다. 앱을 다시 종료한 뒤 실행해 주세요.'))
     })
   })
   installExit.ready(async () => {

@@ -6,7 +6,7 @@ const CATALOG_URL = 'https://nodejs.org/dist/index.json'
 const MAX_CATALOG_BYTES = 4 * 1024 * 1024
 export type NodeFetch = (url: string, init?: RequestInit) => Promise<Response>
 
-export type CatalogTarget = 'windows' | { linuxArch: string }
+export type CatalogTarget = 'windows' | 'mac-arm64' | { linuxArch: string }
 
 export function parseNodeCatalog(value: unknown, target: CatalogTarget = 'windows'): NodeRelease[] {
   if (!Array.isArray(value)) throw Error('Invalid Node release index')
@@ -15,8 +15,8 @@ export function parseNodeCatalog(value: unknown, target: CatalogTarget = 'window
     if (!row || typeof row !== 'object' || typeof row.version !== 'string' || !row.version.startsWith('v')) continue
     const version = row.version.slice(1)
     if (!isNodeVersion(version) || !Array.isArray(row.files) || releases.has(version)) continue
-    const binary = row.files.includes(target === 'windows' ? 'win-x64-zip' : 'linux-' + target.linuxArch)
-    if (!binary && (target === 'windows' || !row.files.includes('src'))) continue
+    const binary = row.files.includes(target === 'windows' ? 'win-x64-zip' : target === 'mac-arm64' ? 'osx-arm64-tar' : 'linux-' + target.linuxArch)
+    if (!binary && (typeof target === 'string' || !row.files.includes('src'))) continue
     const lts = typeof row.lts === 'string' && /^[A-Za-z][A-Za-z0-9 -]{0,31}$/.test(row.lts) ? row.lts : null
     let date: string
     try {

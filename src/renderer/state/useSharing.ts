@@ -1,3 +1,4 @@
+import { tr } from '../../shared/locale'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import type {SharingApi,SharingState} from '../../shared/sharing'
 import type {ApiError,Result} from '../../shared/types'
@@ -24,7 +25,7 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
   void api.getState().then(result=>{
    if(!alive.current||version!==eventVersion.current)return
    if(result.ok)accept(result.data);else setError(result.error)
-  }).catch(()=>{if(alive.current)setError({code:'IPC_UNAVAILABLE',message:'공유 설정을 읽지 못했습니다.'})})
+  }).catch(()=>{if(alive.current)setError({code:'IPC_UNAVAILABLE',message:tr("공유 설정을 읽지 못했습니다.")})})
   return()=>{alive.current=false;off()}
  },[api,accept])
  useEffect(()=>{
@@ -41,7 +42,7 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
   setSettingsRequest({token,approval:state?.approvalRequestToken===token});setSettingsRoute(current=>current==='common'||current==='sharing-over-common'?'sharing-over-common':'sharing');void api.acknowledgeSettings({token}).catch(()=>{})
  },[state?.settingsRequestToken,api])
  async function run<T>(operation:()=>Promise<Result<T>>,receiveState=true,source:'command'|'sync'='command'):Promise<Result<T>> {
-  if(locked.current)return{ok:false,error:{code:'DB_BUSY',message:'공유 작업을 마칠 때까지 기다려 주세요.'}}
+  if(locked.current)return{ok:false,error:{code:'DB_BUSY',message:tr("공유 작업을 마칠 때까지 기다려 주세요.")}}
   locked.current=true;setBusy(true);errorVersion.current++;errorSource.current=null;setError(null)
   try{
    const result=await operation()
@@ -49,7 +50,7 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
    else if(receiveState&&result.data&&typeof result.data==='object'&&'snapshotRevision' in result.data)accept(result.data as unknown as SharingState)
    return result
   }catch{
-   const error:ApiError={code:'IPC_UNAVAILABLE',message:'공유 작업 결과를 확인하지 못했습니다.'};if(source==='command')setWriteOutcomeUnknown(true);errorSource.current=source;setError(error);return{ok:false,error}
+   const error:ApiError={code:'IPC_UNAVAILABLE',message:tr("공유 작업 결과를 확인하지 못했습니다.")};if(source==='command')setWriteOutcomeUnknown(true);errorSource.current=source;setError(error);return{ok:false,error}
   }finally{locked.current=false;if(alive.current)setBusy(false)}
  }
  async function sync(){
@@ -61,16 +62,16 @@ export function useSharing(reconcile:()=>Promise<boolean>,ready:boolean,api:Shar
     if(!result.ok)return result
     if(result.data.holidays?.status==='error')return{ok:false,error:{code:'STORAGE_IO',message:result.data.holidays.message}}
     if(result.data.status!=='connected')return{ok:false,error:{code:'STORAGE_IO',message:sharingDescription(result.data)}}
-    if(version!==eventVersion.current&&latest.current?.status!=='connected')return{ok:false,error:{code:'STORAGE_IO',message:latest.current?sharingDescription(latest.current):'공유 연결을 확인하지 못했습니다.'}}
+    if(version!==eventVersion.current&&latest.current?.status!=='connected')return{ok:false,error:{code:'STORAGE_IO',message:latest.current?sharingDescription(latest.current):tr("공유 연결을 확인하지 못했습니다.")}}
     accept(result.data)
     // A newer revision during the local read must be applied before success.
     for(let attempt=0;attempt<3;attempt++){
      const before=revision.current
      if(!await read.current())break
-     if(latest.current?.status!=='connected')return{ok:false,error:{code:'STORAGE_IO',message:latest.current?sharingDescription(latest.current):'공유 연결을 확인하지 못했습니다.'}}
+     if(latest.current?.status!=='connected')return{ok:false,error:{code:'STORAGE_IO',message:latest.current?sharingDescription(latest.current):tr("공유 연결을 확인하지 못했습니다.")}}
      if(before===revision.current){pending.current=false;return{ok:true,data:latest.current}}
     }
-    return{ok:false,error:{code:'STORAGE_IO',message:'수신한 자료를 화면에 반영하지 못했습니다. 다시 동기화해 주세요.'}}
+    return{ok:false,error:{code:'STORAGE_IO',message:tr("수신한 자료를 화면에 반영하지 못했습니다. 다시 동기화해 주세요.")}}
    },false,'sync')
    return result.ok&&latest.current?.status==='connected'
   }finally{manual.current=false}
