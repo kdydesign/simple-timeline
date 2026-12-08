@@ -102,7 +102,8 @@ test('registers English as the NSIS fallback and localizes every WorkRail instal
   assert.deepEqual(config.nsis.installerLanguages, ['en_US', 'ko_KR', 'ja_JP', 'zh_CN'])
   assert.equal(config.nsis.displayLanguageSelector, false)
   const installer = readFileSync(config.nsis.include, 'utf8')
-  const translations = readFileSync('scripts/release/installer-languages.nsh', 'utf8')
+  const translations = installer.match(/!macro customHeader\b([\s\S]*?)!macroend/)?.[1]
+  assert.ok(translations, 'the installer and uninstaller share the language resources')
   for (const [, key] of installer.matchAll(/\$\((WorkRail\w+)\)/g)) {
     for (const language of ['ENGLISH', 'KOREAN', 'JAPANESE', 'SIMPCHINESE'])
       assert.ok(translations.includes('LangString ' + key + ' ${LANG_' + language + '}'), key + ' ' + language)

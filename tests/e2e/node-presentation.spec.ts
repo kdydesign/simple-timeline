@@ -356,10 +356,15 @@ async function expectFooterMembers(footer: Locator, info: TestInfo, visible: num
   let layout
   try {
     if (targetWidth !== undefined) {
-      // Resize the real viewport around the space taken by this platform's labels.
-      const inset = await area.evaluate(element => innerWidth - element.getBoundingClientRect().width)
-      await page.setViewportSize({ width: Math.round(targetWidth + inset), height: 750 })
-      expect(Math.abs((await box(area)).width - targetWidth)).toBeLessThan(40)
+      // At the compact breakpoint the transfer buttons lose their labels and
+      // give space back to the members. Measure each layout after resizing.
+      const startWidth = await page.evaluate(() => innerWidth)
+      let measured = (await box(area)).width
+      for (let width = startWidth; width >= 320 && Math.abs(measured - targetWidth) >= 40; width -= 32) {
+        await page.setViewportSize({ width, height: 750 })
+        measured = (await box(area)).width
+      }
+      expect(Math.abs(measured - targetWidth)).toBeLessThan(40)
     }
     await expect(footer.getByRole('listitem')).toHaveCount(visible)
     if (visible === total) await expect(overflow).toHaveCount(0)
