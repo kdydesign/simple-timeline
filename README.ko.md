@@ -9,7 +9,7 @@
 
 <h3 align="center">팀 일정과 개발 환경, 테스트 장비를 한곳에서 관리하는 Windows 툴킷</h3>
 
-<p align="center"><img src="docs/readme/toolkit.webp" width="960" alt="Home, PlanRail, NodeRail, TermRail, PostRail, DeviceRail을 여섯 개의 도구로 담은 WorkRail 공구함"></p>
+<p align="center"><img src="docs/readme/toolkit.webp" width="960" alt="Home, PlanRail, NodeRail, TermRail, PostRail, DeviceRail 아이콘을 민트색 선으로 연결한 메뉴 안내도"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>

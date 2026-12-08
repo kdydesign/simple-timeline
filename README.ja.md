@@ -9,7 +9,7 @@
 
 <h3 align="center">チームの予定、開発環境、テスト機器をひとつにまとめた Windows ツールキット</h3>
 
-<p align="center"><img src="docs/readme/toolkit.webp" width="960" alt="Home、PlanRail、NodeRail、TermRail、PostRail、DeviceRail を表す6つの道具を収めたツールケース。"></p>
+<p align="center"><img src="docs/readme/toolkit.webp" width="960" alt="ミント色の線でつないだ WorkRail の6つのメニューアイコン。Home、PlanRail、NodeRail、TermRail、PostRail、DeviceRail。"></p>
 
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
