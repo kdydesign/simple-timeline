@@ -90,7 +90,7 @@ NSIS include·확장 지점 변경은 `node --use-env-proxy scripts/testing/nsis
 
 앱 검사는 공유 artifact 디렉터리를 정리하므로 전체/개별 검사를 겹쳐 실행하지 않는다.
 verify:app의 순서는 typecheck → test:release → test:tz → test:ui → build → test:native → test:e2e다.
-Windows 1.8.0의 [실패 실행](https://github.com/kdydesign/simple-timeline/actions/runs/47044062410)에서 시간대 하나의 단위 검사 도중 60초 제한에 도달했다. UTC·뉴욕·서울에서 같은 전체 단위 검사를 순서대로 실행하며, 시간대당 120초와 상위 `test:tz` 단계에 390초를 둔다.
+Windows 1.8.0의 [실패 실행](https://github.com/kdydesign/simple-timeline/actions/runs/47044062410)에서 시간대 하나의 단위 검사 도중 60초 제한에 도달했다. UTC·뉴욕·서울에서 같은 전체 단위 검사를 순서대로 실행하며, Linux·macOS는 시간대당 120초, Windows는 240초를 둔다. 상위 `test:tz` 단계는 세 시간대 예산의 합에 30초를 더한다. Windows에서는 디스크를 쓰는 검사를 순차 실행하며, 2.0.0에서 개별 검사가 통과하는 도중 UTC 실행이 기존 120초에 도달했다. [해당 CI 실행](https://github.com/kdydesign/work-rail/actions/runs/48069936044)
 다른 명령은 기본180초 제한이며, `test:native` 전체는360초, `test:e2e` 전체는600초다. 첫 실패에서 멈추고 나머지를 `not-run`으로 기록한다.
 0.6.0의 순차 sandbox Electron 68개 회귀는 실제180초에64개 통과 뒤 종료된 근거로 전체 예산만 늘렸다.
 0.8.1은 Windows93개 검사 중82개 통과 후240초에 중단된 근거로 전체 E2E 예산을360초로 보정했다([0.8.1 기록](../implementation/2026-11-12-startup-and-install.md)).
