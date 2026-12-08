@@ -120,6 +120,23 @@ completed와 passed, 개별 검사 결과를 함께 읽는다. dirty 보고서�
 [2026-11-20 WorkRail 성능 기준선](performance-baseline-2026-11-20.md)에 조작별 수치, 원인 후보와 회귀 검증 조건을 기록했다.
 [Electron 2차 분석](electron-phase2-2026-11-20.md)은 대량 조회 중 메인 이벤트 루프와 보조 창의 시간·메모리를 측정했다. [1·2차 구현과 전후 비교](../implementation/2026-11-20-electron-performance.md)에서 변경 후 결과를 확인할 수 있다.
 
+### NodeRail 1.9.0 메뉴 전환과 포커스 복귀 (2026-12-08)
+
+Windows 환경이 선택된 상태에서 공식 배포 목록 조회와 로컬 환경 검사를 따로 셌다. 기준 커밋은 `056c2a8`이다. Linux에서 Node 24.22.1, Vitest와 JSDOM으로 실제 React 훅, 명령 라우팅, 환경 선택기, Windows 서비스를 연결했다. OS 탐색은 실행 중인 Windows 환경 하나와 설치된 Node 하나를 반환하도록 대체했다. HTTP 전송 함수는 공식 index.json을 별도로 한 번 받아 둔 본문을 반환하도록 대체했다. 아래 수치는 **각 조작에서 추가된 호출 수**다. 제품의 타이머나 장비 설치 상태는 변경하지 않았다.
+
+| 조작 | 환경 목록 탐색 | Windows Node 설치 상태 검사 | index.json 전송 함수 호출 | 메인 서비스의 상태 변경 통지 |
+| --- | ---: | ---: | ---: | ---: |
+| Home에서 앱 시작 | 1 | 1 | 0 | 4 |
+| NodeRail 첫 진입 | 1 | 1 | 1 | 6 |
+| Home으로 나갔다 NodeRail 재진입 (2회 합계) | 2 | 2 | 2 | 12 |
+| Home에서 창 포커스 복귀 (3회 합계) | 3 | 3 | 0 | 12 |
+
+- **공식 목록.** NodeRail을 떠나면 자동 조회 표시가 초기화된다. 다시 열면 기존 목록이 있어도 환경을 다시 탐색하고, Windows에서는 로컬 설치 상태 검사가 끝난 뒤 공식 목록을 요청한다. 동시에 진행 중인 목록 요청은 공유하지만 완료된 목록에는 재사용 기한이 없다. GET의 제한 시간은 15초다. 이 값은 정상 조회의 소요 시간이 아니다. 프록시를 지정한 Windows 다운로드 세션은 HTTP 캐시도 꺼져 있다. 기본 세션에서는 HTTP 캐시가 개입할 수 있어 fetch 호출과 실제 서버 도달 횟수를 구분해야 한다. [화면 진입](../../src/renderer/workrail/useNodeManagement.ts#L206) · [Windows 조회 순서](../../src/main/node-management/service.ts#L434) · [공식 목록 요청](../../src/main/node-management/catalog.ts#L65) · [프록시 세션](../../src/main/node-management/zip-transport.ts#L8)
+- **로컬 검사.** 포커스 이벤트는 현재 메뉴와 무관하게 getState를 호출한다. Windows에서는 WSL 등록 조회, nvm 실행 파일 해시, 설치 버전과 파일 검사가 포함될 수 있다. Mac에서는 환경 탐색 시 사용자 로그인 셸을 열고, 관리자와 기본 버전을 조회한다. 사용자 셸 초기화 시간이나 설치된 버전 수에 따라 비용이 달라진다. [포커스 처리](../../src/renderer/workrail/useNodeManagement.ts#L194) · [환경 탐색](../../src/main/bootstrap.ts#L135) · [Windows](../../src/main/node-management/discovery.ts#L96) · [Mac](../../src/main/node-management/mac-host.ts#L98)
+- **화면 갱신.** 예시 목록은 압축 해제 후 339,616바이트였다. Windows용으로 선별한 601개 버전을 포함한 상태는 JSON 기준 약 51 KiB다. 이는 실제 Electron IPC 전송량의 측정값은 아니다. 메인에서 전체 상태를 통지하며, 숨겨진 NodeRail도 마운트 상태를 유지한다. 렌더마다 전체 목록을 필터·정렬한 뒤 첫 30행을 표시한다. [상태 통지](../../src/main/node-management/ipc.ts#L11) · [화면 생명주기](../../src/renderer/App.tsx#L846) · [목록 처리](../../src/renderer/workrail/NodeScreen.tsx#L64)
+
+**우선순위와 검증 기준.** 첫째, 환경과 네트워크 경로에 맞는 최근 성공 목록을 즉시 보여주고 유효기간 내 같은 환경 재진입의 자동 요청을 0회로 만든다. 명시적인 목록 새로고침은 1회로 유지하고, 자동 갱신 실패 시 기존 목록을 보존한다. 둘째, 표시용 인벤토리 캐시를 두고 짧은 시간의 포커스 복귀를 합친다. 수동 환경 검사, 설치·전환 직전의 대상 및 무결성 검증과 작업 후 상태 확인은 별도로 보장한다. 셋째, 목록이 그대로일 때 IPC와 숨긴 화면의 전체 정렬을 줄인다. 실제 Windows의 프록시 사용 여부별, Apple Silicon의 관리자별로 메뉴 클릭부터 기존 목록 표시와 최신 목록 준비까지의 시간을 따로 측정해야 체감 지연의 비중을 판정할 수 있다.
+
 ## 변경 시 검토할 실패 경로
 
 - 권한·IPC: 발신자/main frame·URL·입력 검증, 고정 preload API, SQL 바인딩을 확인한다.
