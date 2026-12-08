@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 108" role="img" aria-label="WorkRail">
+  <defs><linearGradient id="mark" x2=".85" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c6f9e9"/><stop offset="1" stop-color="#74d5c2"/></linearGradient></defs>
+  <path fill="url(#mark)" d="M8 6h20v51C43 35 73 39 73 6h20c0 53-65 42-65 96H8Z"/>
+  <text x="114" y="87" fill="#e9f8f3" font-family="Verdana,DejaVu Sans,sans-serif" font-weight="700" font-size="86" letter-spacing="-4" textLength="378" lengthAdjust="spacingAndGlyphs">WorkRail</text>
+</svg>
