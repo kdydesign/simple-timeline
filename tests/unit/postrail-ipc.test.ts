@@ -50,7 +50,8 @@ describe('PostRail IPC', () => {
     return {request:saved.requests[0], environmentId:library.environmentId!, count:'1'}
   }
 
-  it('moves saved library definitions through native JSON dialogs and compares counters before updating duplicates', async () => {
+  // The full round trip makes multiple durable SQLite commits as well as native file reads and writes.
+  it('moves saved library definitions through native JSON dialogs and compares counters before updating duplicates', {timeout: process.platform === 'win32' ? 15000 : 5000}, async () => {
     const {request:saved,environmentId} = await setup()
     const env = (await invoke('read') as PrLibrary).environments[0]
     await invoke('mutate',{type:'env.save', environment:{...env,variables:{password:'fixture-secret'}}})
