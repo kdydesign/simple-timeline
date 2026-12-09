@@ -1,5 +1,5 @@
 import {posix, win32} from 'node:path'
-import {fireEvent, render, screen, waitFor, within} from '@testing-library/react'
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react'
 import {expect, it, vi} from 'vitest'
 import {AddressBar} from '../../src/renderer/filerail/AddressBar'
 import {useExplorer} from '../../src/renderer/filerail/useExplorer'
@@ -27,22 +27,25 @@ it('navigates typed and suggested addresses per pane, retaining the old listing 
     }]}
   })
   const api = {browse}
-  render(<><Pane api={api} side={local}/><Pane api={api} side={remote}/></>)
+  // Both panes load on mount. Flush the listing effects before simulating input.
+  await act(async () => {
+    render(<><Pane api={api} side={local}/><Pane api={api} side={remote}/></>)
+  })
   const left = within(screen.getByRole('region',{name:'local'}))
   const right = within(screen.getByRole('region',{name:'remote'}))
   const address = left.getByRole('combobox',{name:'폴더 주소'})
   await waitFor(() => expect(address).toHaveValue('C:\\Users\\tester'))
   const target = 'D:\\Work files\\보고서'
-  const enter = (value:string) => {
-    fireEvent.change(address,{target:{value}})
-    fireEvent.keyDown(address,{key:'Enter'})
+  const enter = async (value:string) => {
+    await act(async () => { fireEvent.change(address,{target:{value}}) })
+    await act(async () => { fireEvent.keyDown(address,{key:'Enter'}) })
   }
-  enter(target)
+  await enter(target)
   expect(await left.findByText('file in ' + target)).toBeVisible()
   expect(browse).toHaveBeenCalledWith(local,{address:target})
   expect(right.getByRole('combobox')).toHaveValue('/home/user')
 
-  enter('missing')
+  await enter('missing')
   expect(await left.findByRole('alert')).toHaveTextContent('Folder not found')
   expect(address).toHaveValue(target)
   expect(left.getByText('file in ' + target)).toBeVisible()
