@@ -1,6 +1,6 @@
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
-import type {FileRailEntry, FileRailListing, FileRailSide} from '../../shared/filerail'
+import {isFileRailIdentifier, type FileRailEntry, type FileRailListing, type FileRailSide} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
 import {FileRailServiceError} from './errors'
 import type {TransferFileSystem} from './transfer'
@@ -13,7 +13,7 @@ export function record(value: unknown): Record<string, unknown> {
 }
 
 export function identifier(value: unknown) {
-  if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value)) throw invalid()
+  if (!isFileRailIdentifier(value)) throw invalid()
   return value
 }
 

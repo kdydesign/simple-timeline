@@ -1,0 +1,16 @@
+.fr-status { position: relative; }
+.fr-progress {
+  display: flex; align-items: center; flex: 1 1 8rem; min-width: 0;
+  gap: 7px; color: var(--text); font-size: 12px;
+}
+.fr-progress-track {
+  position: absolute; inset: 0 0 auto; height: 2px; overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.fr-progress-track > span { display: block; height: 100%; background: var(--accent); }
+.fr-progress[data-phase="waiting"] .fr-progress-track { background: var(--warning-text); opacity: .7; }
+.fr-progress-direction { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.fr-progress-direction svg { width: 14px; height: 14px; flex: none; }
+.fr-progress-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-progress-detail { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fr-progress-compact { position: relative; flex: none; padding: 5px 3px 1px; font-size: 11px; }

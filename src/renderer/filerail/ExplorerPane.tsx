@@ -1,8 +1,8 @@
 import {createPortal} from 'react-dom'
 import {useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
-import {Archive, ArrowUp, ClipboardPaste, Copy, FileCode, FilePlus, FileText, Folder, FolderPlus, HardDrive, Home, Laptop, Link, Pencil, RefreshCw, Server, Trash2, type LucideIcon} from 'lucide-react'
+import {ArrowUp, ClipboardPaste, Copy, FilePlus, FolderPlus, HardDrive, Home, Laptop, Pencil, RefreshCw, Server, Trash2, type LucideIcon} from 'lucide-react'
 import {formatLocaleDate, getLocale, tr} from '../../shared/locale'
-import type {FileRailEntry} from '../../shared/filerail'
+import {renameAction} from '../../shared/locales/filerail-dialogs'
 import {Tooltip, TooltipContent, TooltipTrigger} from '../components/ui/tooltip'
 import {CommandMenu, type CommandMenuState} from '../components/CommandMenu'
 import type {Explorer} from './useExplorer'
@@ -10,6 +10,7 @@ import {AddressBar} from './AddressBar'
 import {OverflowNameTooltip} from './OverflowNameTooltip'
 import {TreeListSplit} from './TreeListSplit'
 import {FolderTree} from './FolderTree'
+import {FileEntryIcon} from './FileEntryIcon'
 
 export type Operation = 'file' | 'directory' | 'rename' | 'delete'
 export function FileTool({icon: Icon, label, run, disabled = false}: {icon: LucideIcon; label: string; run(): void; disabled?: boolean}) {
@@ -26,13 +27,6 @@ export function fileSize(bytes: number | null) {
 function modifiedDate(value: number | null) {
   if (value === null || !Number.isFinite(new Date(value).getTime())) return '—'
   return formatLocaleDate(value,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
-}
-function fileIcon(entry: FileRailEntry) {
-  if (entry.kind === 'directory') return Folder
-  if (entry.kind === 'symlink') return Link
-  if (/\.(zip|tgz|gz|7z|tar|xz)$/i.test(entry.name)) return Archive
-  if (/\.(json|py|ts|js|sql|sh|xml|html|css)$/i.test(entry.name)) return FileCode
-  return FileText
 }
 
 export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, busy, focus, active, startDrag, compact = false}: {
@@ -109,14 +103,13 @@ export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, b
           <div className="fr-file fr-head"><span>{tr("이름")} ↑</span><span>{tr("크기")}</span><span>{tr("수정 일시")}</span></div>
           <div className="fr-entries" data-fr-drop-path={listing?.path} ref={listbox} role="listbox" tabIndex={0} aria-label={tr("파일 목록")} aria-multiselectable="true" aria-busy={loading}>
             {entries.map(entry => {
-              const Icon = fileIcon(entry)
               const modified = modifiedDate(entry.modifiedAt)
               return <OverflowNameTooltip key={entry.name} name={entry.name}><div role="option" data-name={entry.name} data-kind={entry.kind} aria-selected={selected.includes(entry.name)}
                 data-fr-drop-path={entry.kind === 'directory' ? entry.path : undefined}
                 draggable={!!startDrag && !disabled} onDragStart={event => startDrag?.(event, entry.name)}
                 tabIndex={-1} className="fr-file" onClick={event => {event.currentTarget.focus(); selectEntry(entry.name,event)}}
                 onDoubleClick={() => {if (!busy && entry.kind === 'directory') void load(entry.path)}}>
-                <span className="fr-name"><Icon/><span className="fr-label">{entry.name}</span></span>
+                <span className="fr-name"><FileEntryIcon entry={entry}/><span className="fr-label">{entry.name}</span></span>
                 <span>{entry.kind === 'directory' ? '—' : fileSize(entry.size)}</span>
                 <Tooltip><TooltipTrigger asChild><span className="fr-modified">{modified}</span></TooltipTrigger>
                   <TooltipContent className="app-tooltip" side="bottom" collisionPadding={8}>{modified}</TooltipContent></Tooltip>
@@ -129,14 +122,14 @@ export function ExplorerPane({explorer, title, placeholder, edit, copy, paste, b
       {!compact && <div className="fr-actions" aria-label={tr("파일 작업")}>
         <FileTool icon={Copy} label={tr("복사")} disabled={disabled || !selected.length} run={copy}/>
         <FileTool icon={ClipboardPaste} label={tr("붙여넣기")} disabled={disabled} run={paste}/>
-        <FileTool icon={Pencil} label={tr("이름 변경")} disabled={disabled || selected.length !== 1} run={() => edit('rename')}/>
+        <FileTool icon={Pencil} label={renameAction[getLocale()]} disabled={disabled || selected.length !== 1} run={() => edit('rename')}/>
         <FileTool icon={Trash2} label={tr("삭제")} disabled={disabled || !selected.length} run={() => edit('delete')}/>
         <small>{listing ? tr("{0}개 항목", entries.length) : ''}</small>
       </div>}
       {!compact && active && menu && createPortal(<CommandMenu dismiss={() => setMenu(undefined)} menu={{...menu, items:[
         ...(selected.length ? [[tr("복사"), copy] as [string,() => void]] : []),
         [tr("붙여넣기"), paste],
-        ...(selected.length === 1 ? [[tr("이름 변경"), () => edit('rename')] as [string,() => void]] : []),
+        ...(selected.length === 1 ? [[renameAction[getLocale()], () => edit('rename')] as [string,() => void]] : []),
         ...(selected.length ? [[tr("삭제"), () => edit('delete')] as [string,() => void]] : []),
       ]}}/>, document.body)}
       {explorer.error && <p role="alert" className="fr-error">{explorer.error}</p>}

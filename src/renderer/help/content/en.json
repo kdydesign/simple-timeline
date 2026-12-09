@@ -1332,37 +1332,37 @@
   },
   "file-servers": {
     "title": "Register and connect to an SFTP server",
-    "intro": "Your computer is on the left and the selected server is on the right. Each tab has its own connection and folders.",
+    "intro": "Your computer is on the left. When you first open FileRail, saved servers appear on the right. Each server tab keeps its own connection and folder locations.",
     "steps": [
       {
-        "title": "Add a server",
-        "text": "Open Servers to add a profile or choose Edit beside a saved server. Set its name, host, port, username and starting folders. Connection changes apply the next time you connect."
+        "title": "Add or edit a server",
+        "text": "Choose Add server at the top right. Enter a name, host, port and username. Starting folders are optional. Choose Save to list the server, or enter a password and choose Save and connect to open it now. Choose Select server, then Edit beside a saved server. Connection changes take effect the next time you connect."
       },
       {
-        "title": "Connect",
-        "text": "Save registers the profile. To connect now, enter the password and choose Save and connect. On first connection, compare the host key fingerprint with the one from your server administrator. Enter the password again for each new connection."
+        "title": "Connect to a saved server",
+        "text": "Choose Connect beside a server in the list on the right. The dialog focuses the password field. Check the server and account shown above it, then enter your password. For a new or changed host key, compare the fingerprint with the one from your administrator. Enter your password for each new connection. If it fails, check the device’s SFTP service, port and account."
       },
       {
-        "title": "If the connection fails",
-        "text": "Check that SFTP is enabled on the device and verify the port and account before reconnecting. A server may permit SSH terminals and restrict file transfer separately."
+        "title": "Disconnect from Home",
+        "text": "The FileRail server widget on Home uses its own SSH connection. Disconnect closes it immediately when idle. During a transfer it waits for every item in the current batch, including any file conflicts. While waiting, the widget stops accepting new drops and pastes. Your FileRail tabs keep their connections."
       }
     ]
   },
   "file-transfers": {
     "title": "Transfer files and merge folders",
-    "intro": "Choose a folder in the address bar or type its full path and press Enter. Drag the divider to resize the tree and file list.",
+    "intro": "Icon shapes and colors distinguish folders and file types. Enter a folder path and press Enter to open it. Drag the divider between the tree and the file list to adjust their widths.",
     "steps": [
       {
         "title": "Copy and paste",
-        "text": "Copy locally and paste on the server to upload. Reverse the direction to download. You can also paste files copied from File Explorer or Finder. Drag between panes and confirm the destination to transfer. On Home, select a server and drop files from Windows File Explorer into its remote list to upload immediately."
+        "text": "Copy from your computer and paste on the server to upload. Reverse the direction to download. When dragging between panes, confirm the destination. On Home, copy files in your system file manager or FileRail. Open the destination folder, focus the remote tree or file list and press Ctrl+V (⌘V on Mac). You can also drop local files onto the widget to upload them."
       },
       {
-        "title": "Handle conflicts",
-        "text": "Folders with matching names merge and files found only in the destination remain. For a matching file, choose overwrite, copy under another name or skip."
+        "title": "Track a transfer and resolve conflicts",
+        "text": "The FileRail footer and Home widget show the direction and current filename. When the size is known, the bar and percentage show how much of that file has transferred. Folders with matching names merge and files found only in the destination remain. A matching filename shows “Name conflict · awaiting choice”. Overwrite, copy under another name or skip to continue."
       },
       {
         "title": "Create, rename and delete",
-        "text": "Use the destination toolbar to create a folder or an empty file. Rename or delete items in the file list. Check the path before confirming permanent deletion on the server."
+        "text": "Choose New folder or New file in the destination pane’s toolbar, or choose Rename in the file list. The dialog focuses the name field. Check the target path above it, then enter the name. New files start empty. Check the path in the deletion dialog. Local items move to the trash and remote items are permanently deleted."
       }
     ]
   },

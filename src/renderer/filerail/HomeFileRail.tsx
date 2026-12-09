@@ -1,4 +1,4 @@
-import {useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent} from 'react'
+import {useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent, type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
 import type {FileRailApi, FileRailEntry, FileRailLocation, FileRailProfile} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
@@ -6,6 +6,7 @@ import {HomeWidgetHeading} from '../workrail/HomeWidget'
 import {errorMessage, LoginDialog} from './Dialogs'
 import {ExplorerPane} from './ExplorerPane'
 import {NameDialog, type ServerTab} from './FileWorkspace'
+import {FileTransferProgress, useFileTransferProgress} from './FileTransferProgress'
 import {useExplorer} from './useExplorer'
 import './filerail.css'
 import './home-file.css'
@@ -26,12 +27,15 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
   const [message, setMessage] = useState('')
   const [working, setWorking] = useState(false)
   const [over, setOver] = useState(false)
+  const [disconnecting, setDisconnecting] = useState(false)
+  const pendingDisconnect = useRef('')
   const busy = useRef(false)
   const session = useRef('')
+  const progress = useFileTransferProgress(api, tab?.id)
   const side = useMemo(() => ({side:'remote', tabId:tab?.id ?? ''}) as const, [tab?.id])
   const remote = useExplorer(api, side, tab?.state === 'connected', tab?.profile)
   const refreshWhenShown = useEffectEvent(() => {
-    if (tab?.state === 'connected' && remote.listing && !busy.current && !remote.loading) {
+    if (tab?.state === 'connected' && remote.listing && !busy.current && !pendingDisconnect.current && !remote.loading) {
       void remote.load(remote.listing.path)
     }
   })
@@ -54,7 +58,7 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
   }, [api])
 
   async function connect(profile:FileRailProfile, password:string) {
-    if (busy.current) return
+    if (busy.current || pendingDisconnect.current) return
     const previous = session.current
     const id = crypto.randomUUID()
     session.current = id
@@ -62,7 +66,17 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     setLogin(undefined)
     setMessage('')
     try {
-      if (previous) await api.disconnect(previous)
+      if (previous) {
+        try {await api.disconnect(previous)}
+        catch (reason) {
+          if (session.current === id) {
+            session.current = previous
+            setTab(tab)
+            setMessage(errorMessage(reason))
+          }
+          return
+        }
+      }
       if (session.current !== id) return
       await api.connect(id, profile.id, password)
       setTab(current => current?.id === id && current.state === 'connecting' ? {...current, state:'connected'} : current)
@@ -70,24 +84,67 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
       setTab(current => current?.id === id ? {...current, state:'disconnected', error:errorMessage(reason)} : current)
     }
   }
-  const ready = !!remote.listing && !remote.loading && !login && !deletion && tab?.state === 'connected'
-  async function upload(files:File[]) {
-    if (!ready || !remote.listing || busy.current || !files.length) return
+  async function closeSession(id:string) {
+    try {
+      await api.disconnect(id)
+      if (session.current === id) {
+        session.current = ''
+        setTab(undefined)
+        setDeletion(undefined)
+      }
+    } catch (reason) {
+      if (session.current === id) setMessage(errorMessage(reason))
+    } finally {
+      pendingDisconnect.current = ''
+      setDisconnecting(false)
+    }
+  }
+  function requestDisconnect() {
+    const id = session.current
+    if (!id || pendingDisconnect.current) return
+    pendingDisconnect.current = id
+    setDisconnecting(true)
+    setOver(false)
+    setMessage('')
+    if (!busy.current) void closeSession(id)
+  }
+
+  const ready = !!remote.listing && !remote.loading && !login && !deletion && !disconnecting && tab?.state === 'connected'
+  async function finishWrite(refresh:() => Promise<void>) {
+    busy.current = false
+    setWorking(false)
+    if (pendingDisconnect.current) await closeSession(pendingDisconnect.current)
+    else await refresh()
+  }
+  async function upload(files?:File[]) {
+    if (!ready || !remote.listing || busy.current || pendingDisconnect.current || files?.length === 0) return
+    const destination = {...side, path:remote.listing.path}
     const refresh = remote.afterWrite()
     busy.current = true
     setWorking(true)
     setMessage('')
-    try {await api.dropFiles({...side, path:remote.listing.path}, files)}
-    catch (reason) {setMessage(errorMessage(reason))}
-    finally {await refresh(); busy.current = false; setWorking(false)}
+    try {
+      if (files) await api.dropFiles(destination, files, tab.id)
+      else await api.paste(destination, tab.id)
+    } catch (reason) {setMessage(errorMessage(reason))}
+    finally {await finishWrite(refresh)}
+  }
+  function pasteShortcut(event:KeyboardEvent<HTMLElement>) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'v') return
+    const target = event.target
+    if (!(target instanceof HTMLElement) || target.closest('dialog, input, textarea, select, [contenteditable]') ||
+      !target.closest('.fr-tree, [role="listbox"]')) return
+    event.preventDefault()
+    event.stopPropagation()
+    void upload()
   }
   function startDelete() {
-    if (!ready || !remote.listing || busy.current) return
+    if (!ready || !remote.listing || busy.current || pendingDisconnect.current) return
     const entries = remote.listing.entries.filter(entry => remote.selected.includes(entry.name))
     if (entries.length) setDeletion({kind:'delete', location:{...side,path:remote.listing.path},entries})
   }
   async function remove() {
-    if (!deletion || busy.current) return
+    if (!deletion || busy.current || pendingDisconnect.current) return
     const refresh = remote.afterWrite()
     busy.current = true
     setWorking(true)
@@ -98,7 +155,7 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     } catch (reason) {
       if (removed) setDeletion({...deletion, entries:deletion.entries.slice(removed)})
       throw reason
-    } finally {await refresh(); busy.current = false; setWorking(false)}
+    } finally {await finishWrite(refresh)}
   }
   function dragOver(event:DragEvent) {
     if (!event.dataTransfer.types.includes('Files')) return
@@ -110,7 +167,7 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
 
   if (!host) return null
   return createPortal(<section className="workrail-surface workrail-widget workrail-file-widget" aria-labelledby="workrail-file-heading"
-    data-drop-active={over || undefined} onDragOver={dragOver}
+    data-drop-active={over || undefined} onDragOver={dragOver} onKeyDown={pasteShortcut}
     onDragLeave={event => {if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOver(false)}}
     onDrop={event => {
       event.preventDefault()
@@ -119,22 +176,29 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
       void upload(Array.from(event.dataTransfer.files))
     }}>
     <HomeWidgetHeading tool="filerail" id="workrail-file-heading">
-      <select aria-label={tr('등록된 서버 선택')} value={login?.id ?? tab?.profile.id ?? ''} disabled={working || tab?.state === 'connecting' || !profiles.length}
-        onChange={event => setLogin(profiles.find(item => item.id === event.target.value))}>
-        <option value="" disabled>{profiles.length ? tr('서버 선택') : tr('등록된 서버가 없습니다.')}</option>
-        {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-      </select>
+      <div className="fr-home-connection">
+        <select aria-label={tr('등록된 서버 선택')} value={login?.id ?? tab?.profile.id ?? ''}
+          disabled={working || disconnecting || tab?.state === 'connecting' || !profiles.length}
+          onChange={event => setLogin(profiles.find(item => item.id === event.target.value))}>
+          <option value="" disabled>{profiles.length ? tr('서버 선택') : tr('등록된 서버가 없습니다.')}</option>
+          {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+        </select>
+        {tab?.state === 'connected' && <button type="button" className="workrail-control" disabled={disconnecting}
+          onClick={requestDisconnect}>{tr('연결 해제')}</button>}
+      </div>
     </HomeWidgetHeading>
-    {!tab && <p className="workrail-muted">{profiles.length ? tr('서버를 선택하면 폴더와 파일을 표시합니다.') : tr('FileRail의 서버 메뉴에서 서버를 추가하세요.')}</p>}
+    {!tab && <p className="workrail-muted">{profiles.length ? tr('서버를 선택하면 폴더와 파일을 표시합니다.') : tr('FileRail에서 ‘서버 추가’를 선택하세요.')}</p>}
     {tab?.state === 'connecting' && <p className="workrail-muted" role="status">{tr('연결 중')}</p>}
     {tab?.state === 'disconnected' && <div className="fr-home-recovery"><p role="alert">{tab.error}</p>
-      <button type="button" className="workrail-control" onClick={() => setLogin(profiles.find(item => item.id === tab.profile.id) ?? tab.profile)}>{tr('다시 연결')}</button></div>}
-    {tab?.state === 'connected' && <><ExplorerPane explorer={remote} compact active title={tab.profile.name} busy={working}
-      edit={startDelete} copy={() => {}} paste={() => {}} focus={() => {}}/>
+      <button type="button" className="workrail-control" disabled={working || disconnecting} onClick={() => setLogin(profiles.find(item => item.id === tab.profile.id) ?? tab.profile)}>{tr('다시 연결')}</button></div>}
+    {tab?.state === 'connected' && <><ExplorerPane explorer={remote} compact active title={tab.profile.name} busy={working || disconnecting}
+      edit={startDelete} copy={() => {}} paste={() => void upload()} focus={() => {}}/>
       {remote.error && !remote.listing && <button type="button" className="workrail-control" onClick={() => void remote.load({home:true})}>{tr('홈 폴더')}</button>}</>}
-    {working && <p className="workrail-muted" role="status">{tr('작업 중…')}</p>}
+    {progress && <FileTransferProgress progress={progress} compact/>}
+    {working && disconnecting && <p className="workrail-muted" role="status">{tr('작업이 끝나면 연결을 해제합니다.')}</p>}
+    {working && !disconnecting && !progress && <p className="workrail-muted" role="status">{tr('작업 중…')}</p>}
     {message && <p className="fr-error" role="alert">{message}</p>}
-    {login && <LoginDialog description={login.name + ' · ' + login.username + '@' + login.host + ':' + login.port}
+    {login && <LoginDialog profile={login}
       close={() => setLogin(undefined)} connect={password => void connect(login, password)}/>}
     {deletion && <NameDialog edit={deletion} busy={working} close={() => setDeletion(undefined)} apply={remove}/>}
   </section>, host)

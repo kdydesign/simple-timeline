@@ -1,0 +1,12 @@
+.fr-name .fr-entry-icon { width: 17px; height: 17px; color: var(--muted); }
+.fr-node svg, .fr-entry-icon[data-format="directory"] { color: light-dark(#7e5d19, #e9c573); }
+.fr-entry-icon[data-format="archive"] { color: light-dark(#924b22, #e8ae85); }
+.fr-entry-icon[data-format="data"] { color: light-dark(#704797, #cfb6ef); }
+.fr-entry-icon[data-format="code"] { color: light-dark(#355d9b, #98b8f3); }
+.fr-entry-icon[data-format="document"] { color: light-dark(#4a606d, #c5cfda); }
+.fr-entry-icon[data-format="spreadsheet"] { color: light-dark(#526d2a, #b4d78e); }
+.fr-entry-icon[data-format="image"] { color: light-dark(#26745f, #95d6c3); }
+.fr-entry-icon[data-format="video"] { color: light-dark(#954c77, #ecaed3); }
+.fr-entry-icon[data-format="audio"] { color: light-dark(#86485a, #e6a4b6); }
+.fr-entry-icon[data-format="script"] { color: light-dark(#2c6b83, #9ed2e6); }
+.fr-entry-icon[data-format="symlink"] { color: var(--accent); }

@@ -5,22 +5,32 @@ import { chmod, copyFile, link, lstat, mkdir, open, readdir, realpath, rename, u
 import path from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import { finished, pipeline } from 'node:stream/promises'
+import type { FileRailTransferProgress } from '../../shared/filerail'
 import { tr } from '../../shared/locale'
 import { FileRailServiceError } from './errors'
 
 type PathOperations = Pick<typeof path, 'join' | 'basename' | 'dirname' | 'relative' | 'isAbsolute' | 'sep'>
 type Kind = 'directory' | 'file' | 'other'
 
+export type TransferProgress = Omit<FileRailTransferProgress, 'source' | 'destination' | 'workspaceId'>
+type ProgressListener = (value: TransferProgress) => void
+
+export function transferStat(stat: {isDirectory(): boolean; isFile(): boolean; size: number}) {
+  const kind: Kind = stat.isDirectory() ? 'directory' : stat.isFile() ? 'file' : 'other'
+  const size = kind === 'file' && Number.isSafeInteger(stat.size) && stat.size >= 0 ? stat.size : null
+  return {kind, size}
+}
+
 export interface TransferFileSystem {
   paths: PathOperations
   identity: string
   realpath(path: string): Promise<string>
-  kind(path: string): Promise<Kind | null>
+  stat(path: string): Promise<ReturnType<typeof transferStat> | null>
   list(path: string): Promise<string[]>
   mkdir(path: string): Promise<void>
   read(path: string): Readable | Promise<Readable>
   /** Emits open only after exclusive creation. A finished pipeline has closed the file. */
-  writeExclusive(path: string): Writable
+  writeExclusive(path: string): {stream: Writable; readonly bytesWritten: number}
   /** Consumes the staged file on success. Without overwrite, an existing target must survive. */
   publish(staged: string, target: string, overwrite: boolean): Promise<void>
   removeFile(path: string): Promise<void>
@@ -37,10 +47,9 @@ export type TransferDecision = {action: 'skip'} | {action: 'overwrite'} | {actio
 
 export const localTransferFileSystem: TransferFileSystem = {
   paths: path, identity: 'local', realpath, list: readdir, mkdir, removeFile: unlink,
-  async kind(file) {
+  async stat(file) {
     try {
-      const stat = await lstat(file)
-      return stat.isDirectory() ? 'directory' : stat.isFile() ? 'file' : 'other'
+      return transferStat(await lstat(file))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
       throw error
@@ -53,7 +62,10 @@ export const localTransferFileSystem: TransferFileSystem = {
       return handle.createReadStream()
     } catch (error) { await handle.close(); throw error }
   },
-  writeExclusive: file => createWriteStream(file, {flags:'wx', mode:0o600}),
+  writeExclusive(file) {
+    const stream = createWriteStream(file, {flags:'wx', mode:0o600})
+    return {stream, get bytesWritten() { return stream.bytesWritten }}
+  },
   async publish(staged, target, overwrite) {
     if (overwrite) {
       const existing = await lstat(target)
@@ -89,16 +101,25 @@ async function removeStage(fs: TransferFileSystem, staged: string) {
   await fs.removeFile(staged)
 }
 
-async function stageFile(source: TransferFileSystem, file: string, target: TransferFileSystem, parent: string, signal?: AbortSignal) {
+async function stageFile(source: TransferFileSystem, file: string, target: TransferFileSystem, parent: string,
+  signal?: AbortSignal, reportBytes?: (written: number) => void) {
   const staged = target.paths.join(parent, `.workrail-${randomUUID()}.part`)
-  const writer = target.writeExclusive(staged)
+  const output = target.writeExclusive(staged)
+  const writer = output.stream
   // Do not unlink an existing file if exclusive creation failed.
   await once(writer, 'open')
   try {
     signal?.throwIfAborted()
     await assertUnredirected(source, file)
-    await pipeline(await source.read(file), writer, {signal})
-    return staged
+    // Sample acknowledged destination writes. Buffered source chunks can run ahead of slow SFTP writes.
+    const timer = reportBytes && setInterval(() => reportBytes(output.bytesWritten), 100)
+    try {
+      await pipeline(await source.read(file), writer, {signal})
+      reportBytes?.(output.bytesWritten)
+      return staged
+    } finally {
+      clearInterval(timer)
+    }
   } catch (error) {
     const closed = finished(writer, {cleanup:true}).catch(() => {})
     writer.destroy()
@@ -110,25 +131,25 @@ async function stageFile(source: TransferFileSystem, file: string, target: Trans
 
 export async function copyEntries(
   source: TransferFileSystem, paths: readonly string[], target: TransferFileSystem, destinationDir: string,
-  resolveConflict: (conflict: TransferConflict) => Promise<TransferDecision>, signal?: AbortSignal,
+  resolveConflict: (conflict: TransferConflict) => Promise<TransferDecision>, signal?: AbortSignal, onProgress?: ProgressListener,
 ): Promise<void> {
   signal?.throwIfAborted()
   if (!target.paths.isAbsolute(destinationDir) || paths.some(file => !source.paths.isAbsolute(file)))
     throw new FileRailServiceError(tr("파일의 전체 경로를 확인하세요."))
   const destination = await target.realpath(destinationDir)
-  if (await target.kind(destination) !== 'directory') throw new FileRailServiceError(tr("대상 폴더를 찾을 수 없습니다."))
+  if ((await target.stat(destination))?.kind !== 'directory') throw new FileRailServiceError(tr("대상 폴더를 찾을 수 없습니다."))
   const sameFilesystem = source.identity === target.identity
 
   // Snapshot names before writing. A network mount and an SFTP tab can expose the
   // same directory under unrelated paths, including our newly created descendants.
-  type Entry = {file:string, name:string, children?:Entry[]}
+  type Entry = {file:string, name:string, size:number | null, children?:Entry[]}
   async function snapshot(file: string, name: string): Promise<Entry> {
     signal?.throwIfAborted()
-    const kind = await source.kind(file)
-    if (!kind || kind === 'other') throw new FileRailServiceError(tr("일반 파일과 폴더만 복사할 수 있습니다."))
+    const stat = await source.stat(file)
+    if (!stat || stat.kind === 'other') throw new FileRailServiceError(tr("일반 파일과 폴더만 복사할 수 있습니다."))
     await assertUnredirected(source, file)
-    const entry: Entry = {file, name}
-    if (kind === 'directory') {
+    const entry: Entry = {file, name, size:stat.size}
+    if (stat.kind === 'directory') {
       entry.children = []
       for (const child of await source.list(file)) {
         validateTransferName(source.paths, child)
@@ -142,13 +163,20 @@ export async function copyEntries(
     const {file, children} = entry
     const kind = children ? 'directory' : 'file'
     let name = entry.name
+    let transferredBytes = 0
+    function report(phase: TransferProgress['phase']) {
+      // A file can grow after the directory snapshot, or an SFTP server can omit its size.
+      const totalBytes = phase === 'completed' ? transferredBytes
+        : entry.size !== null && transferredBytes <= entry.size ? entry.size : null
+      onProgress?.({phase, name, transferredBytes, totalBytes})
+    }
     let staged: string | undefined
     try {
       for (;;) {
         signal?.throwIfAborted()
         validateTransferName(target.paths, name)
         const dest = target.paths.join(parent, name)
-        const destinationKind = await target.kind(dest)
+        const destinationKind = (await target.stat(dest))?.kind
         let sameEntry = false
         if (sameFilesystem) {
           const canonical = destinationKind === 'file' || destinationKind === 'directory' ? await target.realpath(dest) : dest
@@ -161,8 +189,10 @@ export async function copyEntries(
         let overwrite = false
         if (destinationKind && !merge) {
           const canOverwrite = kind === 'file' && destinationKind === 'file' && !sameEntry
+          report('waiting')
           const decision = await resolveConflict({sourcePath:file, destinationPath:dest, kind, destinationKind, canOverwrite})
           signal?.throwIfAborted()
+          report('preparing')
           if (decision.action === 'skip') return
           if (decision.action === 'rename') { name = decision.name; continue }
           if (decision.action !== 'overwrite' || !canOverwrite) throw new FileRailServiceError(tr("같은 종류의 파일만 덮어쓸 수 있습니다."))
@@ -173,20 +203,27 @@ export async function copyEntries(
           await assertUnredirected(source, file)
           if (!merge) {
             try { await target.mkdir(dest) }
-            catch (error) { if (await target.kind(dest)) continue; throw error }
+            catch (error) { if (await target.stat(dest)) continue; throw error }
           }
           for (const child of children) await copyOne(child, dest)
         } else {
-          staged ??= await stageFile(source, file, target, parent, signal)
+          report('transferring')
+          staged ??= await stageFile(source, file, target, parent, signal, onProgress && (bytes => {
+            if (bytes !== transferredBytes) {
+              transferredBytes = bytes
+              report('transferring')
+            }
+          }))
           signal?.throwIfAborted()
           await assertUnredirected(target, staged)
           try { await target.publish(staged, dest, overwrite) }
           catch (error) {
             // A concurrent copy can win exclusive creation after the initial stat.
-            if (!overwrite && await target.kind(dest)) continue
+            if (!overwrite && await target.stat(dest)) continue
             throw error
           }
           staged = undefined
+          report('completed')
         }
         return
       }

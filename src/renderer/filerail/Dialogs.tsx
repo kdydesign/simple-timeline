@@ -1,10 +1,13 @@
-import {useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
+import {useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
+import {FolderOpen, Server} from 'lucide-react'
+import {serverLoginAddress} from './server-address'
 import {tr} from '../../shared/locale'
 import {hostError, portError} from '../../shared/termrail-endpoint'
 import type {FileRailConflict, FileRailDecision, FileRailProfile, FileRailProfileInput} from '../../shared/filerail'
 import {IconButton} from '../components/Icon'
 import '../termrail/termrail.css'
 import '../termrail/workspace-dialog.css'
+import './dialog-context.css'
 
 export function errorMessage(reason: unknown) {
   return reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : String(reason)
@@ -88,17 +91,25 @@ export function ServerDialog({profile, close, save}: {
   </FileDialog>
 }
 
-export function LoginDialog({description, close, connect}: {
-  description: string; close(): void; connect(password: string): void
+export function DialogTarget({id, server, label, path}: {id:string; server?:boolean; label:string; path:string}) {
+  const Icon = server ? Server : FolderOpen
+  return <p id={id} className="fr-dialog-target">
+    <Icon aria-hidden="true"/><span>{label}</span>{' '}<code>{path}</code>
+  </p>
+}
+
+export function LoginDialog({profile, close, connect}: {
+  profile: FileRailProfile; close(): void; connect(password: string): void
 }) {
+  const targetId = useId()
   return <FileDialog title={tr("서버 연결")} close={close}>
     <form className="glass-popup-form" autoComplete="off" onSubmit={event => {
       event.preventDefault()
       connect(String(new FormData(event.currentTarget).get('password')))
     }}>
       <div className="glass-popup-body">
-        <p>{description}</p>
-        <label>{tr("비밀번호")}<input type="password" name="password" required/></label>
+        <DialogTarget id={targetId} server label={profile.name} path={serverLoginAddress(profile)}/>
+        <label>{tr("비밀번호")}<input type="password" name="password" aria-describedby={targetId} required/></label>
       </div>
       <footer className="glass-popup-footer">
         <button type="button" className="workrail-control" onClick={close}>{tr("취소")}</button>

@@ -8,7 +8,7 @@ import type { FileEntryWithStats, SFTPWrapper, Stats } from 'ssh2'
 import type { FileRailEntry, FileRailListing } from '../../shared/filerail'
 import { tr } from '../../shared/locale'
 import { FileRailServiceError } from './errors'
-import { validateTransferName, type TransferFileSystem } from './transfer'
+import { transferStat, validateTransferName, type TransferFileSystem } from './transfer'
 
 type PathApi = typeof posix
 type EntryKind = FileRailEntry['kind']
@@ -189,10 +189,9 @@ export class SftpFileSystem implements TransferFileSystem {
     }
   }
 
-  async kind(target: string) {
+  async stat(target: string) {
     const stat = await this.attributes(target)
-    if (!stat) return null
-    return stat.isDirectory() ? 'directory' : stat.isFile() ? 'file' : 'other'
+    return stat && transferStat(stat)
   }
 
   mkdir(target: string) {
@@ -218,7 +217,7 @@ export class SftpFileSystem implements TransferFileSystem {
 
   async remove(parent: string, name: string): Promise<void> {
     const target = child(posix, parent, name)
-    if (await this.kind(target) === 'directory') {
+    if ((await this.stat(target))?.kind === 'directory') {
       checkFolder(posix, target, await this.realpath(target))
       for (const entry of await this.list(target)) await this.remove(target, entry)
       checkFolder(posix, parent, await this.realpath(parent))
@@ -237,7 +236,7 @@ export class SftpFileSystem implements TransferFileSystem {
     return this.sftp.createReadStream(target)
   }
 
-  writeExclusive(target: string): Writable {
+  writeExclusive(target: string) {
     // The ssh2 WriteStream emits finish before the server acknowledges CLOSE.
     const sftp = this.sftp
     let handle: Buffer | undefined
@@ -268,7 +267,7 @@ export class SftpFileSystem implements TransferFileSystem {
         close(closeError => done(error || closeError))
       },
     })
-    return writer
+    return {stream: writer, get bytesWritten() { return offset }}
   }
 
   async publish(staged: string, target: string, overwrite: boolean) {

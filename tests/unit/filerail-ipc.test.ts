@@ -5,8 +5,9 @@ import type {BrowserWindow} from 'electron'
 import {afterEach, expect, it, vi} from 'vitest'
 import {LocalFileSystem, SftpFileSystem} from '../../src/main/filerail/filesystem'
 import {FileRailSessions} from '../../src/main/filerail/sessions'
+import {startFileRailServer} from '../fixtures/filerail-sftp'
 import {registerFileRailIpc} from '../../src/main/filerail/ipc'
-import {fileRailConflictChannel} from '../../src/shared/filerail'
+import {fileRailConflictChannel, fileRailProgressChannel} from '../../src/shared/filerail'
 
 const main = vi.hoisted(() => ({handle: vi.fn(), removeHandler: vi.fn()}))
 class Item {
@@ -15,7 +16,7 @@ class Item {
   async getType(type: string) { return new Blob([this.values[type]]) }
 }
 const system = vi.hoisted(() => ({trashItem: vi.fn(), items: [] as Electron.ClipboardItem[]}))
-vi.mock('electron', () => ({ipcMain: main, shell: system, dialog: {}, get ClipboardItem() { return Item }, clipboard: {
+vi.mock('electron', () => ({ipcMain: main, shell: system, dialog: {showMessageBox: async () => ({response:1})}, get ClipboardItem() { return Item }, clipboard: {
   write: async (items: Electron.ClipboardItem[]) => {system.items = items},
   read: async () => system.items,
 }}))
@@ -70,7 +71,7 @@ it('accepts only the current main document and names from a browsed directory', 
 })
 
 it('transfers the toolbar selection without reading or changing the native clipboard', async () => {
-  const {invoke, side, localStart, location, browse} = await setup()
+  const {invoke, sender, side, localStart, location, browse} = await setup()
   const destination = path.join(localStart, 'target')
   await mkdir(destination)
   for (const name of ['selected','copied']) await writeFile(path.join(localStart, name), name)
@@ -79,6 +80,10 @@ it('transfers the toolbar selection without reading or changing the native clipb
   await invoke('copy', location, ['copied'])
   const clipboard = system.items
   expect((await invoke('transfer', location, ['selected'], {...side,path:destination})).ok).toBe(true)
+  const progress = () => sender.send.mock.calls.filter(([channel]) => channel === fileRailProgressChannel).map(([, value]) => value)
+  expect(progress()[0]).toEqual({source:side, destination:side, phase:'preparing', name:'', transferredBytes:0, totalBytes:null})
+  expect(progress().at(-2)).toEqual({source:side, destination:side, phase:'completed', name:'selected', transferredBytes:8, totalBytes:8})
+  expect(progress().at(-1)).toBeNull()
   expect(system.items).toBe(clipboard)
   expect(await readFile(path.join(destination, 'selected'), 'utf8')).toBe('selected')
   await expect(readFile(path.join(destination, 'copied'))).rejects.toThrow()
@@ -113,10 +118,13 @@ it('ties a pending overwrite to its conflict and aborts it when the document is 
   expect((await invoke('copy', location, ['test'])).ok).toBe(true)
   const paste = invoke('paste', {...side, path:targetDir})
   await vi.waitFor(() => expect(sender.send).toHaveBeenCalledWith(fileRailConflictChannel, expect.objectContaining({canOverwrite: true})))
-  const id = sender.send.mock.calls[0][1].id
+  expect(sender.send).toHaveBeenCalledWith(fileRailProgressChannel, {source:side, destination:side, name:'test',
+    phase:'waiting', transferredBytes:0, totalBytes:6})
+  const id = sender.send.mock.calls.find(([channel]) => channel === fileRailConflictChannel)![1].id
   expect((await invoke('resolveConflict', 'stale', {action:'overwrite'})).ok).toBe(false)
   registration.resetDocument()
   expect((await paste).ok).toBe(false)
+  expect(sender.send).toHaveBeenCalledWith(fileRailProgressChannel, null)
   expect((await invoke('resolveConflict', id, {action:'overwrite'})).ok).toBe(false)
   expect(await readFile(path.join(targetDir, 'test'), 'utf8')).toBe('saved')
   await registration.shutdown()
@@ -211,4 +219,34 @@ it('accepts a displayed child folder for transfer without granting unlisted dest
   await mkdir(path.join(child,'unseen'))
   expect((await send(path.join(child,'unseen'))).ok).toBe(false)
   expect((await send(path.join(localStart,'one.txt'))).ok).toBe(false)
+})
+
+it('reports a cross-tab paste to its initiating workspace without authorizing paths in that workspace', async () => {
+  const {invoke, sender, temp, localStart, location, registration, browse} = await setup()
+  const serverRoot = path.join(temp, 'server')
+  await mkdir(serverRoot)
+  await writeFile(path.join(serverRoot, 'from-a'), 'content')
+  const server = await startFileRailServer(serverRoot)
+  const source = {side:'remote', tabId:'tab-a'}
+  const other = {side:'remote', tabId:'tab-b'}
+  try {
+    const {host, port, username, password} = server
+    const {value: profile} = await invoke('saveProfile', {name:'Fixture', host, port, username})
+    for (const tab of [source, other]) expect((await invoke('connect', tab.tabId, profile.id, password)).ok).toBe(true)
+    expect((await invoke('browse', source, {home:true})).ok).toBe(true)
+    expect((await invoke('copy', {...source, path:'/'}, ['from-a'])).ok).toBe(true)
+    expect((await browse()).ok).toBe(true)
+    // Tab A listed the server root. Its ID in the display context cannot authorize that path for B.
+    expect((await invoke('paste', {...other, path:'/'}, source.tabId)).ok).toBe(false)
+    for (const invalid of [42, '../tab-b', 'x'.repeat(129)]) {
+      expect((await invoke('paste', location, invalid)).ok).toBe(false)
+    }
+    expect((await invoke('paste', location, other.tabId)).ok).toBe(true)
+    expect(await readFile(path.join(localStart, 'from-a'), 'utf8')).toBe('content')
+    expect(sender.send).toHaveBeenCalledWith(fileRailProgressChannel, {phase:'completed', workspaceId:other.tabId,
+      source, destination:{side:'local'}, name:'from-a', transferredBytes:7, totalBytes:7})
+  } finally {
+    await registration.shutdown()
+    await server.stop()
+  }
 })

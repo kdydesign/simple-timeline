@@ -8,7 +8,9 @@ import { Server, utils, type Connection, type SFTPWrapper } from 'ssh2'
 import { createTestSshHostKey } from './ssh-host-key'
 import { sendLoopbackRepliesImmediately } from './ssh-loopback'
 
-function serveFiles(sftp: SFTPWrapper, directory: string) {
+type BeforeDataReply = (request: 'READ' | 'WRITE', offset: number) => Promise<void> | undefined
+
+function serveFiles(sftp: SFTPWrapper, directory: string, beforeDataReply?: BeforeDataReply) {
   const root = realpathSync(directory)
   const local = (virtual: string) => {
     const parts = posix.resolve('/', virtual).split('/').filter(Boolean)
@@ -29,6 +31,11 @@ function serveFiles(sftp: SFTPWrapper, directory: string) {
       const code=(error as NodeJS.ErrnoException).code
       sftp.status(id,code==='ENOENT'?status.NO_SUCH_FILE:status.FAILURE)
     }
+  }
+  function dataReply(request: 'READ' | 'WRITE', id: number, offset: number, action: () => void) {
+    const wait = beforeDataReply?.(request, offset)
+    if (wait) void wait.then(() => respond(id, action))
+    else respond(id, action)
   }
   let next=0
   const directories=new Map<string,{path:string,read:boolean}>()
@@ -71,13 +78,13 @@ function serveFiles(sftp: SFTPWrapper, directory: string) {
     sftp.status(id,status.OK)
   }))
   sftp.on('FSTAT',(id,h)=>respond(id,()=>sftp.attrs(id,attributes(fstatSync(fd(h))))))
-  sftp.on('READ',(id,h,offset,len)=>respond(id,()=>{
+  sftp.on('READ',(id,h,offset,len)=>dataReply('READ',id,offset,()=>{
     const buf=Buffer.alloc(Math.min(len,64*1024))
     const n=readSync(fd(h),buf,0,buf.length,offset)
     if(n)sftp.data(id,buf.subarray(0,n))
     else sftp.status(id,status.EOF)
   }))
-  sftp.on('WRITE',(id,h,offset,data)=>respond(id,()=>{
+  sftp.on('WRITE',(id,h,offset,data)=>dataReply('WRITE',id,offset,()=>{
     writeSync(fd(h),data,0,data.length,offset);sftp.status(id,status.OK)
   }))
   sftp.on('CLOSE',(id,h)=>respond(id,()=>{
@@ -96,7 +103,7 @@ function serveFiles(sftp: SFTPWrapper, directory: string) {
   sftp.on('end',()=>{for(const id of files.values())closeSync(id);files.clear()})
 }
 
-export async function startFileRailServer(directory:string) {
+export async function startFileRailServer(directory:string, beforeDataReply?: BeforeDataReply) {
   const username='fixture',password=randomUUID(),host='127.0.0.1'
   const clients=new Set<Connection>()
   const server=new Server({hostKeys:[createTestSshHostKey()]},client=>{
@@ -106,7 +113,7 @@ export async function startFileRailServer(directory:string) {
     client.on('authentication',auth=>{
       if(auth.method==='password' && auth.username===username && auth.password===password)auth.accept()
       else auth.reject(['password'])
-    }).on('ready',()=>client.on('session',accept=>accept().on('sftp',acceptSftp=>serveFiles(acceptSftp(),directory))))
+    }).on('ready',()=>client.on('session',accept=>accept().on('sftp',acceptSftp=>serveFiles(acceptSftp(),directory,beforeDataReply))))
   })
   server.listen(0,host)
   await once(server,'listening')

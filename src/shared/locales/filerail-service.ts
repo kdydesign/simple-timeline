@@ -1,4 +1,8 @@
 const messages: Record<string, readonly [string, string, string]> = {
+  "파일 복사": ["Copy files", "ファイルのコピー", "复制文件"],
+  "이름 충돌 · 선택 대기": ["Name conflict · awaiting choice", "同名の項目 · 選択待ち", "名称冲突 · 等待选择"],
+  "전송 준비 중": ["Preparing transfer", "転送の準備中", "正在准备传输"],
+  "파일 전송 진행률": ["File transfer progress", "ファイル転送の進行状況", "文件传输进度"],
   "SFTP를 열 수 없습니다. 서버에서 SFTP가 켜져 있는지 확인하세요.": ["Cannot open SFTP. Check that SFTP is enabled on the server.", "SFTP を開始できません。サーバーで SFTP が有効か確認してください。", "无法打开 SFTP。请检查服务器是否已启用 SFTP。"],
   "SFTP 로그인 폴더를 확인할 수 없습니다.": ["Cannot determine the SFTP login directory.", "SFTP のログインフォルダーを確認できません。", "无法确定 SFTP 登录目录。"],
   "서버 호스트 키가 승인되지 않았습니다.": ["The server's host key was declined.", "サーバーのホスト鍵が承認されませんでした。", "服务器主机密钥未获批准。"],

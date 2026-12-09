@@ -31,7 +31,6 @@ nav.fr-tree { display: block; background: var(--subtle); }
 .fr-tree-row .fr-chevron svg { width: 12px; height: 12px; }
 .fr-tree-row .fr-node, .fr-file { font-size: 12px; }
 .fr-node svg, .fr-name svg { width: 14px; height: 14px; flex: none; }
-.fr-node svg, .fr-file[data-kind="directory"] svg { color: #baaa81; }
 .fr-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Share the actual metadata widths between the header and every row, including localized dates. */

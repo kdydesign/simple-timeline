@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import path from 'node:path'
 import {clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent} from 'electron'
-import {fileRailChannel, fileRailConflictChannel, fileRailConflictClosedChannel, fileRailDisconnectedChannel, type FileRailDecision, type FileRailProfileInput} from '../../shared/filerail'
+import {fileRailChannel, fileRailConflictChannel, fileRailConflictClosedChannel, fileRailDisconnectedChannel, fileRailProgressChannel, type FileRailDecision, type FileRailProfileInput} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
 import {FileClipboard} from './clipboard'
 import {FileRailServiceError} from './errors'
@@ -9,7 +9,7 @@ import {LocalFileSystem} from './filesystem'
 import {FileRailProfiles} from './profiles'
 import {assertListedDirectory, browseAddress, DirectoryScope, entryName, identifier, invalid, record} from './scope'
 import {FileRailSessions, type FileRailHostKey} from './sessions'
-import {copyEntries, localTransferFileSystem, validateTransferName, type TransferConflict} from './transfer'
+import {copyEntries, localTransferFileSystem, validateTransferName, type TransferConflict, type TransferProgress} from './transfer'
 
 interface Selection {source: DirectoryScope; directory?: string; paths: string[]}
 interface ClipboardSource {token: string; directory: string}
@@ -119,29 +119,44 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     if (!source) throw new FileRailServiceError(tr("복사할 파일이나 폴더를 다시 선택하세요."))
     return {source, directory: copied.source.directory, paths: copied.paths}
   }
-  async function transferTo(destination: DirectoryScope, directory: string, selection?: Selection) {
+  async function transferTo(destination: DirectoryScope, directory: string, selection?: Selection, workspaceId?: unknown) {
+    const display = workspaceId === undefined ? {} : {workspaceId: identifier(workspaceId)}
     if (transfer) throw new FileRailServiceError(tr("진행 중인 파일 전송을 마친 뒤 다시 시도하세요."))
     let finish!: () => void
     const finished = new Promise<void>(resolve => {finish = resolve})
     const task = {abort: new AbortController(), scopes: new Set([destination]), finished}
     transfer = task
+    let showingProgress = false
+    function clearProgress() {
+      if (showingProgress && available()) window.webContents.send(fileRailProgressChannel, null)
+      showingProgress = false
+    }
+    task.abort.signal.addEventListener('abort', clearProgress, {once:true})
     try {
       const {source, paths, directory: parent} = selection ?? await readSelection()
       if (task.abort.signal.aborted || !available()) throw invalid()
       task.scopes.add(source)
+      function report(value: TransferProgress) {
+        if (task.abort.signal.aborted || !available()) return
+        showingProgress = true
+        window.webContents.send(fileRailProgressChannel, {...value, ...display, source:source.side, destination:destination.side})
+      }
+      report({phase:'preparing', name:'', transferredBytes:0, totalBytes:null})
       const from = transferFs(source)
       const to = transferFs(destination)
       await assertListedDirectory(to, directory)
       if (parent) await assertListedDirectory(from, parent)
-      return await copyEntries(from, paths, to, directory, info => askConflict(info, task.abort.signal, destination), task.abort.signal)
+      return await copyEntries(from, paths, to, directory, info => askConflict(info, task.abort.signal, destination), task.abort.signal, report)
     } finally {
+      task.abort.signal.removeEventListener('abort', clearProgress)
+      clearProgress()
       if (transfer === task) transfer = undefined
       finish()
     }
   }
   async function dispatch(event: IpcMainInvokeEvent, method: unknown, args: unknown[]) {
     if (!available() || event.sender !== window.webContents || !event.senderFrame || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== url) throw invalid()
-    const [a, b, c] = args
+    const [a, b, c, d] = args
     if (method === 'profiles' && !args.length) return profiles.list()
     if ((method === 'saveProfile' && args.length === 1) || (method === 'updateProfile' && args.length === 2)) {
       const v = record(method === 'saveProfile' ? a : b)
@@ -222,17 +237,17 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     if (method === 'copy' && args.length === 2) {
       return files.copy({token: scope.token, directory}, selectedPaths(scope, directory, b))
     }
-    if (method === 'dropFiles' && args.length === 2) {
+    if (method === 'dropFiles' && (args.length === 2 || args.length === 3)) {
       if (scope.side.side !== 'remote' || !Array.isArray(b) || !b.length ||
         b.some(item => typeof item !== 'string' || item.includes('\0') || !path.isAbsolute(item))) throw invalid()
-      return transferTo(scope, directory, {source: localScope, paths: b})
+      return transferTo(scope, directory, {source: localScope, paths: b}, c)
     }
-    if (method === 'paste' && args.length === 1) return transferTo(scope, directory)
-    if (method === 'transfer' && args.length === 3) {
+    if (method === 'paste' && (args.length === 1 || args.length === 2)) return transferTo(scope, directory, undefined, b)
+    if (method === 'transfer' && (args.length === 3 || args.length === 4)) {
       const destination = scopeFor(c)
       return transferTo(destination, destination.transferDirectory(record(c).path), {
         source: scope, directory, paths: selectedPaths(scope, directory, b),
-      })
+      }, d)
     }
     throw invalid()
   }

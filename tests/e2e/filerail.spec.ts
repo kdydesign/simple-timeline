@@ -1,4 +1,4 @@
-import {mkdir, readFile, realpath, stat, writeFile} from 'node:fs/promises'
+import {mkdir, readdir, readFile, realpath, stat, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {startFileRailServer} from '../fixtures/filerail-sftp'
@@ -8,6 +8,45 @@ import {expect, test, type Desktop} from './fixture'
 test.use({initialTool:'home'})
 
 type TestServer = Awaited<ReturnType<typeof startFileRailServer>>
+
+async function copyNativeFiles({app}: Desktop, paths: string[]) {
+  const uriList = paths.map(file => pathToFileURL(file).href).join('\r\n') + '\r\n'
+  await app.evaluate(async ({clipboard, ClipboardItem}, urls) => {
+    await clipboard.write([new ClipboardItem({'text/uri-list':urls})])
+  }, uriList)
+}
+
+async function prepareNativeDrop(list: Locator, path: string) {
+  const input = await list.page().evaluateHandle(() => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.hidden = true
+    document.body.appendChild(input)
+    return input
+  })
+  await input.setInputFiles(path)
+  return () => list.evaluate((element, input) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(input.files![0])
+    element.dispatchEvent(new DragEvent('drop', {bubbles:true, cancelable:true, dataTransfer}))
+  }, input)
+}
+
+// Real SFTP replies stop at this byte offset until the test releases them.
+function holdAfter(bytes: number) {
+  let paused = false
+  let release!: () => void
+  const resume = new Promise<void>(resolve => { release = resolve })
+  return {
+    isPaused: () => paused,
+    release,
+    reply(offset: number) {
+      if (offset < bytes) return
+      paused = true
+      return resume
+    },
+  }
+}
 
 async function openFileRail({page, app}: Desktop, server: TestServer) {
   // Accept only the disposable loopback server's native host-key prompt.
@@ -25,8 +64,7 @@ async function openFileRail({page, app}: Desktop, server: TestServer) {
 }
 
 async function addServer({page}: Desktop, server: TestServer, name: string, local: string, remote = '/') {
-  await page.getByRole('button', {name:'서버', exact:true}).click()
-  await page.getByRole('menuitem', {name:'서버 추가', exact:true}).click()
+  await page.locator('.fr-strip').getByRole('button', {name:'서버 추가', exact:true}).click()
   const dialog = page.getByRole('dialog', {name:'서버 추가'})
   for (const [label, value] of [
     ['서버 이름', name], ['호스트', server.host], ['포트', String(server.port)],
@@ -47,7 +85,7 @@ async function bounds(locator: Locator) {
 }
 
 test('registers an SFTP server, merges an upload, downloads a file and keeps the session across navigation', async ({desktop})=>{
-  const {page,app,profile}=desktop
+  const {page,profile}=desktop
   const local=join(profile,'local'), remote=join(profile,'remote')
   await mkdir(join(local,'dist','empty'),{recursive:true})
   await mkdir(join(remote,'dist'),{recursive:true})
@@ -57,6 +95,8 @@ test('registers an SFTP server, merges an upload, downloads a file and keeps the
   const server=await startFileRailServer(remote)
   try {
     await openFileRail(desktop, server)
+    const saved = page.getByRole('region', {name:'서버', exact:true})
+    await expect(saved.getByText('등록된 서버가 없습니다.')).toBeVisible()
     await addServer(desktop, server, 'Fixture SFTP', local)
     const dock=page.getByRole('navigation',{name:'WorkRail 도구'})
     const left=page.getByRole('region',{name:'내 컴퓨터',exact:true})
@@ -78,10 +118,7 @@ test('registers an SFTP server, merges an upload, downloads a file and keeps the
     await writeFile(copiedFile,'native clipboard file')
     await writeFile(join(copiedFolder,'nested.txt'),'native clipboard folder')
     await expect(right.getByRole('button',{name:'붙여넣기',exact:true})).toBeEnabled()
-    const uriList = [copiedFile,copiedFolder].map(file => pathToFileURL(file).href).join('\r\n') + '\r\n'
-    await app.evaluate(async ({clipboard,ClipboardItem},urls) => {
-      await clipboard.write([new ClipboardItem({'text/uri-list':urls})])
-    },uriList)
+    await copyNativeFiles(desktop, [copiedFile, copiedFolder])
     await right.getByRole('listbox').press('ControlOrMeta+v')
     await expect.poll(() => readFile(join(remote,'copied #1.txt'),'utf8').catch(() => null)).toBe('native clipboard file')
     await expect.poll(() => readFile(join(remote,'폴더','nested.txt'),'utf8').catch(() => null)).toBe('native clipboard folder')
@@ -89,6 +126,32 @@ test('registers an SFTP server, merges an upload, downloads a file and keeps the
     const profiles=await page.evaluate(()=>window.fileRail!.profiles())
     expect(profiles.map(v=>v.username)).toEqual([server.username])
     expect(JSON.stringify(profiles)).not.toContain(server.password)
+    await expect(right.getByRole('button',{name:'붙여넣기',exact:true})).toBeEnabled()
+    await page.getByRole('button', {name:'Fixture SFTP 탭 닫기'}).click()
+    const savedServer = saved.getByRole('listitem').filter({hasText:'Fixture SFTP'})
+    await expect(savedServer.getByText(server.host + ':' + server.port, {exact:true})).toBeVisible()
+    await savedServer.getByRole('button', {name:'연결'}).click()
+    const login = page.getByRole('dialog', {name:'서버 연결'})
+    const password = login.getByLabel('비밀번호')
+    await expect(password).toHaveValue('')
+    await expect(password).toHaveAccessibleDescription('Fixture SFTP ' + server.username + '@' + server.host + ':' + server.port)
+    await password.fill(server.password)
+    await login.getByRole('button', {name:'연결',exact:true}).click()
+    await right.getByRole('button', {name:'새 파일'}).click()
+    const create = page.getByRole('dialog', {name:'새 파일'})
+    const fileName = create.getByLabel('파일 이름')
+    await expect(fileName).toHaveAccessibleDescription('원격 폴더 /')
+    await fileName.fill('draft.txt')
+    await create.getByRole('button', {name:'파일 만들기'}).click()
+    await fileRow(right, 'draft.txt').click()
+    await right.getByRole('button', {name:'이름 변경'}).click()
+    const rename = page.getByRole('dialog', {name:'이름 변경'})
+    const newName = rename.getByLabel('새 이름')
+    await expect(newName).toHaveAccessibleDescription('원격 폴더 /draft.txt')
+    await newName.fill('published.txt')
+    await rename.getByRole('button', {name:'변경',exact:true}).click()
+    await expect(fileRow(right, 'published.txt')).toBeVisible()
+    expect((await stat(join(remote, 'published.txt'))).isFile()).toBe(true)
   } finally {await server.stop()}
 })
 
@@ -180,9 +243,11 @@ test('lays out compact server tabs, editable paths and independently resizable f
     await right.getByRole('button', {name:'상위 폴더'}).click()
     await expect(fileRow(right, 'README.md')).toBeVisible()
 
-    const picker = page.locator('.fr-strip').getByRole('button', {name:'서버', exact:true})
-    await expect(picker).toHaveText('서버')
-    await expect(picker.locator('svg').first()).toBeVisible()
+    const strip = page.locator('.fr-strip')
+    const picker = strip.getByRole('button', {name:'서버 선택', exact:true})
+    const add = strip.getByRole('button', {name:'서버 추가', exact:true})
+    await expect(add.locator('svg')).toBeVisible()
+    const originalAdd = await bounds(add)
     const tabs = page.getByRole('tablist', {name:'서버 탭'})
     const firstTab = tabs.getByRole('tab', {name:firstName, exact:true})
     const initialWidth = (await bounds(firstTab)).width
@@ -193,13 +258,16 @@ test('lays out compact server tabs, editable paths and independently resizable f
     expect((await bounds(firstTab)).width).toBe(initialWidth)
     const tabWidth = (await bounds(longTab)).width
     expect(tabWidth).toBeLessThan(230)
+    expect((await bounds(add)).x).toBe(originalAdd.x)
     await page.setViewportSize({width:860, height:680})
-    const menuButton = await bounds(picker)
-    const lastTab = await bounds(tabs.locator('.fr-tab').last())
-    expect(menuButton.x - lastTab.x - lastTab.width).toBeLessThan(14)
-    expect(menuButton.x).toBeGreaterThanOrEqual(lastTab.x + lastTab.width - 1)
-    expect(menuButton.y + menuButton.height / 2).toBeCloseTo(lastTab.y + lastTab.height / 2, 0)
+    const addButton = await bounds(add)
+    const stripBounds = await bounds(strip)
+    expect(addButton.y).toBeGreaterThanOrEqual(stripBounds.y)
+    expect(addButton.y + addButton.height).toBeLessThanOrEqual(stripBounds.y + stripBounds.height)
+    expect(stripBounds.x + stripBounds.width - addButton.x - addButton.width).toBeLessThan(8)
+    await expect(add).toBeInViewport({ratio:1})
     await firstTab.click()
+    expect((await bounds(add)).x).toBe(addButton.x)
 
     const file = fileRow(left, longFile)
     const name = file.locator('.fr-name span').first()
@@ -334,7 +402,7 @@ test('uploads operating-system files from the Home widget and confirms remote de
   const server = await startFileRailServer(remote)
   try {
     await page.setViewportSize({width:1440, height:1000})
-    const widget = page.getByRole('region', {name:'FileRail', exact:true})
+    const widget = page.getByRole('region', {name:'FileRail 서버', exact:true})
     await expect(widget.getByRole('combobox')).toBeDisabled()
     await openFileRail(desktop, server)
     await addServer(desktop, server, '배포 서버', profile)
@@ -349,21 +417,7 @@ test('uploads operating-system files from the Home widget and confirms remote de
 
     const localFile = join(profile, 'build-info.txt')
     await writeFile(localFile, 'Home upload')
-    const input = page.locator('input[data-test-drop]')
-    await page.evaluate(() => {
-      const input = document.createElement('input')
-      input.type = 'file'
-      input.hidden = true
-      input.dataset.testDrop = 'true'
-      document.body.appendChild(input)
-    })
-    await input.setInputFiles(localFile)
-    const drop = () => widget.getByRole('listbox').evaluate(list => {
-      const files = document.querySelector<HTMLInputElement>('input[data-test-drop]')!.files!
-      const dataTransfer = new DataTransfer()
-      dataTransfer.items.add(files[0])
-      list.dispatchEvent(new DragEvent('drop', {bubbles:true, cancelable:true, dataTransfer}))
-    })
+    const drop = await prepareNativeDrop(widget.getByRole('listbox'), localFile)
     await drop()
     const entry = widget.getByRole('option', {name:/build-info.txt/})
     await expect(entry).toBeVisible()
@@ -399,4 +453,129 @@ test('uploads operating-system files from the Home widget and confirms remote de
     await dock.getByRole('button', {name:'Home', exact:true}).click()
     await expect(widget.getByRole('option', {name:/manifest.json/})).toBeVisible()
   } finally {await server.stop()}
+})
+
+test('shows the filename, direction and written byte percentage while an SFTP transfer waits', async ({desktop}) => {
+  const {page, profile} = desktop
+  const local = join(profile, 'local')
+  const remote = join(profile, 'remote')
+  const size = 4 * 1024 * 1024
+  const upload = holdAfter(size / 4)
+  const download = holdAfter(size / 4)
+  await mkdir(local)
+  await mkdir(remote)
+  await writeFile(join(local, 'upload.bin'), Buffer.alloc(size, 0x55))
+  await writeFile(join(remote, 'upload.bin'), 'previous version')
+  await writeFile(join(remote, 'download.bin'), Buffer.alloc(size, 0x44))
+  const server = await startFileRailServer(remote, (request, offset) =>
+    (request === 'WRITE' ? upload : download).reply(offset))
+  try {
+    await openFileRail(desktop, server)
+    await addServer(desktop, server, '진행률 서버', local)
+    const left = page.getByRole('region', {name:'내 컴퓨터', exact:true})
+    const right = page.getByRole('region', {name:'진행률 서버', exact:true})
+    const footer = page.locator('.fr-status:visible')
+    const bar = footer.getByRole('progressbar', {name:'파일 전송 진행률', includeHidden:true})
+    for (const [name, direction, source, destination, gate] of [
+      ['upload.bin', '업로드', left, remote, upload],
+      ['download.bin', '다운로드', right, local, download],
+    ] as const) {
+      await fileRow(source, name).click()
+      await page.getByRole('button', {name:direction, exact:true}).click()
+      if (direction === '업로드') {
+        const conflict = page.getByRole('dialog', {name:'같은 이름의 항목이 있습니다.'})
+        await expect(conflict).toBeVisible()
+        await expect(bar).toHaveAttribute('aria-valuetext', '업로드 · upload.bin · 이름 충돌 · 선택 대기')
+        await expect(bar).not.toHaveAttribute('aria-valuenow', /.+/)
+        await conflict.getByRole('button', {name:'덮어쓰기', exact:true}).click()
+      }
+      await expect.poll(gate.isPaused).toBe(true)
+      await expect(bar).toHaveAttribute('aria-valuetext', new RegExp(direction + ' · ' + name + ' · [1-9]\\d?%'))
+      const stage = (await readdir(destination)).find(file => /^\.workrail-.+\.part$/u.test(file))
+      expect(stage).toBeDefined()
+      const written = (await stat(join(destination, stage!))).size
+      expect(written / size).toBeCloseTo(0.25, 1)
+      // ssh2 acknowledges complete write buffers, whereas a partially acknowledged
+      // buffer can already occupy space on the fixture's disk.
+      const diskPercent = Math.floor(100 * written / size)
+      await expect.poll(async () => Math.abs(Number(await bar.getAttribute('aria-valuenow')) - diskPercent)).toBeLessThanOrEqual(2)
+      gate.release()
+      await expect.poll(() => stat(join(destination, name)).then(file => file.size).catch(() => 0)).toBe(size)
+      await expect(bar).toHaveCount(0)
+      expect((await readFile(join(destination, name))).equals(await readFile(join(direction === '업로드' ? local : remote, name)))).toBe(true)
+    }
+  } finally {
+    upload.release()
+    download.release()
+    await server.stop()
+  }
+})
+
+test('finishes a Home clipboard batch and its conflict before disconnecting only the Home session', async ({desktop}) => {
+  const {page, profile} = desktop
+  const local = join(profile, 'local')
+  const remote = join(profile, 'remote')
+  const folder = join(remote, 'inbox')
+  await mkdir(local)
+  await mkdir(folder, {recursive:true})
+  const first = join(local, 'first.bin')
+  const collision = join(local, 'collision.txt')
+  const last = join(local, '마지막 #1.txt')
+  const rejected = join(local, 'after-disconnect.txt')
+  const payload = Buffer.alloc(2 * 1024 * 1024, 0x46)
+  await writeFile(first, payload)
+  await writeFile(collision, 'new version')
+  await writeFile(join(folder, 'collision.txt'), 'original version')
+  await writeFile(last, 'last file in the accepted batch')
+  await writeFile(rejected, 'new request after disconnect')
+  const upload = holdAfter(payload.length / 2)
+  const server = await startFileRailServer(remote, (request, offset) => request === 'WRITE' ? upload.reply(offset) : undefined)
+  try {
+    await openFileRail(desktop, server)
+    await addServer(desktop, server, '공유 서버', local)
+    const dock = page.getByRole('navigation', {name:'WorkRail 도구'})
+    const widget = page.getByRole('region', {name:'FileRail 서버', exact:true})
+    const select = widget.getByRole('combobox', {name:'등록된 서버 선택'})
+    await dock.getByRole('button', {name:'Home', exact:true}).click()
+    await select.selectOption({label:'공유 서버'})
+    const login = page.getByRole('dialog', {name:'서버 연결'})
+    await login.getByLabel('비밀번호').fill(server.password)
+    await login.getByRole('button', {name:'연결', exact:true}).click()
+    const list = fileList(widget)
+    await fileRow(widget, 'inbox').dblclick()
+    await expect(fileRow(widget, 'collision.txt')).toBeVisible()
+    await copyNativeFiles(desktop, [first, collision, last])
+    await list.press('ControlOrMeta+v')
+    await expect.poll(upload.isPaused).toBe(true)
+    const disconnect = widget.getByRole('button', {name:'연결 해제', exact:true})
+    await disconnect.click()
+    await expect(disconnect).toBeDisabled()
+    await expect(select).toBeDisabled()
+    await expect(widget.getByText('작업이 끝나면 연결을 해제합니다.')).toBeVisible()
+    await copyNativeFiles(desktop, [rejected])
+    await list.press('ControlOrMeta+v')
+    const drop = await prepareNativeDrop(list, rejected)
+    await drop()
+    await expect(stat(join(folder, 'after-disconnect.txt'))).rejects.toMatchObject({code:'ENOENT'})
+    upload.release()
+    const conflict = page.getByRole('dialog', {name:'같은 이름의 항목이 있습니다.'})
+    await expect(conflict).toContainText('/inbox/collision.txt')
+    await expect(stat(join(folder, '마지막 #1.txt'))).rejects.toMatchObject({code:'ENOENT'})
+    await conflict.getByRole('button', {name:'건너뛰기'}).click()
+    await expect(select).toBeEnabled()
+    await expect(select).toHaveValue('')
+    await expect(list).toHaveCount(0)
+    expect((await readFile(join(folder, 'first.bin'))).equals(payload)).toBe(true)
+    expect(await readFile(join(folder, 'collision.txt'), 'utf8')).toBe('original version')
+    expect(await readFile(join(folder, '마지막 #1.txt'), 'utf8')).toBe('last file in the accepted batch')
+    expect(await readdir(folder)).not.toContain('after-disconnect.txt')
+    await dock.getByRole('button', {name:'FileRail', exact:true}).click()
+    const mainRemote = page.getByRole('region', {name:'공유 서버', exact:true})
+    await fileRow(mainRemote, 'inbox').dblclick()
+    await expect(fileRow(mainRemote, '마지막 #1.txt')).toBeVisible()
+    await expect(page.locator('.fr-status:visible')).toContainText('SFTP 연결됨')
+  } finally {
+    upload.release()
+    await server.stop()
+  }
 })

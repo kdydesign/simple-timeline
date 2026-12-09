@@ -1,9 +1,12 @@
+import homeFile from './filerail-home'
 import fileDrop from './filerail-drop'
+import fileDialogs from './filerail-dialogs'
 // FileRail explorer messages in English, Japanese and Simplified Chinese.
 export default {
   "서버를 선택하면 폴더와 파일을 표시합니다.": ["Select a server to browse its folders and files.", "サーバーを選択してフォルダーとファイルを表示します。", "选择服务器以浏览其文件夹和文件。"],
-  "FileRail의 서버 메뉴에서 서버를 추가하세요.": ["Add a server from the Server menu in FileRail.", "FileRail のサーバーメニューからサーバーを追加してください。", "请在 FileRail 的服务器菜单中添加服务器。"],
   ...fileDrop,
+  ...homeFile,
+  ...fileDialogs,
   "SFTP 연결됨": ["SFTP connected", "SFTP 接続済み", "SFTP 已连接"],
   "SFTP 연결이 끊어졌습니다.": ["The SFTP connection was closed.", "SFTP 接続が切断されました。", "SFTP 连接已断开。"],
   "{0} 탭 닫기": ["Close {0} tab", "{0} タブを閉じる", "关闭 {0} 标签页"],

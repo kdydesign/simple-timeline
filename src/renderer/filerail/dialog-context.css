@@ -1,0 +1,11 @@
+.fr-dialog-target {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fr-dialog-target svg { align-self: center; flex: none; width: 15px; height: 15px; }
+.fr-dialog-target span, .fr-dialog-target code { min-width: 0; overflow-wrap: anywhere; }

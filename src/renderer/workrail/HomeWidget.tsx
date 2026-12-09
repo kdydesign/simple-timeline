@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { ToolIcon } from './ToolIcon'
 
 const widgets = {
-  filerail: {title: "FileRail", menu: "FileRail"},
+  filerail: {get title() { return tr("FileRail 서버") }, menu: "FileRail"},
   planrail: {get title() { return tr("PlanRail 상태") }, menu: 'PlanRail'},
   node: {get title() { return tr("Node 작업") }, menu: 'NodeRail'},
   postrail: {get title() { return tr("PostRail 즐겨찾기") }, menu: 'PostRail'},

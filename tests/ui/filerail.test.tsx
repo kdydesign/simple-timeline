@@ -8,13 +8,13 @@ HTMLDialogElement.prototype.close ??= function () { this.open = false }
 afterEach(() => vi.unstubAllGlobals())
 
 function openServerMenu() {
-  fireEvent.keyDown(screen.getByRole('button',{name:'서버'}), {key:'ArrowDown'})
+  fireEvent.keyDown(screen.getByRole('button',{name:'서버 선택'}), {key:'ArrowDown'})
 }
 
-function setup(missingStart = false, missingMetadata = false) {
-  const profile = {id:'qa', name:'QA', host:'qa.test', port:22, username:'user', localStart:'/qa-local', remoteStart:'/qa-remote'}
+function setup(missingStart = false, missingMetadata = false, emptyProfiles = false, host = 'qa.test') {
+  const profile = {id:'qa', name:'QA', host, port:22, username:'user', localStart:'/qa-local', remoteStart:'/qa-remote'}
   const api = {
-    profiles: vi.fn(async () => [profile]),
+    profiles: vi.fn(async () => emptyProfiles ? [] : [profile]),
     saveProfile: vi.fn(async (input: FileRailProfileInput) => ({...input, id:'new'})),
     updateProfile: vi.fn(async (id:string, input:FileRailProfileInput) => ({...input, id})),
     connect: vi.fn(async (_tabId:string, _profileId:string, _password:string) => {}), disconnect: vi.fn(async () => {}),
@@ -30,6 +30,7 @@ function setup(missingStart = false, missingMetadata = false) {
     transfer: vi.fn(async () => {}), copy: vi.fn(async () => {}), paste: vi.fn(async () => {}), create: vi.fn(async () => {}),
     rename: vi.fn(async () => {}), remove: vi.fn(async () => {}),
     dropFiles: vi.fn(async () => {}),
+    onTransferProgress: vi.fn(() => () => {}),
     onDisconnected: vi.fn((_listen: (id:string) => void) => () => {}), onConflictClosed: vi.fn(() => () => {}),
     onConflict: vi.fn((_listen: (value: FileRailConflict) => void) => () => {}), resolveConflict: vi.fn(async () => {})
   } satisfies FileRailApi
@@ -39,8 +40,8 @@ function setup(missingStart = false, missingMetadata = false) {
 }
 it('saves only profile fields and uses the supplied password for this connection', async () => {
   const api = setup()
-  openServerMenu()
-  fireEvent.click(await screen.findByRole('menuitem',{name:'서버 추가'}))
+  await screen.findByText('qa.test:22')
+  fireEvent.click(screen.getByRole('button',{name:'서버 추가'}))
   const dialog = within(screen.getByRole('dialog'))
   expect(dialog.getByLabelText('포트')).toHaveValue(22)
   expect(dialog.getByText('시작 폴더 지정').closest('details')).not.toHaveAttribute('open')
@@ -55,8 +56,27 @@ it('saves only profile fields and uses the supplied password for this connection
   fireEvent.click(await left.findByRole('option',{name:/notes.txt/}))
   fireEvent.click(screen.getByRole('button',{name:'업로드'}))
   await waitFor(() => expect(api.transfer).toHaveBeenCalledWith({side:'local',path:'/local'},['notes.txt'],
-    {side:'remote',tabId:expect.any(String),path:'/remote'}))
+    {side:'remote',tabId:expect.any(String),path:'/remote'},expect.any(String)))
   expect(api.copy).not.toHaveBeenCalled()
+})
+it('opens registration from the empty server pane and lists the saved server without connecting', async () => {
+  const api = setup(false, false, true)
+  const right = within(screen.getByRole('region',{name:'서버'}))
+  expect(await right.findByText('등록된 서버가 없습니다.')).toBeVisible()
+  expect(screen.getAllByRole('button',{name:'서버 추가'})).toHaveLength(2)
+  const add = right.getByRole('button',{name:'서버 추가'})
+  add.focus()
+  fireEvent.click(add)
+  const dialog = within(screen.getByRole('dialog',{name:'서버 추가'}))
+  for (const [field, value] of Object.entries({'서버 이름':'New','호스트':'::1','사용자 이름':'operator'})) {
+    fireEvent.change(dialog.getByLabelText(field,{exact:true}), {target:{value}})
+  }
+  fireEvent.click(dialog.getByRole('button',{name:'저장'}))
+  expect(await right.findByText('[::1]:22')).toBeVisible()
+  expect(right.getByText('New')).toBeVisible()
+  expect(right.getByRole('button',{name:'연결'})).toHaveFocus()
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(api.connect).not.toHaveBeenCalled()
 })
 it('copies the selected local file using the keyboard and confirms its full path before deletion', async () => {
   const api = setup()
@@ -82,22 +102,30 @@ it('targets the right-clicked row and offers paste on empty list space', async (
   fireEvent.contextMenu(screen.getByRole('listbox'))
   expect(screen.queryByRole('menuitem',{name:'삭제'})).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('menuitem',{name:'붙여넣기'}))
-  await waitFor(() => expect(api.paste).toHaveBeenCalledWith({side:'local',path:'/local'}))
+  await waitFor(() => expect(api.paste).toHaveBeenCalledWith({side:'local',path:'/local'},'local'))
 })
 
 it('keeps the failed tab available and asks for a fresh password before reconnecting', async () => {
-  const api = setup()
+  const api = setup(false, false, false, '2001:db8::2')
   api.connect.mockRejectedValueOnce(new Error('SFTP offline'))
+  const right = within(screen.getByRole('region',{name:'서버'}))
+  const row = within(await right.findByRole('listitem'))
+  expect(row.getByText('QA')).toBeVisible()
+  expect(row.getByText('[2001:db8::2]:22')).toBeVisible()
   openServerMenu()
-  fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
+  expect(await screen.findByRole('menuitem',{name:/QA.*user@\[2001:db8::2\]:22/})).toBeVisible()
+  fireEvent.keyDown(screen.getByRole('menu'),{key:'Escape'})
+  fireEvent.click(row.getByRole('button',{name:'연결'}))
   function login(password:string) {
     const dialog = within(screen.getByRole('dialog',{name:'서버 연결'}))
+    expect(dialog.getByLabelText('비밀번호')).toHaveAccessibleDescription('QA user@[2001:db8::2]:22')
     expect(dialog.getByLabelText('비밀번호')).toHaveValue('')
     fireEvent.change(dialog.getByLabelText('비밀번호'),{target:{value:password}})
     fireEvent.click(dialog.getByRole('button',{name:'연결'}))
   }
   login('first')
   expect(await screen.findByText('SFTP offline')).toBeVisible()
+  expect(screen.getByText('user@[2001:db8::2]:22')).toBeVisible()
   fireEvent.click(screen.getByRole('button',{name:'다시 연결'}))
   login('second')
   await screen.findByText('SFTP 연결됨 · QA')
@@ -138,7 +166,7 @@ it('waits for the new destination listing before enabling an upload', async () =
   openServerMenu()
   fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
   fireEvent.change(screen.getByLabelText('비밀번호'),{target:{value:'password'}})
-  fireEvent.click(screen.getByRole('button',{name:'연결'}))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'연결'}))
   await screen.findByText('SFTP 연결됨 · QA')
   const right = within(screen.getByRole('region',{name:'QA'}))
   const folder = await right.findByRole('option',{name:/docs/})
@@ -153,7 +181,7 @@ it('waits for the new destination listing before enabling an upload', async () =
   await waitFor(() => expect(screen.getByRole('button',{name:'업로드'})).toBeEnabled())
   fireEvent.click(screen.getByRole('button',{name:'업로드'}))
   await waitFor(() => expect(api.transfer).toHaveBeenCalledWith(expect.anything(),['notes.txt'],
-    {side:'remote',path:'/remote/docs',tabId:expect.any(String)}))
+    {side:'remote',path:'/remote/docs',tabId:expect.any(String)},expect.any(String)))
 })
 
 function dragData() {
@@ -170,7 +198,7 @@ async function connectedPanes() {
   openServerMenu()
   fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
   fireEvent.change(screen.getByLabelText('비밀번호'),{target:{value:'session-password'}})
-  fireEvent.click(screen.getByRole('button',{name:'연결'}))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'연결'}))
   const local = within(await screen.findByRole('region',{name:'내 컴퓨터'}))
   const remote = within(await screen.findByRole('region',{name:'QA'}))
   await remote.findByRole('option',{name:/notes.txt/})
@@ -193,7 +221,7 @@ it('pins the dragged selection and the folder under the drop until upload is con
   expect(api.transfer).not.toHaveBeenCalled()
   fireEvent.click(dialog.getByRole('button',{name:'업로드'}))
   await waitFor(() => expect(api.transfer).toHaveBeenCalledExactlyOnceWith({side:'local',path:'/local'},['docs','notes.txt'],
-    {side:'remote',tabId:expect.any(String),path:'/remote/docs'}))
+    {side:'remote',tabId:expect.any(String),path:'/remote/docs'},expect.any(String)))
   expect(api.copy).not.toHaveBeenCalled()
 })
 
@@ -213,7 +241,7 @@ it('uses the current folder on a blank-space download and dismisses a canceled d
   expect(api.transfer).not.toHaveBeenCalled()
   fireEvent.click(download().getByRole('button',{name:'다운로드'}))
   await waitFor(() => expect(api.transfer).toHaveBeenCalledExactlyOnceWith(
-    {side:'remote',tabId:expect.any(String),path:'/remote'},['notes.txt'],{side:'local',path:'/local'}))
+    {side:'remote',tabId:expect.any(String),path:'/remote'},['notes.txt'],{side:'local',path:'/local'},expect.any(String)))
 })
 
 it('ignores OS payloads, same-side drops and stale transfers after dragend', async () => {
@@ -240,7 +268,7 @@ it('edits saved connection settings without interrupting the open tab and uses t
   openServerMenu()
   fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
   fireEvent.change(screen.getByLabelText('비밀번호'),{target:{value:'first'}})
-  fireEvent.click(screen.getByRole('button',{name:'연결'}))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'연결'}))
   await screen.findByText('SFTP 연결됨 · QA')
   expect(screen.getByRole('tab',{name:'QA'})).toHaveFocus()
   openServerMenu()
@@ -267,7 +295,7 @@ it('edits saved connection settings without interrupting the open tab and uses t
   act(() => api.onDisconnected.mock.calls[0][0](id))
   fireEvent.click(screen.getByRole('button',{name:'다시 연결'}))
   const login = within(screen.getByRole('dialog',{name:'서버 연결'}))
-  expect(login.getByText('Staging · operator@stage.test:2222')).toBeVisible()
+  expect(login.getByLabelText('비밀번호')).toHaveAccessibleDescription('Staging operator@stage.test:2222')
   expect(login.getByLabelText('비밀번호')).toHaveValue('')
   fireEvent.change(login.getByLabelText('비밀번호'),{target:{value:'second'}})
   fireEvent.click(login.getByRole('button',{name:'연결'}))

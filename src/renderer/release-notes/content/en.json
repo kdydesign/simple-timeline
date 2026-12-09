@@ -6,11 +6,12 @@
         "Hide tools or change their order in the top menu from General settings. Home remains visible."
       ],
       "filerail": [
-        "Connect to multiple SFTP servers in a dual-pane explorer to upload and download files and merge folders.",
-        "Edit saved servers, enter folder paths and drag files between panes to confirm a transfer."
+        "Connect to a saved SFTP server on the right of the initial view or add a server at the top right. Icons distinguish file types and folders. Connection, creation and rename dialogs show the target first.",
+        "Upload and download between panes and merge folders with matching names. The footer shows the direction and progress of the current file or a pending name conflict.",
+        "Edit saved profiles under Select server or enter a folder path in the address bar. Drag files between panes to confirm a transfer."
       ],
       "home": [
-        "Select an SFTP server on Home to browse remote files and upload by dragging from File Explorer."
+        "Drop files on the FileRail server widget or paste in its remote tree or list. Disconnect closes only the widget’s connection. During a transfer, it waits for the current batch, including conflict decisions."
       ]
     }
   },

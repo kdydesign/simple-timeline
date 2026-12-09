@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rename, rm, symlink, write
 import { tmpdir } from 'node:os'
 import { basename, join, win32 } from 'node:path'
 import { Readable } from 'node:stream'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyEntries, localTransferFileSystem as local, validateTransferName, type TransferDecision } from '../../src/main/filerail/transfer'
 
 let root: string, src: string, dst: string
@@ -39,7 +39,9 @@ it('merges trees, preserves destination-only and empty directories, and resolves
 it('keeps existing file bytes and removes partial staging files on source failure', async () => {
   const file = join(src, 'data'); await writeFile(file, 'source'); await writeFile(join(dst, 'data'), 'original')
   const failing = {...local, read: () => Readable.from((async function* () { yield 'partial'; throw Error('disconnected') })())}
-  await expect(copyEntries(failing, [file], local, dst, async () => ({ action: 'overwrite' }))).rejects.toThrow('disconnected')
+  const progress = vi.fn()
+  await expect(copyEntries(failing, [file], local, dst, async () => ({ action: 'overwrite' }), undefined, progress)).rejects.toThrow('disconnected')
+  expect(progress).not.toHaveBeenCalledWith(expect.objectContaining({phase:'completed'}))
   expect(await readFile(join(dst, 'data'), 'utf8')).toBe('original')
   expect(await readdir(dst)).toEqual(['data'])
 })
@@ -49,7 +51,11 @@ it('detects a file that appears during streaming and requests a conflict decisio
   const competing = {...local, read: () => Readable.from((async function* () {
     await writeFile(join(dst, 'report'), 'other copy'); yield 'source'
   })())}
-  await copyEntries(competing, [file], local, dst, async () => ({action:'skip'}))
+  const progress = vi.fn()
+  await copyEntries(competing, [file], local, dst, async () => ({action:'skip'}), undefined, progress)
+  expect(progress).toHaveBeenCalledWith({phase:'waiting', name:'report', transferredBytes:6, totalBytes:6})
+  expect(progress).not.toHaveBeenCalledWith(expect.objectContaining({phase:'completed'}))
+  expect(progress).toHaveBeenLastCalledWith(expect.objectContaining({phase:'preparing'}))
   expect(await readFile(join(dst,'report'),'utf8')).toBe('other copy')
   expect(await readdir(dst)).toEqual(['report'])
 })
@@ -85,13 +91,13 @@ it('can keep a second copy beside the source and cancel a batch between entries'
 it('stops if a merged directory is redirected before copying its children', async () => {
   const original = join(dst, 'src'), outside = join(root, 'outside')
   await mkdir(original); await mkdir(outside); await writeFile(join(src,'report'), 'data')
-  const racing = {...local, async kind(file: string) {
-    const kind = await local.kind(file)
+  const racing = {...local, async stat(file: string) {
+    const stat = await local.stat(file)
     if (file === original) {
       await rename(original, join(dst, 'previous'))
       await symlink(outside, original, 'junction')
     }
-    return kind
+    return stat
   }}
   await expect(copyEntries(local, [src], racing, dst, unexpected)).rejects.toThrow('폴더 경로')
   expect(await readdir(outside)).toEqual([])
@@ -104,4 +110,32 @@ it('copies a finite snapshot when a network mount and a server tab expose the sa
   await copyEntries(alias, [src], local, nested, unexpected)
   expect(await readFile(join(nested, 'src', 'note'), 'utf8')).toBe('hello')
   expect(await readdir(join(nested, 'src', 'nested'))).toEqual([])
+})
+
+it('reports acknowledged bytes while streaming and resets them for the next file', async () => {
+  const first = join(src, 'first'), empty = join(src, 'empty')
+  await writeFile(first, '한ab')
+  await writeFile(empty, '')
+  let resume!: () => void
+  const paused = new Promise<void>(resolve => { resume = resolve })
+  const source = {...local, read(file: string) {
+    if (file !== first) return local.read(file)
+    return Readable.from((async function* () {
+      yield Buffer.from('한')
+      await paused
+      yield Buffer.from('ab')
+    })())
+  }}
+  const progress = vi.fn()
+  const copying = copyEntries(source, [first, empty], local, dst, unexpected, undefined, progress)
+  try {
+    await vi.waitFor(() => expect(progress).toHaveBeenCalledWith({
+      phase:'transferring', name:'first', transferredBytes:3, totalBytes:5,
+    }))
+  } finally {
+    resume()
+    await copying
+  }
+  expect(progress).toHaveBeenCalledWith({phase:'completed', name:'first', transferredBytes:5, totalBytes:5})
+  expect(progress).toHaveBeenLastCalledWith({phase:'completed', name:'empty', transferredBytes:0, totalBytes:0})
 })
