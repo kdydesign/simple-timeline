@@ -39,27 +39,48 @@
 
 ## Windows にインストールする
 
-1. [Windows 11 x64 用 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe) をダウンロードします。
+1. [Windows 11 x64 用 WorkRail 2.0.1](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe) をダウンロードします。
 2. インストーラー（.exe）を実行します。現在の Windows ユーザーのみにインストールされます。署名されていないため、発行元を確認できないという警告が表示される場合があります。
 
 <a id="install-mac"></a>
 
 ## Mac にインストールする
 
-1. macOS 13 Ventura 以降を搭載した Apple Silicon Mac で [Mac 用 WorkRail 1.9.0 開発ビルド](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg)をダウンロードします。
-2. ディスクイメージ（.dmg）を開き、WorkRail を「アプリケーション」フォルダにドラッグして、そこから起動します。このビルドは Apple の公証を受けていないため、Mac のセキュリティ設定によっては起動できない場合があります。
+1. macOS 13 Ventura 以降を搭載した Apple Silicon Mac で [Mac 用 WorkRail 2.0.1 開発ビルド](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg)をダウンロードします。
+2. ディスクイメージ（.dmg）を開き、WorkRail を「アプリケーション」フォルダにドラッグして起動します。
 
-## ワークスペースを設定する
+この Mac 版は Apple の公証を受けていません。初回起動時に、悪意のあるソフトウェアが含まれていないことを確認できないと表示される場合があります。WorkRail の公式リリースから入手し、信頼できるファイルであることを確認したら、一度起動を試した後で「システム設定」→「プライバシーとセキュリティ」→「このまま開く」を選択してください。[Apple の案内](https://support.apple.com/ja-jp/102445)
 
-**共通設定 → 言語 → 表示言語** で、日本語、英語、韓国語、中国語（簡体字）から選べます。
+## ローカルでのテストとビルド
 
-**共通設定 → メニュー** で使うツールを選び、ドラッグまたは上下のボタンで並べ替えて適用します。設定はこの端末に保存され、Home は常に左端に表示されます。
+ソースから WorkRail を起動するには、Git と **Node.js 24.22.1** をインストールし、次のコマンドを実行します。
 
-**FileRail** でサーバーを追加し、ホスト、ポート（通常は 22）、ユーザー名、パスワードを入力して保存・接続します。左側でファイルをコピーして右側に貼り付けるとアップロード、逆方向ならダウンロードできます。
+```sh
+git clone https://github.com/kdydesign/work-rail.git
+cd work-rail
+npm ci
+npm run dev
+```
 
-まず **PlanRail** でプロジェクトを作成し、最初の予定を追加しましょう。**Home** で今日の予定を確認できます。
+開発モードでは、このコンピュータに保存された WorkRail のデータを使用します。自動テストは一時プロファイルで実行されます。
 
-チームの予定に参加するには、**PlanRail** の下部にある **共有設定 → メンバーとして接続** を開きます。ホストのアドレスを入力し、両方の PC に表示されたフィンガープリントが一致することを確認して、ホストに接続の承認を依頼してください。アプリの更新を受け取る配布元は **共通設定 → 更新の配布** で指定します。[チームへの接続手順（韓国語）](docs/release/user-guide.md#사내-lan-공유-060) · [チームでの更新手順（韓国語）](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
+| 操作 | コマンド |
+| --- | --- |
+| 単体テストを実行 | `npm run test:unit` |
+| ビルドと Electron テストを含むアプリ全体の検証 | `npm run verify:app` |
+| アプリをビルド | `npm run build` |
+| Windows で x64 インストーラーを作成 | `npm run dist:win` |
+| Apple Silicon Mac で開発用 DMG を作成 | `npm run dist:mac:dev` |
+
+## リリースノート
+
+[GitHub で WorkRail のリリースノートを読む](https://github.com/kdydesign/work-rail/releases)
+
+## ヘルプの使い方
+
+**F1** キーを押すか、タイトルバーの **?** をクリックすると、現在のメニューのオフラインヘルプが開きます。上部のメニューを選び、左の目次から項目を開いてください。アプリの設定やトレイの使い方は「共通」にあります。
+
+どのメニューを選べばよいか分からないときは、`SFTP` などのキーワードでヘルプ全体を検索できます。本文の画像はクリックで拡大し、**Esc** キーで元に戻せます。
 
 <a id="archify"></a>
 

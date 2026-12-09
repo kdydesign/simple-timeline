@@ -39,27 +39,48 @@
 
 ## 在 Windows 上安装
 
-1. 下载 [Windows 11 x64 版 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe)。
+1. 下载 [Windows 11 x64 版 WorkRail 2.0.1](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe)。
 2. 运行安装程序（.exe）。WorkRail 会安装到当前 Windows 用户账户。由于安装程序未签名，Windows 可能会提示无法验证发布者。
 
 <a id="install-mac"></a>
 
 ## 在 Mac 上安装
 
-1. 在运行 macOS 13 Ventura 或更高版本的 Apple 芯片 Mac 上下载 [Mac 版 WorkRail 1.9.0 开发构建](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg)。
-2. 打开磁盘映像（.dmg），将 WorkRail 拖入“应用程序”文件夹，然后从该文件夹启动。此构建尚未通过 Apple 公证，Mac 的安全设置可能会阻止其运行。
+1. 在运行 macOS 13 Ventura 或更高版本的 Apple 芯片 Mac 上下载 [Mac 版 WorkRail 2.0.1 开发构建](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg)。
+2. 打开磁盘映像（.dmg），将 WorkRail 拖入“应用程序”文件夹，然后从该文件夹启动。
 
-## 设置工作区
+此 Mac 版本尚未通过 Apple 公证。首次打开时，macOS 可能会提示无法检查 WorkRail 是否含有恶意软件。如果确认 DMG 来自 WorkRail 官方发布页且值得信任，请先尝试打开一次，然后前往**系统设置 → 隐私与安全性 → 仍要打开**。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 
-在 **通用设置 → 语言 → 显示语言** 中，可以选择简体中文、英语、日语或韩语。
+## 本地测试与构建
 
-在**通用设置 → 菜单**中选择要显示的工具。拖动手柄或使用上下按钮调整顺序，然后应用到本机。Home 始终显示在最左侧。
+要从源码运行 WorkRail，请先安装 Git 和 **Node.js 24.22.1**，然后执行以下命令。
 
-在 **FileRail** 中添加服务器，输入主机地址、端口（通常为 22）、用户名和密码，然后保存并连接。从左侧复制文件并粘贴到右侧即可上传，反向操作即可下载。
+```sh
+git clone https://github.com/kdydesign/work-rail.git
+cd work-rail
+npm ci
+npm run dev
+```
 
-先在 **PlanRail** 中创建项目并添加第一条日程，再打开 **Home** 查看今天的安排。
+开发模式会使用本机的 WorkRail 数据。自动测试使用临时配置，不会改动你的日常工作数据。
 
-要加入团队日程，请在 **PlanRail** 底部打开 **共享设置 → 以成员身份连接**。输入主机地址，核对两台电脑上显示的指纹，然后请主机用户批准连接。要指定团队获取应用更新的来源，请打开 **通用设置 → 更新分发**。[加入团队（韩文）](docs/release/user-guide.md#사내-lan-공유-060) · [团队更新指南（韩文）](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
+| 操作 | 命令 |
+| --- | --- |
+| 运行单元测试 | `npm run test:unit` |
+| 验证整个应用，包括构建和 Electron 测试 | `npm run verify:app` |
+| 构建应用 | `npm run build` |
+| 在 Windows 上生成 x64 安装程序 | `npm run dist:win` |
+| 在 Apple 芯片 Mac 上生成开发版 DMG | `npm run dist:mac:dev` |
+
+## 发布说明
+
+[在 GitHub 上查看 WorkRail 发布说明](https://github.com/kdydesign/work-rail/releases)
+
+## 如何使用帮助
+
+按 **F1** 或点击标题栏中的**问号（?）**，即可打开当前菜单的离线帮助。在顶部选择菜单，再从左侧目录选择主题。应用设置和系统托盘的用法可在“通用”中找到。
+
+如果不确定该选哪个菜单，可以输入 `SFTP` 等关键词搜索所有帮助主题。点击正文中的截图可将其放大，按 **Esc** 返回正文。
 
 <a id="archify"></a>
 

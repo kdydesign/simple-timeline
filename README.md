@@ -39,27 +39,48 @@ On release day, check what is due, switch to the project's Node.js version, send
 
 ## Install on Windows
 
-1. Download [WorkRail 1.9.0 for Windows 11 x64](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe).
+1. Download [WorkRail 2.0.1 for Windows 11 x64](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe).
 2. Run the installer (.exe). It installs WorkRail for your Windows account. Windows may show an unknown-publisher warning for this unsigned installer.
 
 <a id="install-mac"></a>
 
 ## Install on Mac
 
-1. On an Apple Silicon Mac running macOS 13 Ventura or later, download the [WorkRail 1.9.0 Mac development build](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg).
-2. Open the disk image (.dmg) and drag WorkRail into Applications. Open it from there. This build has not been notarized by Apple, so your Mac’s security settings may prevent it from opening.
+1. On an Apple Silicon Mac running macOS 13 Ventura or later, download the [WorkRail 2.0.1 Mac development build](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg).
+2. Open the disk image (.dmg), drag WorkRail into **Applications**, then launch it from there.
 
-## Set up your workspace
+This Mac build has not been notarized by Apple. On first launch, macOS may say it cannot check WorkRail for malicious software. If you downloaded the DMG from the official WorkRail release and trust it, try opening the app once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple’s guide to opening trusted apps](https://support.apple.com/en-us/102445)
 
-Choose your display language under **General settings → Language → Display language**. WorkRail supports English, Korean, Japanese and Simplified Chinese.
+## Local testing and builds
 
-Under **General settings → Menus**, choose which tools appear and arrange them with the arrow buttons or by dragging. Apply the changes to this device. Home stays first.
+To run WorkRail from source, install Git and Node.js **24.22.1**, then run the following commands.
 
-In **FileRail**, add a server with its host, port (usually 22) and username. Enter your password and choose **Save and connect**. Copy a file from the left pane and paste it on the right to upload. Copy in the other direction to download.
+```sh
+git clone https://github.com/kdydesign/work-rail.git
+cd work-rail
+npm ci
+npm run dev
+```
 
-Start with one project in **PlanRail**. Add its first schedule, then open **Home** to see what’s due today.
+Development mode uses your local WorkRail data. The automated tests use temporary profiles.
 
-To join your team’s schedule, open **Sharing settings → Connect as member** at the bottom of **PlanRail**. Enter the host address, compare the fingerprints on both PCs and ask the host to approve your connection. To choose where your team gets app updates, open **General settings → Update distribution**. [Join a team (Korean)](docs/release/user-guide.md#사내-lan-공유-060) · [Team updates (Korean)](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
+| Task | Command |
+| --- | --- |
+| Run unit tests | `npm run test:unit` |
+| Check the whole app, including the build and Electron tests | `npm run verify:app` |
+| Build the app | `npm run build` |
+| Create a Windows x64 installer on Windows | `npm run dist:win` |
+| Create a development DMG on an Apple Silicon Mac | `npm run dist:mac:dev` |
+
+## Release notes
+
+[Read the WorkRail release notes on GitHub.](https://github.com/kdydesign/work-rail/releases)
+
+## Using Help
+
+Press **F1** or click the **?** in the title bar to open offline help for the current menu. Choose a menu at the top and a topic on the left. Use **General** for app settings and tray behavior.
+
+Search for a term such as `SFTP` to find topics across all menus. Click a screenshot to enlarge it and press **Esc** to return to the article.
 
 <a id="archify"></a>
 

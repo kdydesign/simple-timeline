@@ -39,27 +39,48 @@
 
 ## Windows에 설치하기
 
-1. [Windows 11 x64용 WorkRail 1.9.0](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-win-x64-240946fc3bcf5176b8b86f3b92e48b64137b85e5.exe)을 받으세요.
+1. [Windows 11 x64용 WorkRail 2.0.1](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe)을 받으세요.
 2. 설치 파일(.exe)을 실행하세요. 현재 Windows 계정에 설치됩니다. 서명되지 않은 설치 파일이라 Windows에 게시자를 확인할 수 없다는 안내가 표시될 수 있습니다.
 
 <a id="install-mac"></a>
 
 ## Mac에 설치하기
 
-1. macOS 13 Ventura 이상을 사용하는 Apple Silicon Mac에서 [Mac용 WorkRail 1.9.0 개발 빌드](https://github.com/kdydesign/work-rail/releases/download/v1.9.0/WorkRail-1.9.0-mac-arm64-240946fc3bcf5176b8b86f3b92e48b64137b85e5-development.dmg)를 받으세요.
-2. 디스크 이미지(.dmg)를 여세요. WorkRail을 응용 프로그램 폴더로 옮긴 뒤 그곳에서 실행하세요. Apple 공증을 받지 않은 빌드이므로 Mac 보안 설정에 따라 실행이 제한될 수 있습니다.
+1. macOS 13 Ventura 이상을 사용하는 Apple Silicon Mac에서 [Mac용 WorkRail 2.0.1 개발 빌드](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg)를 받으세요.
+2. 디스크 이미지(.dmg)를 열고 WorkRail을 **응용 프로그램** 폴더로 드래그한 뒤 실행하세요.
 
-## 내 작업 공간 설정하기
+이 Mac 빌드는 Apple 공증을 받지 않아 처음 실행할 때 macOS가 악성 소프트웨어 유무를 확인할 수 없다는 메시지를 표시할 수 있습니다. 공식 WorkRail 릴리즈에서 받은 파일이고 신뢰한다면, 앱 실행을 한 번 시도한 뒤 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 선택하세요. [Apple의 앱 실행 안내](https://support.apple.com/ko-kr/102445)
 
-**공통 설정 → 언어 → 표시 언어**에서 한국어, 영어, 일본어, 중국어 간체 중 원하는 언어를 선택하세요.
+## 로컬 테스트 및 빌드 방법
 
-**공통 설정 → 메뉴**에서 사용할 도구를 고르세요. 손잡이를 끌거나 위·아래 버튼으로 순서를 바꾸고 **적용**을 누르면 이 기기에 저장됩니다. Home은 맨 왼쪽에 표시됩니다.
+WorkRail을 소스에서 직접 실행하려면 Git과 **Node.js 24.22.1**을 설치한 뒤 다음 명령을 실행하세요.
 
-**FileRail**에서 서버를 추가하고 호스트, 포트(보통 22), 사용자 이름과 비밀번호를 입력한 뒤 **저장 후 연결**을 누르세요. 왼쪽에서 파일을 복사해 오른쪽에 붙여넣으면 업로드되고, 반대로 하면 다운로드됩니다.
+```sh
+git clone https://github.com/kdydesign/work-rail.git
+cd work-rail
+npm ci
+npm run dev
+```
 
-**PlanRail**에서 프로젝트를 만들고 첫 일정을 추가해 보세요. **Home**에서 오늘 진행할 일정을 확인할 수 있습니다.
+개발 모드에서는 이 PC의 WorkRail 데이터를 사용합니다. 자동 테스트는 임시 프로필에서 실행됩니다.
 
-팀 일정에 참여하려면 **PlanRail** 하단에서 **공유 설정 → 멤버로 연결**을 여세요. 호스트 주소를 입력하고 두 PC에 표시된 지문이 같은지 확인한 뒤 호스트에게 연결 승인을 요청하세요. 팀에서 앱 업데이트를 받을 배포 PC는 **공통 설정 → 업데이트 배포**에서 지정합니다. [팀 연결 절차](docs/release/user-guide.md#사내-lan-공유-060) · [팀 업데이트 안내](docs/release/user-guide.md#팀의-배포-pc에서-workrail-업데이트-받기)
+| 하고 싶은 일 | 명령 |
+| --- | --- |
+| 단위 테스트 실행 | `npm run test:unit` |
+| 빌드와 Electron 실행 테스트를 포함한 앱 전체 검증 | `npm run verify:app` |
+| 앱 빌드 | `npm run build` |
+| Windows에서 x64 설치 파일 생성 | `npm run dist:win` |
+| Apple Silicon Mac에서 개발용 DMG 생성 | `npm run dist:mac:dev` |
+
+## 릴리즈 노트
+
+[GitHub에서 WorkRail 릴리즈 노트 보기](https://github.com/kdydesign/work-rail/releases)
+
+## 도움말 사용 방법
+
+사용 중인 화면에서 **F1**을 누르거나 제목 표시줄의 **물음표(?)**를 클릭하면 현재 메뉴의 오프라인 도움말이 열립니다. 상단에서 메뉴를 고르고 왼쪽 목차에서 기능을 선택하세요. 앱 설정과 트레이 사용법은 **공통**에 있습니다.
+
+어느 메뉴에 있는지 모를 때는 `시작 폴더`처럼 궁금한 내용을 검색하세요. 모든 메뉴의 도움말에서 찾을 수 있습니다. 본문 스크린샷을 클릭하면 확대되고 **Esc**를 누르면 글로 돌아옵니다.
 
 <a id="archify"></a>
 
