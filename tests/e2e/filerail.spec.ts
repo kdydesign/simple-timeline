@@ -456,7 +456,7 @@ test('uploads operating-system files from the Home widget and confirms remote de
     const status = await bounds(page.getByRole('region', {name:'PlanRail 상태'}))
     const node = await bounds(page.getByRole('region', {name:'Node 작업'}))
     const box = await bounds(widget)
-    await info.attach('default-home-panels', {
+    await info.attach('compact-home-panels', {
       body:JSON.stringify({viewport:page.viewportSize(), planRail:status, fileRail:box}),
       contentType:'application/json',
     })
@@ -471,7 +471,7 @@ test('uploads operating-system files from the Home widget and confirms remote de
       (await bounds(page.getByRole('region', {name:'PlanRail 상태'}))).height)).toBeLessThanOrEqual(1)
     await widget.scrollIntoViewIfNeeded()
     await expect(disconnect).toBeInViewport()
-    await page.setViewportSize({width:1707, height:1000})
+    await page.setViewportSize({width:1850, height:1000})
     await expect.poll(async () => (await bounds(widget)).height).toBeGreaterThan(box.height)
     const expanded = await bounds(widget)
     const home = await bounds(page.getByRole('main', {name:'Home'}))

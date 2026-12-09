@@ -93,7 +93,7 @@ SQL은 준비된 문장에 값을 바인딩하고 renderer 문자열을 SQL 구�
 닫기는 `BrowserWindow.close()`를 호출한다. 현재 X/Alt+F4는 확인 없이 트레이로 숨기며 입력과 진행 중 저장을 유지한다. 0.5.0의 매번 닫기 선택창은 [0.6.8 후속 구현](../implementation/2026-11-11-quick-actions.md)으로 대체됐다.
 트레이 Exit의 실제 종료는 진행 중 저장을 기다린 뒤 미저장 초안을 확인 없이 폐기한다. 저장 상태를 확인하지 못하면 오류를 안내하고 종료를 보류한다. [편집·종료 계약](editing-navigation-and-help.md)을 따른다.
 트레이 생성 실패 시에는 안내 후 완전 종료·취소만 제공한다. About은 main의 실제 버전과 기존 아이콘을 사용하는 native 정보창이다.
-현재 기본 창은 [window-bounds](../../src/main/window-bounds.ts)의 1707×719 DIP를 표시 모니터의 작업 영역에 제한한다. [데스크톱 개선 설계](calendar-preview-and-desktop-polish.md)의 기본 높이는 0.6.8에서 890 DIP를 사용했고, 2.0.1에서 Home의 FileRail 서버 위젯 높이를 조정하면서 719 DIP로 줄였다.
+현재 기본 창은 [window-bounds](../../src/main/window-bounds.ts)의 1850×1000 DIP를 표시 모니터의 작업 영역에 제한한다. 창의 초기 배치와 트레이 복원 동작은 [데스크톱 개선 설계](calendar-preview-and-desktop-polish.md)에 기록한다.
 [close guard](../../src/main/close.ts)·[main 수명주기](../../src/main/bootstrap.ts)가 이 구분을 소유하며,
 복원·종료를 위해 renderer의 범용 권한이나 새 트레이 IPC를 추가하지 않았다.
 구현은 [창 IPC](../../src/main/window-ipc.ts), [타입](../../src/shared/window-api.ts)에 있다.

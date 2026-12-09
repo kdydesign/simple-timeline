@@ -3,10 +3,10 @@
     "summary": "Managing saved FileRail servers and resolving filename conflicts",
     "menus": {
       "settings": [
-        "The default window size is now 1707 × 719 device-independent pixels. On smaller displays, the window fits the available work area."
+        "The default window size is now 1850 × 1000 device-independent pixels. On smaller displays, the window fits the available work area."
       ],
       "home": [
-        "The FileRail server widget now matches the height of PlanRail status. The current file row is highlighted during keyboard navigation. Use the Disconnect link to close the widget’s SSH connection."
+        "In shorter windows, the FileRail server widget matches the height of PlanRail status. In taller windows, its file list uses the extra space. The current file row is highlighted during keyboard navigation. Use the Disconnect link to close the widget’s SSH connection."
       ],
       "filerail": [
         "Return to the Servers tab while connected to connect to another server, edit a saved entry or delete it. Confirming deletion removes the saved entry and keeps open connections running.",
