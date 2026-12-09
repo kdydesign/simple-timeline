@@ -129,6 +129,9 @@ class SshSession {
     if (this.phase !== 'login' || !this.authenticate || typeof username !== 'string' || !username.length ||
         username.length > 256 || /[\x00-\x1f\x7f]/.test(username) || typeof password !== 'string' || password.length > 4096)
       throw invalid()
+    try {
+      if (this.keys.get() !== this.verifiedFingerprint) return this.finish(tr("호스트 키가 바뀌었습니다. 다시 연결해 확인하세요."))
+    } catch { return this.finish(tr("저장된 호스트 키를 확인할 수 없습니다.")) }
     const next = this.authenticate
     this.authenticate = undefined
     if (startupBody) {

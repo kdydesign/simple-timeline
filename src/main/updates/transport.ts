@@ -20,7 +20,7 @@ function openResponse(o:RequestOptions,path:string,stream:boolean):Promise<Incom
  if(trust.serverName!==hostServerName(trust.hostId)||certificatePin(trust.certificate)!==trust.pin)throw new SharingNetworkError('TLS_UNTRUSTED')
  return new Promise((resolve,reject)=>{
   if(o.signal?.aborted){reject(new SharingNetworkError('ABORTED'));return}
-  const req=request({host:normalizeIPv4(o.address.address),port:validatePort(o.address.port),localAddress:o.localAddress,servername:trust.serverName,ca:trust.certificate,minVersion:'TLSv1.2',agent:false,
+  const req=request({host:normalizeIPv4(o.address.address),port:validatePort(o.address.port),localAddress:o.localAddress,servername:trust.serverName,ca:trust.certificate,minVersion:'TLSv1.2',rejectUnauthorized:true,agent:false,
    checkServerIdentity:(_host,cert)=>checkServerIdentity(trust.serverName,cert)??(certificatePin(cert.raw)===trust.pin?undefined:new SharingNetworkError('TLS_UNTRUSTED')),
    path,method:'GET',headers:{authorization:`Bearer ${o.token}`,'x-planrail-update-protocol':'1','x-planrail-protocol':'1',connection:'close'},signal:o.signal})
   const headers=setTimeout(()=>req.destroy(new SharingNetworkError('TIMEOUT')),UPDATE_HEADERS_MS)

@@ -1,5 +1,5 @@
 import {contextBridge, ipcRenderer, webUtils} from 'electron'
-import {fileRailChannel, fileRailConflictChannel, fileRailConflictClosedChannel, fileRailDisconnectedChannel, fileRailProgressChannel, isFileRailIdentifier, type FileRailApi} from '../shared/filerail'
+import {fileRailChannel, fileRailTransferEntryLimit, fileRailConflictChannel, fileRailConflictClosedChannel, fileRailDisconnectedChannel, fileRailProgressChannel, isFileRailIdentifier, type FileRailApi} from '../shared/filerail'
 
 type Command = Exclude<keyof FileRailApi, 'onConflict' | 'onConflictClosed' | 'onDisconnected' | 'onTransferProgress' | 'dropFiles'>
 async function invoke<K extends Command>(command: K, ...args: Parameters<FileRailApi[K]>): Promise<Awaited<ReturnType<FileRailApi[K]>>> {
@@ -34,7 +34,19 @@ contextBridge.exposeInMainWorld('fileRail', {
   },
   async dropFiles(destination, files, workspaceId) {
     // Only OS-backed File objects from the drop expose paths in the isolated world.
-    const paths = files.map(file => webUtils.getPathForFile(file))
+    if (!Array.isArray(files)) throw new TypeError('Invalid FileRail file selection')
+    const paths: string[] = []
+    if (files.length <= fileRailTransferEntryLimit) {
+      for (let index = 0; index < files.length; index++) {
+        const path = webUtils.getPathForFile(files[index])
+        if (!path) {
+          // Main reports invalid native selections in the active app language.
+          paths.length = 0
+          break
+        }
+        paths.push(path)
+      }
+    }
     const result = await ipcRenderer.invoke(fileRailChannel, 'dropFiles', destination, paths, ...workspaceArgument(workspaceId))
     if (!result.ok) throw new Error(result.message)
   },

@@ -64,6 +64,8 @@ describe('PostRail IPC', () => {
     const transfer = join(dir,'postrail.json')
     electron.dialog.showSaveDialog.mockResolvedValue({canceled:false,filePath:transfer})
     await invoke('exportLibrary')
+    expect(readFileSync(transfer,'utf8')).not.toContain('fixture-secret')
+    await invoke('exportLibrary',{mode:'backup'})
     const json = readFileSync(transfer,'utf8')
     expect(json).toContain('fixture-secret')
     expect(json).toContain(JSON.stringify(path))
@@ -108,6 +110,64 @@ describe('PostRail IPC', () => {
     await expect(invoke('applyImport',invalid.token,[])).rejects.toThrow()
   })
 
+  it('binds an imported request approval to the resolved origin, local variable names and environment', async () => {
+    const input = await setup()
+    const base = (await invoke('read') as PrLibrary).environments[0]
+    const environment = {...base,variables:{host:'https://service.test', payload:'private-payload', other:'private-other', disabled:'private-disabled'}}
+    await invoke('mutate',{type:'env.save',environment})
+    const request:PrRequest = {...input.request,method:'POST',url:'${host}/:row',pathValues:{row:'${payload}'},
+      headerRows:[{enabled:false,name:'Unused',value:'${disabled}'}],body:'{"data":"${payload}-${index}"}'}
+    const path = join(dir,'requests.json')
+    writeFileSync(path,JSON.stringify({format:'PostRail',version:1,groups:[],environments:[],environmentId:null,
+      requests:[{...request,attachments:[]}]}))
+    electron.dialog.showOpenDialog.mockResolvedValue({canceled:false,filePaths:[path]})
+    const importRequest = async () => {
+      const preview = await invoke('previewImport') as {token:string}
+      await invoke('applyImport',preview.token,[{kind:'request',id:request.id}])
+    }
+    await importRequest()
+    const transport = vi.fn(async () => new Response('ok'))
+    electron.session.fromPartition.mockReturnValue({fetch:transport})
+    const send = (draft=request, environmentId=base.id) => invoke('start',{...input,request:draft,environmentId})
+    electron.dialog.showMessageBox.mockResolvedValue({response:0})
+    expect(await send()).toBeNull()
+    const detail = electron.dialog.showMessageBox.mock.lastCall![1].detail
+    expect(detail).toContain('https://service.test')
+    expect(detail).toContain('host')
+    expect(detail).toContain('payload')
+    expect(detail).not.toMatch(/private-|disabled|index|other/)
+    expect(transport).not.toHaveBeenCalled()
+    expect((await invoke('read') as PrLibrary).requests[0].nextIndex).toBe('1')
+    electron.dialog.showMessageBox.mockResolvedValue({response:1})
+    await send()
+    await vi.waitFor(async()=>expect(await invoke('state')).toMatchObject({phase:'completed'}))
+    await send()
+    await vi.waitFor(async()=>expect(await invoke('state')).toMatchObject({phase:'completed'}))
+    expect(transport).toHaveBeenCalledTimes(2)
+    expect(electron.dialog.showMessageBox).toHaveBeenCalledTimes(2)
+    await service.shutdown()
+    service.dispose()
+    service = registerPostRailIpc(window,frame.url,dir,()=>blocked)
+    handle = electron.ipcMain.handle.mock.lastCall![1]
+    await send()
+    await vi.waitFor(async()=>expect(await invoke('state')).toMatchObject({phase:'completed'}))
+    expect(electron.dialog.showMessageBox).toHaveBeenCalledTimes(2)
+    electron.dialog.showMessageBox.mockResolvedValue({response:0})
+    expect(await send({...request,body:'{"new":"${other}"}'})).toBeNull()
+    expect(await send({...request,url:'https://different.test/${payload}'})).toBeNull()
+    const other = (await invoke('mutate',{type:'env.save',environment:{...environment,id:'',name:'QA'}}) as PrLibrary).environmentId!
+    expect(await send(request,other)).toBeNull()
+    const duplicated = await invoke('mutate',{type:'request.duplicate',id:request.id,groupId:null}) as PrLibrary
+    expect(await send(duplicated.requests[1])).toBeNull()
+    await importRequest()
+    expect(await send()).toBeNull()
+    await invoke('mutate',{type:'request.delete',id:request.id})
+    const pasted = await invoke('mutate',{type:'request.save',copyFilesFrom:request.id,
+      request:{...request,id:'',name:'pasted snapshot'}}) as PrLibrary
+    expect(await send(pasted.requests.find(item=>item.name==='pasted snapshot')!)).toBeNull()
+    expect(transport).toHaveBeenCalledTimes(3)
+  })
+
   it('rejects other frames and blocked changes before opening a network session', async () => {
     blocked = true
     await expect(handle({}, 'read')).rejects.toThrow()
@@ -119,7 +179,7 @@ describe('PostRail IPC', () => {
   it('requires native approval of the actual HTTP address, even if the renderer supplies approval flags', async () => {
     const input = await setup()
     electron.dialog.showMessageBox.mockResolvedValue({response:0})
-    expect(await invoke('start', {...input, allowPlaintext:true, approvedHttpUrls:[request.url]})).toBeNull()
+    expect(await invoke('start', {...input, allowPlaintext:true, approvedHttpTargets:[{role:'request',url:request.url}]})).toBeNull()
     expect(electron.dialog.showMessageBox).toHaveBeenCalledWith(window, expect.objectContaining({
       buttons:['취소','보내기'], cancelId:0, defaultId:0, detail:expect.stringContaining(request.url),
     }))
@@ -139,6 +199,36 @@ describe('PostRail IPC', () => {
     expect(await invoke('detail', '1', 'previous-run')).toBeNull()
     expect(await invoke('page', '0', 'previous-run')).toEqual([])
     expect(sender.send.mock.calls.every(call => call.length === 2 && ['run','library'].includes(call[1]))).toBe(true)
+  })
+
+  it('requires fresh native consent when a cached token expires while confirming the same HTTP address', async () => {
+    const input=await setup()
+    const env=(await invoke('read') as PrLibrary).environments[0]
+    const url='http://site.test/session?sample=${item}'
+    await invoke('mutate',{type:'env.save',environment:{...env,loginUrl:url,apiOrigin:'http://site.test',variables:{item:'fixture-hidden'}}})
+    const draft={...input,request:{...input.request,url,useAuth:true}}
+    const methods:string[]=[]
+    electron.session.fromPartition.mockReturnValue({fetch:async (_url:string,init:RequestInit)=>{
+      methods.push(init.method!)
+      return new Response(init.method==='POST' ? '{"token":"session-ticket","expires_in":1000}' : 'ok')
+    }})
+    electron.dialog.showMessageBox.mockResolvedValueOnce({response:1})
+    await invoke('start',draft)
+    await vi.waitFor(async()=>expect(await invoke('state')).toMatchObject({phase:'completed'}))
+    expect(methods).toEqual(['POST','GET'])
+    const initialPrompt=electron.dialog.showMessageBox.mock.lastCall![1].detail
+    expect(initialPrompt).toContain('로그인')
+    expect(initialPrompt).toContain('http://site.test')
+    expect(initialPrompt).not.toContain('fixture-hidden')
+    let accept!: (choice:{response:number})=>void
+    electron.dialog.showMessageBox.mockImplementationOnce(()=>new Promise(resolve=>{accept=resolve}))
+    const pending=invoke('start',draft)
+    const clock=vi.spyOn(Date,'now').mockReturnValue(Date.now()+2_000_000)
+    try {
+      accept({response:1})
+      await expect(pending).rejects.toThrow(/다시 확인/)
+      expect(methods).toEqual(['POST','GET'])
+    } finally {clock.mockRestore()}
   })
 
   it('records one safe error per failed send including native confirmation, and stays quiet on cancellation', async () => {

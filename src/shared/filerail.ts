@@ -1,3 +1,4 @@
+export const fileRailTransferEntryLimit = 100_000
 export const fileRailChannel = 'filerail:command'
 export const fileRailConflictChannel = 'filerail:conflict'
 export const fileRailConflictClosedChannel = 'filerail:conflict-closed'

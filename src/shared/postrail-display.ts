@@ -1,5 +1,9 @@
 import {tr} from './locale'
 
+export function postRailFileSelectionError(message:string) {
+  return /^(?:binary|form-data \d+행): 파일을 다시 선택하세요\.$/.test(message)
+}
+
 /** Format WorkRail diagnostics after validation. Never pass response bodies, transport logs, or a user's request data here. */
 export function postRailDiagnostic(message: string): string {
   const loginFailure = /^실행 전 로그인 실패 \(HTTP (\d{3})\)$/.exec(message)

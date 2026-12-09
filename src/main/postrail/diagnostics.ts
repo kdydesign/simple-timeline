@@ -5,9 +5,9 @@ import type {PrEnv} from '../../shared/postrail'
 const mask = '••••'
 const maxScan = 128 * 1024
 const omitted = '… 안전하게 검사할 수 있는 크기를 넘어 오류 원문을 생략했습니다.'
-const sensitiveName = /password|passwd|passphrase|authorization|cookie|credential|secret|token|(?:api|private)[-_ ]?key|session[-_ ]?id|^(?:pw|pwd|auth)$/i
+export const sensitiveName = /password|passwd|passphrase|authorization|cookie|credential|secret|token|(?:api|private)[-_ ]?key|session[-_ ]?id|^(?:pw|pwd|auth)$/i
 
-export function redactor(secrets: string[]) {
+function credentialSpellings(secrets:string[]) {
   const terms = new Set<string>()
   for (const secret of secrets.filter(Boolean)) {
     terms.add(secret)
@@ -16,10 +16,18 @@ export function redactor(secrets: string[]) {
     terms.add(encodeURIComponent(Buffer.from(secret, 'utf8').toString('utf8')))
     terms.add(new URLSearchParams([['',secret]]).toString().slice(1))
   }
-  const sorted = [...terms].sort((a,b) => b.length - a.length)
+  return [...terms].sort((a,b) => b.length - a.length)
+}
+
+function redactor(secrets:string[], shortCookies:string[]) {
+  const terms = credentialSpellings(secrets)
+  // A short cookie like "7" may be echoed as a separate value. Preserve the
+  // same characters inside unrelated words, status codes and record numbers.
+  const alternatives = credentialSpellings(shortCookies).map(term=>term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))
+  const short = alternatives.length ? new RegExp('(?<![\\p{L}\\p{N}_])(?:'+alternatives.join('|')+')(?![\\p{L}\\p{N}_])','gu') : undefined
   return (value:string) => {
-    for (const term of sorted) value = value.replaceAll(term,mask)
-    return value
+    for (const term of terms) value = value.replaceAll(term,mask)
+    return short ? value.replace(short,mask) : value
   }
 }
 
@@ -106,7 +114,7 @@ function maskJsonStrings(text:string, clean:(value:string)=>string, sensitive?:(
   return clean(output+text.slice(from))
 }
 
-export function maskResponseBody(text:string, clean:(value:string)=>string) {
+function maskResponseBody(text:string, clean:(value:string)=>string) {
   return text.includes('\\') ? maskJsonStrings(text,clean) : clean(text)
 }
 
@@ -135,49 +143,90 @@ function collectLoginValues(env:PrEnv, values:string[], sensitive:(name:string)=
   }
 }
 
+export function loginCredentialNames(env:PrEnv) {
+  const names = new Set([env.tokenHeader.toLowerCase()])
+  for (const name of Object.keys(env.loginHeaders)) {
+    if (!/^(?:content-type|accept(?:-.*)?|user-agent|cache-control)$/i.test(name)) names.add(name.toLowerCase())
+  }
+  return names
+}
+
+function addHeaderCredential(values:string[], value:string) {
+  values.push(value, value.replace(/^\S+\s+/, ''))
+}
+
 export function requestCredentials(run:PreparedRun) {
   const values = [run.env.variables.password ?? '']
-  const sensitive = (name:string) => sensitiveName.test(name) || name.toLowerCase() === run.env.tokenHeader.toLowerCase()
+  const names = loginCredentialNames(run.env)
+  const sensitive = (name:string) => sensitiveName.test(name) || names.has(name.toLowerCase())
   for (const [name,value] of run.headers) {
-    if (sensitive(name)) values.push(value, value.replace(/^\S+\s+/, ''))
+    if (sensitive(name)) addHeaderCredential(values,value)
   }
   for (const [name,template] of Object.entries(run.env.loginHeaders)) {
     if (sensitive(name)) {
-      const value = expandedCredential(template,run.env)
-      values.push(value, value.replace(/^\S+\s+/, ''))
+      // Headers strips surrounding HTTP whitespace on the wire. Cached and
+      // unauthenticated runs have only the saved template available.
+      const value = run.login?.headers.get(name) ?? expandedCredential(template,run.env).replace(/^[ \t]+|[ \t]+$/g,'')
+      addHeaderCredential(values,value)
     }
   }
   collectLoginValues(run.env,values,sensitive)
   return [...new Set(values.filter(Boolean))]
 }
 
-export function diagnosticMask(run:PreparedRun, secrets:string[], responseHeaders?:Headers, loginFailure=false) {
-  const names = new Set([run.env.tokenHeader.toLowerCase()])
-  if (loginFailure) names.add(run.env.tokenPath.split('.').at(-1)?.toLowerCase() ?? '')
-  const values = [...secrets]
-  for (const key of Object.keys(run.env.loginHeaders)) {
-    if (/^(?:content-type|accept(?:-.*)?|user-agent|cache-control)$/i.test(key)) continue
-    names.add(key.toLowerCase())
-    const value = run.login?.headers.get(key) ?? expandedCredential(run.env.loginHeaders[key],run.env)
-    if (value) values.push(value, value.replace(/^\S+\s+/,''))
+const confidentialHeader = /^(?:authorization|proxy-authorization|cookie2?|set-cookie2?|password|passwd|(?:access[_-]?|refresh[_-]?)?token|(?:x-)?api[_-]?key)$/i
+
+function collectResponseCredentials(headers:Headers, sensitive:(name:string)=>boolean, values:string[]) {
+  const shortCookies:string[] = []
+  for (const [name,value] of headers) {
+    if (!sensitive(name)) continue
+    if (/^(?:set-)?cookie2?$/.test(name)) {
+      values.push(value)
+      // Each Set-Cookie starts with one pair. Its semicolon-delimited
+      // attributes (Path, Expires, SameSite, etc.) are ordinary metadata.
+      const pairs = name.startsWith('set-') ? /(?:^|,\s*)[^=;,\s]+=(?:"([^"]*)"|([^;,\s]*))/g :
+        /(?:^|[;,]\s*)[^=;,\s]+=(?:"([^"]*)"|([^;,\s]*))/g
+      for (const pair of value.matchAll(pairs)) {
+        const cookie = pair[1] ?? pair[2]
+        if (cookie) (cookie.length <= 3 ? shortCookies : values).push(cookie)
+      }
+    } else addHeaderCredential(values,value)
   }
-  const sensitive = (name:string) => sensitiveName.test(name) || names.has(name.toLowerCase())
+  return shortCookies
+}
+
+export function maskResponse(env:PrEnv, headers:Headers, body:string, secrets:string[]) {
+  const names = loginCredentialNames(env)
+  const sensitive = (name:string)=>names.has(name) || confidentialHeader.test(name)
+  const values = [...secrets]
+  const shortCookies = collectResponseCredentials(headers,sensitive,values)
+  const clean = redactor(values,shortCookies)
+  return {
+    headers:Object.fromEntries([...headers].map(([name,value])=>[
+      clean(name), sensitive(name) ? mask : clean(value),
+    ])),
+    body:values.length ? maskResponseBody(body,clean) : body,
+  }
+}
+
+export function diagnosticMask(run:PreparedRun, secrets:string[], responseHeaders?:Headers, loginFailure=false) {
+  const names = loginCredentialNames(run.env)
   const loginBody = run.login?.body ?? run.env.loginBody
   if (loginBody.length > maxScan) return () => omitted
-  collectLoginValues(run.env,values,name=>names.has(name.toLowerCase()) && !sensitiveName.test(name))
-  if (responseHeaders) {
-    for (const [name,value] of responseHeaders) {
-      if (!sensitive(name)) continue
-      values.push(value)
-      if (/cookie/i.test(name)) for (const part of value.matchAll(/(?:^|[,;]\s*)[^=;,]+=([^;,]+)/g)) values.push(part[1])
-    }
+  const tokenKey = run.env.tokenPath.split('.').at(-1)?.toLowerCase()
+  const values = [...secrets]
+  if (loginFailure && tokenKey) {
+    names.add(tokenKey)
+    collectLoginValues(run.env,values,name=>name.toLowerCase()===tokenKey)
   }
+  const sensitive = (name:string) => sensitiveName.test(name) || names.has(name.toLowerCase())
+  const shortCookies = responseHeaders ? collectResponseCredentials(responseHeaders,sensitive,values) : []
   return (value:string) => {
     if (!value) return ''
     // Truncating before inspection can disclose half of a long or multiline secret.
     // Fail closed for oversized inputs; the console caps the fully masked output again.
-    if (value.length > maxScan || values.length > 256 || values.some(secret => secret.length > maxScan)) return omitted
-    const clean = redactor(values)
+    if (value.length > maxScan || values.length + shortCookies.length > 256 || values.some(secret => secret.length > maxScan)) return omitted
+    const clean = redactor(values,shortCookies)
     return maskJsonStrings(value,part=>maskPlain(clean(part)),sensitive)
   }
 }

@@ -313,6 +313,21 @@ it.skipIf(process.platform !== 'linux').each([
   })
 })
 
+it.each(['changed', 'unreadable'])('closes a pending login when the pin becomes %s', async state => {
+  await withStartupShell(async ({directory, service, id, target, users}) => {
+    service.open(id, target)
+    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('host-key'))
+    service.trust(id, service.read(id, 0).fingerprint!)
+    await vi.waitFor(() => expect(service.read(id, 0).phase).toBe('login'))
+    const start = service.prepareProfileStart(id)
+    const pin = 'SHA256:' + 'A'.repeat(43)
+    writeFileSync(join(directory, 'pins'), state === 'changed' ? JSON.stringify([[`[${target.host}]:${target.port}`, pin]]) : '{')
+    start.start({username, password, body: 'pwd'})
+    expect(service.read(id, 0)).toMatchObject({phase: 'failed', message: expect.stringContaining('호스트 키')})
+    expect(users).toEqual([])
+  })
+})
+
 it('reports shell-open failure separately from password authentication', async () => {
   await withStartupShell(async fixture => {
     const { id, target, service, input, requests } = fixture

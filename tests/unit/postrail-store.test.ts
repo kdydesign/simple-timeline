@@ -1,4 +1,4 @@
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -356,6 +356,33 @@ it('rolls back an environment edit if its resulting library snapshot cannot be r
   expect(store.read()).toEqual(original)
 }))
 
+it('keeps local attachments usable when upgrading a version 2 database',async()=>{
+  const legacyDir=join(dir,'legacy')
+  mkdirSync(legacyDir)
+  const path=join(legacyDir,'local.txt')
+  writeFileSync(path,'selected on this PC')
+  const db=new DatabaseSync(join(legacyDir,'postrail.sqlite'))
+  const file={id:'local-file',name:'local.txt'}
+  try {
+    db.exec(`CREATE TABLE groups (id TEXT PRIMARY KEY, name TEXT NOT NULL) STRICT;
+      CREATE TABLE requests (id TEXT PRIMARY KEY, group_id TEXT REFERENCES groups(id),
+        definition TEXT NOT NULL, next_index TEXT NOT NULL DEFAULT '1') STRICT;
+      CREATE TABLE environments (id TEXT PRIMARY KEY, definition TEXT NOT NULL, ciphertext BLOB) STRICT;
+      CREATE TABLE selection (singleton INTEGER PRIMARY KEY, environment_id TEXT REFERENCES environments(id)) STRICT;
+      INSERT INTO selection VALUES (1,NULL);
+      CREATE TABLE request_files (request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(request_id,id)) STRICT;
+      PRAGMA user_version=2`)
+    db.prepare('INSERT INTO requests (id,definition) VALUES (?,?)').run('existing',JSON.stringify({...request,method:'POST',bodyMode:'binary',binaryFile:file}))
+    db.prepare('INSERT INTO request_files VALUES (?,?,?)').run('existing',file.id,path)
+  } finally {db.close()}
+  const upgraded=new PostRailStore(legacyDir,vault)
+  try {
+    const saved=upgraded.read().requests[0]
+    expect(await (await upgraded.openFile(saved.id,saved.binaryFile!)()).text()).toBe('selected on this PC')
+  } finally {upgraded.close()}
+})
+
 it('persists only selected file references and binds copied files to the duplicate request', async () => {
   const first = store.mutate({type:'request.save', request:{...request,method:'POST'}}).requests[0]
   const second = store.mutate({type:'request.save', request}).requests[1]
@@ -473,7 +500,7 @@ it('preserves legacy authentication selections and persists the independent envi
       'legacy-'+useAuth,JSON.stringify({...request,useAuth}))
   })
   const saved = store.mutate({type:'env.save',environment}).environments[0]
-  expect(saved).toMatchObject({defaultUseAuth:true,skipCertificateVerification:true})
+  expect(saved).toMatchObject({defaultUseAuth:true,skipCertificateVerification:false})
   store.mutate({type:'env.save',environment:{...saved,defaultUseAuth:false}})
   store.mutate({type:'request.save',request:{...request,authMode:'inherit',useAuth:false}})
   reopen()

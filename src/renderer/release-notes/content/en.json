@@ -1,4 +1,24 @@
 {
+  "2.0.2": {
+    "summary": "Sharing PostRail requests and verifying servers",
+    "menus": {
+      "postrail": [
+        "New environments verify HTTPS certificates for login and API calls. Existing environments keep their saved setting.",
+        "JSON exports default to team sharing. Choose which variable values to include for each environment. Select full backup to include saved credentials.",
+        "Before sending an imported request for the first time in each environment, review the destination server and the names of referenced variables. A change to the destination or the list of names requires a new confirmation. Select imported attachments again on this computer before sending.",
+        "Errors and diagnostic logs mask credential values from custom login headers."
+      ],
+      "termrail": [
+        "SSH checks the saved host key again before login. If the key changes or cannot be verified after approval, the connection closes."
+      ],
+      "filerail": [
+        "SFTP also rechecks the approved host key before login. If a transfer contains too many entries or folders are nested too deeply, FileRail tells you before copying. Split the transfer into smaller batches."
+      ],
+      "settings": [
+        "Checking for or downloading a LAN update always verifies the distributor’s certificate. WorkRail now uses an updated ZIP reader for update bundles and Node installation archives."
+      ]
+    }
+  },
   "2.0.1": {
     "summary": "Managing saved FileRail servers and resolving filename conflicts",
     "menus": {

@@ -66,7 +66,9 @@ it('logs in once, reserves exact indices, continues past a conflict, and redacts
     res.setHeader('set-cookie', 'private=session')
     res.end(JSON.stringify({ token:'test-bearer-token', pw:'secret-"password' }))
   })
-  expect(f.runner.preview(f.input).sort()).toEqual([f.origin+'/login', f.origin+'/samples'])
+  expect(f.runner.preview(f.input).httpTargets).toEqual(expect.arrayContaining([
+    {role:'login',url:f.origin+'/login'}, {role:'request',url:f.origin+'/samples'},
+  ]))
   f.runner.start({ ...f.input, count:'2' })
   expect(() => f.runner.start(f.input)).toThrow()
   expect(await f.finish()).toMatchObject({ completed:'2', failed:'1', phase:'completed', authenticatedEnvironmentIds:['e'] })
@@ -81,7 +83,7 @@ it('logs in once, reserves exact indices, continues past a conflict, and redacts
   expect(detail.body).not.toContain('password')
   expect(JSON.stringify(detail)).not.toMatch(/test-bearer-token|private=session/)
   expect(f.runner.page('0')[0]).not.toHaveProperty('body')
-  expect(f.runner.preview(f.input)).toEqual([f.origin+'/samples'])
+  expect(f.runner.preview(f.input).httpTargets).toEqual([{role:'request',url:f.origin+'/samples'}])
   f.runner.start({ ...f.input, request:{ ...f.request, method:'GET' } })
   await f.finish()
   expect(logins).toBe(1)
@@ -193,11 +195,30 @@ it('fences a pending login on logout and discards an expired server token before
 it('pins the plaintext confirmation to the shown URL list even if authentication changes', async () => {
   const f=await fixture((url,_body,_req,res) => res.end(url === '/login' ? '{"data":{"token":"token"}}' : '{}'))
   f.runner.start(f.input); await f.finish()
-  const approvedHttpUrls = f.runner.preview(f.input)
-  expect(approvedHttpUrls).toEqual([f.origin+'/samples'])
+  const approvedHttpTargets = f.runner.preview(f.input).httpTargets
+  expect(approvedHttpTargets).toEqual([{role:'request',url:f.origin+'/samples'}])
   f.runner.invalidateEnvironment('e')
-  expect(() => f.runner.start({...f.input,approvedHttpUrls})).toThrow()
+  expect(() => f.runner.start({...f.input,approvedHttpTargets})).toThrow()
   expect(f.reservations).toHaveLength(1)
+})
+
+it('requires separate plaintext consent when login becomes necessary at the already approved request URL', async () => {
+  const f=await fixture((_url,_body,_req,res)=>res.end('{"data":{"token":"issued"}}'))
+  f.environment.loginUrl=f.request.url
+  f.runner.start(f.input)
+  await f.finish()
+  const approvedHttpTargets=f.runner.preview(f.input).httpTargets
+  f.runner.invalidateEnvironment('e')
+  expect(()=>f.runner.start({...f.input,approvedHttpTargets})).toThrow(/다시 확인/)
+  expect(f.reservations).toHaveLength(1)
+})
+
+it('requires fresh plaintext consent for a different URL on an approved origin', async () => {
+  const f=await fixture((_url,_body,_req,res)=>res.end('{}'))
+  const input={...f.input,request:{...f.request,useAuth:false}}
+  const approvedHttpTargets=f.runner.preview(input).httpTargets
+  expect(()=>f.runner.start({...input,request:{...input.request,url:f.origin+'/other'},approvedHttpTargets})).toThrow(/다시 확인/)
+  expect(f.fetchForEnvironment).not.toHaveBeenCalled()
 })
 
 it('selects the environment transport once after confirmation for login and every iteration', async () => {
@@ -205,10 +226,10 @@ it('selects the environment transport once after confirmation for login and ever
   const f=await fixture((url,_body,_req,res)=>{calls.push(url);res.end(url==='/login' ? '{"data":{"token":"issued"}}' : 'ok')})
   f.environment.loginBody='{}'
   const input={...f.input,count:'2'}
-  const approvedHttpUrls=f.runner.preview(input)
-  expect(()=>f.runner.start({...input,approvedHttpUrls:[]})).toThrow()
+  const approvedHttpTargets=f.runner.preview(input).httpTargets
+  expect(()=>f.runner.start({...input,approvedHttpTargets:[]})).toThrow()
   expect(f.fetchForEnvironment).not.toHaveBeenCalled()
-  f.runner.start({...input,approvedHttpUrls})
+  f.runner.start({...input,approvedHttpTargets})
   await f.finish()
   expect(f.fetchForEnvironment.mock.calls).toEqual([[f.environment]])
   expect(calls).toEqual(['/login','/samples','/samples'])
@@ -319,6 +340,60 @@ it('masks credentials supplied by ordinary variables in login fields without hid
     expect(f.runner.detail('1')).toMatchObject({body:'sample •••• •••• team-blue',headers:{'x-echo':'••••'}})
   }
   expect(JSON.stringify(f.runner.consoleSince(0))).not.toMatch(/login-code|header-credential/)
+})
+
+it('masks custom login header credentials in stored details and console while preserving ordinary header values', async () => {
+  let status=200
+  const f=await fixture((url,_body,_req,res)=>{
+    if (url==='/login') {res.end('{"data":{"token":"issued"}}');return}
+    res.writeHead(status,{'X-Echo':'Ticket fixture-entry','X-Label':'application/json'})
+    res.end('fixture-entry | Ticket fixture-entry | application/json | en-US | trace-ok')
+  })
+  f.environment.variables.entry='fixture-entry'
+  f.environment.loginHeaders={'X-Entry':'  Ticket ${entry}  ','Content-Type':'application/json','Accept-Language':'en-US'}
+  for (const useAuth of [true,true,false]) {
+    f.runner.start({...f.input,request:{...f.request,useAuth}})
+    await f.finish()
+    const body='•••• | •••• | application/json | en-US | trace-ok'
+    expect(f.runner.detail('1')).toMatchObject({status,body,headers:{'x-echo':'••••','x-label':'application/json'}})
+    if (status===400) expect(f.runner.consoleSince(0).at(-1)?.text).toBe(body)
+    status=400
+  }
+})
+
+it('masks a newly returned custom credential header and echoes of its value', async () => {
+  const f=await fixture((_url,_body,_req,res)=>{
+    res.writeHead(400,{'x-entry':'issued-ticket','X-Echo':'issued-ticket','X-Trace':'trace-ok'})
+    res.end('echo issued-ticket and trace-ok')
+  })
+  f.environment.loginHeaders={'X-Entry':'old-ticket'}
+  f.runner.start({...f.input,request:{...f.request,useAuth:false}})
+  await f.finish()
+  const body='echo •••• and trace-ok'
+  expect(f.runner.detail('1')).toMatchObject({body,headers:{'x-entry':'••••','x-echo':'••••','x-trace':'trace-ok'}})
+  expect(f.runner.consoleSince(0).at(-1)?.text).toBe(body)
+})
+
+it('masks credentials issued in standard response headers wherever they are echoed', async () => {
+  const f=await fixture((_url,_body,_req,res)=>{
+    res.writeHead(400,{
+      'Set-Cookie':['sid="issued-session"; Path=/; SameSite=Strict; Secure','tiny=7; Max-Age=60'],
+      'Cookie':'a=first-cookie; b=second-cookie',
+      'Authorization':'Bearer issued-access',
+      'X-Api-Key':'issued-api-key',
+      'X-Echo':'issued-session | issued-access | issued-api-key | first-cookie | second-cookie | 7',
+    })
+    res.end('echo issued-session | Bearer issued-access | issued-access | issued-api-key | first-cookie | second-cookie | 7 | 170 | Strict | 60 | application/json')
+  })
+  f.environment.tokenHeader='X-Environment-Entry'
+  f.runner.start({...f.input,request:{...f.request,useAuth:false}})
+  await f.finish()
+  const body='echo •••• | •••• | •••• | •••• | •••• | •••• | •••• | 170 | Strict | 60 | application/json'
+  expect(f.runner.detail('1')).toMatchObject({body,headers:{
+    'set-cookie':'••••',cookie:'••••',authorization:'••••','x-api-key':'••••',
+    'x-echo':'•••• | •••• | •••• | •••• | •••• | ••••',
+  }})
+  expect(f.runner.consoleSince(0).at(-1)?.text).toBe(body)
 })
 
 it('masks both the wire and parsed spellings of a numeric login credential in an echoed string', async () => {

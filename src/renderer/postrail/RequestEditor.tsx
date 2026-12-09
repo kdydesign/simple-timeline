@@ -1,4 +1,4 @@
-import {postRailDiagnostic} from '../../shared/postrail-display'
+import {postRailDiagnostic, postRailFileSelectionError} from '../../shared/postrail-display'
 import { tr } from '../../shared/locale'
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {PrField,PrMethod,PrRepeatVariable,PrRequest} from '../../shared/postrail'
@@ -157,7 +157,7 @@ export function RequestEditor({postrail,request,onDirtyChange,onOpenEnvironment,
   const sendError=request && postrail.sendError(request.id,library.environmentId)
   useEffect(()=>{
     if (!fileCheck.current || fileCheck.current.requestId!==base.id || fileCheck.current.environmentId!==library.environmentId) return
-    if (sendError && /^(?:binary|form-data \d+행): 파일을 다시 선택하세요\.$/.test(sendError.message)) {
+    if (sendError && postRailFileSelectionError(sendError.message)) {
       fileCheck.current=null
       setViews(previous=>({...previous,[base.id]:{...previous[base.id],tab:'body'}}))
       setFocusField('body')

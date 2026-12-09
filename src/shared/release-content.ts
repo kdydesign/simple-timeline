@@ -13,6 +13,27 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.0.2',
+    summary: 'PostRail 요청 공유와 서버 신원 확인',
+    menus: {
+      postrail: [
+        {type:'Fix',text:'새 환경은 로그인과 API 호출 때 HTTPS 인증서를 검증합니다. 기존 환경에는 저장한 선택을 적용합니다.'},
+        {type:'Fix',text:'JSON 내보내기의 기본값인 팀 공유에서는 환경별로 선택한 변수 값만 포함합니다. 저장된 인증 정보까지 옮기려면 전체 백업을 선택하세요.'},
+        {type:'Fix',text:'가져온 요청을 각 환경에서 처음 보낼 때 대상 서버와 참조하는 변수 이름을 확인합니다. 대상이나 참조 목록이 바뀌면 다시 확인합니다. 가져온 첨부파일은 보내기 전에 이 PC에서 다시 선택하세요.'},
+        {type:'Fix',text:'오류와 진단 로그에서 사용자 지정 로그인 헤더의 인증 값을 가립니다.'},
+      ],
+      termrail: [
+        {type:'Fix',text:'SSH 연결 승인 후 로그인하기 전에 저장된 호스트 키를 다시 확인합니다. 키가 바뀌었거나 확인할 수 없으면 연결을 닫습니다.'},
+      ],
+      filerail: [
+        {type:'Fix',text:'SFTP 로그인 전에도 승인한 호스트 키를 다시 확인합니다. 전송할 항목이 너무 많거나 폴더가 너무 깊으면 복사를 시작하기 전에 알려 줍니다. 더 작은 단위로 나누어 전송하세요.'},
+      ],
+      settings: [
+        {type:'Fix',text:'LAN 업데이트를 확인하거나 받을 때 배포 PC의 인증서를 항상 검증합니다. 업데이트 번들과 Node 설치 파일에 쓰는 ZIP 읽기 라이브러리를 갱신했습니다.'},
+      ],
+    },
+  },
+  {
     version: '2.0.1',
     summary: 'FileRail 서버 목록 관리와 파일 이름 충돌 안내',
     menus: {

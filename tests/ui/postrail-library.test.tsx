@@ -98,14 +98,14 @@ it('edits password as an ordinary variable, retaining validation for index and d
   if (command?.type==='env.batch') expect(JSON.parse(command.saves[0].environment.loginBody)).toEqual({password:'${password}'})
 })
 
-it('enables the TLS exception and inherited login for new environments and preserves existing choices', async () => {
+it('verifies TLS and inherits login for new environments and preserves saved TLS exceptions', async () => {
   const postrail=controller()
   const empty={...library,environments:[],environmentId:null}
   const view=render(<EnvironmentManagerButton postrail={{...postrail,library:empty}}/>)
   click('환경 관리')
   expect(screen.getByLabelText('환경 이름')).toHaveFocus()
   const policy=()=>screen.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})
-  expect(policy()).toBeChecked()
+  expect(policy()).not.toBeChecked()
   expect(policy()).toHaveAccessibleDescription('켜면 이 환경에서 HTTPS 서버의 신원을 확인하지 않습니다.')
   click('로그인 설정')
   const login=screen.getByRole('switch',{name:'환경 로그인 사용'})
@@ -115,10 +115,12 @@ it('enables the TLS exception and inherited login for new environments and prese
   change('환경 이름','QA')
   await act(async()=>click('저장'))
   expect(postrail.mutate).toHaveBeenCalledWith({type:'env.batch',saves:[{environment:expect.objectContaining({
-    id:'',name:'QA',skipCertificateVerification:true,defaultUseAuth:false,apiOrigin:'',loginUrl:''})}],deletedIds:[]})
-  view.rerender(<EnvironmentManagerButton postrail={postrail}/>)
+    id:'',name:'QA',skipCertificateVerification:false,defaultUseAuth:false,apiOrigin:'',loginUrl:''})}],deletedIds:[]})
+  const saved={...library,environments:[{...environment,skipCertificateVerification:true}]}
+  postrail.reloadLibrary.mockResolvedValue(saved)
+  view.rerender(<EnvironmentManagerButton postrail={{...postrail,library:saved}}/>)
   click('환경 관리')
-  expect(policy()).not.toBeChecked()
+  expect(policy()).toBeChecked()
 })
 
 it('shows a pending password migration only in the affected environment and preserves it on unrelated edits', async () => {

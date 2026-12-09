@@ -152,16 +152,30 @@ export class PostRailStore {
     try {
       this.db.exec('PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000')
       const versionQuery = this.db.prepare('PRAGMA user_version')
-      if (versionQuery.get()!.user_version === 2) return
+      if (versionQuery.get()!.user_version === 3) return
       this.transaction('BEGIN IMMEDIATE', () => {
         const version = versionQuery.get()!.user_version
+        if (version === 3) return
+        if (version !== 0 && version !== 1 && version !== 2) throw new PostRailStoreError('지원하지 않는 PostRail 저장 형식입니다.')
         if (version === 0) this.db.exec(schema)
-        if (version === 0 || version === 1) {
-          this.db.exec(`CREATE TABLE request_files (
-            request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-            id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (request_id,id)
-          ) STRICT; PRAGMA user_version = 2;`)
-        } else if (version !== 2) throw new PostRailStoreError('지원하지 않는 PostRail 저장 형식입니다.')
+        if (version === 2) this.db.exec('ALTER TABLE request_files RENAME TO previous_request_files')
+        this.db.exec(`CREATE TABLE request_files (
+          request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+          id TEXT NOT NULL, path TEXT, imported_name TEXT, PRIMARY KEY (request_id,id),
+          CHECK (path IS NOT NULL OR imported_name IS NOT NULL)
+        ) STRICT;`)
+        if (version === 2) {
+          this.db.exec(`INSERT INTO request_files (request_id,id,path) SELECT request_id,id,path FROM previous_request_files;
+            DROP TABLE previous_request_files`)
+        }
+        this.db.exec(`CREATE TABLE imported_requests (
+          request_id TEXT PRIMARY KEY REFERENCES requests(id) ON DELETE CASCADE
+        ) STRICT;
+        CREATE TABLE import_approvals (
+          request_id TEXT NOT NULL REFERENCES imported_requests(request_id) ON DELETE CASCADE,
+          environment_id TEXT NOT NULL REFERENCES environments(id) ON DELETE CASCADE,
+          scope TEXT NOT NULL, PRIMARY KEY (request_id,environment_id)
+        ) STRICT; PRAGMA user_version = 3;`)
       })
     } catch (error) {
       this.db.close()
@@ -229,17 +243,20 @@ export class PostRailStore {
 
   private transferSnapshot():PortableLibrary {
     const library = this.readSnapshot()
-    const paths = new Map<string,Map<string,string>>()
+    const paths = new Map<string,Map<string,string|null>>()
     for (const row of this.db.prepare('SELECT request_id, id, path FROM request_files').all()) {
       const requestId = text(row.request_id)
-      const files = paths.get(requestId) ?? new Map<string,string>()
-      files.set(text(row.id),text(row.path))
+      const files = paths.get(requestId) ?? new Map<string,string|null>()
+      files.set(text(row.id),row.path === null ? null : text(row.path))
       paths.set(requestId,files)
     }
     const requests:PortableRequest[] = library.requests.map(request => {
       const files = [request.binaryFile,...(request.parts ?? []).map(part=>part.file)].filter((f):f is PrFile=>!!f)
       const distinct = new Map(files.map(file=>[file.id,file]))
-      const attachments = Array.from(distinct.values(),file=>({...file,path:text(paths.get(request.id)?.get(file.id))}))
+      const attachments = Array.from(distinct.values(),file=>{
+        const path = paths.get(request.id)?.get(file.id)
+        return path === null ? {...file} : {...file,path:text(path)}
+      })
       return {...request,attachments}
     })
     return {...library,requests}
@@ -258,15 +275,20 @@ export class PostRailStore {
       for (const item of changes.groups) group.run(item.id,item.name)
       const env = this.db.prepare(`INSERT INTO environments (id,definition) VALUES (?,?)
         ON CONFLICT(id) DO UPDATE SET definition=excluded.definition, ciphertext=NULL`)
-      for (const item of changes.environments) env.run(item.id,JSON.stringify(envDefinition(item)))
+      for (const item of changes.environments) {
+        env.run(item.id,JSON.stringify(envDefinition(item)))
+        this.db.prepare('DELETE FROM import_approvals WHERE environment_id=?').run(item.id)
+      }
       const request = this.db.prepare(`INSERT INTO requests (id,group_id,definition,next_index) VALUES (?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET group_id=excluded.group_id, definition=excluded.definition, next_index=excluded.next_index`)
       const clearFiles = this.db.prepare('DELETE FROM request_files WHERE request_id=?')
-      const saveFile = this.db.prepare('INSERT INTO request_files (request_id,id,path) VALUES (?,?,?)')
+      const saveFile = this.db.prepare('INSERT INTO request_files (request_id,id,path,imported_name) VALUES (?,?,?,?)')
       for (const item of changes.requests) {
         request.run(item.id,item.groupId,JSON.stringify(requestDefinition(item)),item.nextIndex)
+        this.db.prepare('INSERT OR IGNORE INTO imported_requests VALUES (?)').run(item.id)
+        this.db.prepare('DELETE FROM import_approvals WHERE request_id=?').run(item.id)
         clearFiles.run(item.id)
-        for (const file of item.attachments) saveFile.run(item.id,file.id,file.path)
+        for (const file of item.attachments) saveFile.run(item.id,file.id,file.path ?? null,file.name)
       }
       if (changes.environmentId !== null) {
         this.db.prepare('UPDATE selection SET environment_id=? WHERE environment_id IS NULL').run(changes.environmentId)
@@ -275,6 +297,19 @@ export class PostRailStore {
     })
     for (const request of changes.requests) this.pickedFiles.delete(request.id)
     return changes
+  }
+
+  importApproval(requestId:string, environmentId:string, scope:string):'local'|'approved'|'required' {
+    const row = this.db.prepare(`SELECT a.scope FROM imported_requests i
+      LEFT JOIN import_approvals a ON a.request_id=i.request_id AND a.environment_id=?
+      WHERE i.request_id=?`).get(environmentId,requestId)
+    if (!row) return 'local'
+    return row.scope===scope ? 'approved' : 'required'
+  }
+
+  approveImportSend(requestId:string, environmentId:string, scope:string) {
+    this.db.prepare(`INSERT INTO import_approvals (request_id,environment_id,scope) VALUES (?,?,?)
+      ON CONFLICT(request_id,environment_id) DO UPDATE SET scope=excluded.scope`).run(requestId,environmentId,scope)
   }
 
   private apply(cmd: PrMutation): (() => void) | undefined {
@@ -381,20 +416,26 @@ export class PostRailStore {
     if (id === '') {
       const nextIndex=repeatVariables?.find(row=>row.name==='index')?.next ?? '1'
       this.db.prepare('INSERT INTO requests (id, group_id, definition, next_index) VALUES (?, ?, ?, ?)').run(destination, groupId, definition, nextIndex)
+      if (copyFrom) {
+        // A clipboard snapshot may outlive its source. Only an existing local source can skip review.
+        this.db.prepare(`INSERT INTO imported_requests SELECT ? WHERE
+          NOT EXISTS (SELECT 1 FROM requests WHERE id=?) OR
+          EXISTS (SELECT 1 FROM imported_requests WHERE request_id=?)`).run(destination,copyFrom,copyFrom)
+      }
     } else {
       // The sidebar owns the star; a stale editor snapshot cannot undo that change.
       requireRow(this.db.prepare("UPDATE requests SET group_id = ?, definition = json_set(?, '$.favorite', definition -> '$.favorite') WHERE id = ? RETURNING id")
         .get(groupId, definition, id))
     }
     const files=[request.binaryFile,...(request.parts ?? []).map(p=>p.file)].filter((f):f is PrFile=>!!f)
-    const paths = new Map(files.map(f=>[f.id, this.filePath(copyFrom ?? id,f)]))
+    const bindings = new Map(files.map(file=>[file.id, this.fileBinding(copyFrom ?? id,file)]))
     this.db.prepare('DELETE FROM request_files WHERE request_id = ?').run(destination)
-    const insert=this.db.prepare('INSERT INTO request_files (request_id,id,path) VALUES (?,?,?)')
-    for (const [fileId,path] of paths) insert.run(destination,fileId,path)
+    const insert=this.db.prepare('INSERT INTO request_files (request_id,id,path,imported_name) VALUES (?,?,?,?)')
+    for (const [fileId,binding] of bindings) insert.run(destination,fileId,binding.path,binding.importedName)
     return () => {
       const pending = this.pickedFiles.get(destination)
       if (!pending) return
-      for (const id of paths.keys()) pending.delete(id)
+      for (const id of bindings.keys()) pending.delete(id)
       if (!pending.size) this.pickedFiles.delete(destination)
     }
   }
@@ -420,25 +461,31 @@ export class PostRailStore {
     return {id,name:basename(path)}
   }
 
-  private filePath(requestId:string, file:PrFile):string {
+  private fileBinding(requestId:string, file:PrFile):{path:string|null;importedName:string|null} {
     this.requireFileOwner(requestId)
-    const path=this.pickedFiles.get(requestId)?.get(file.id) ??
-      this.db.prepare('SELECT path FROM request_files WHERE request_id = ? AND id = ?').get(requestId,file.id)?.path
-    if (typeof path!=='string' || (basename(path)!==file.name && portableFileName(path)!==file.name)) throw new PostRailStoreError('요청의 첨부 파일을 다시 선택하세요.')
-    return path
+    const row = this.db.prepare('SELECT path, imported_name FROM request_files WHERE request_id=? AND id=?').get(requestId,file.id)
+    if (row && row.imported_name !== null) {
+      if (row.imported_name !== file.name) throw new PostRailStoreError('요청의 첨부 파일을 다시 선택하세요.')
+      return {path:row.path === null ? null : text(row.path),importedName:file.name}
+    }
+    const path = row ? row.path : this.pickedFiles.get(requestId)?.get(file.id)
+    if (typeof path !== 'string' || (basename(path) !== file.name && portableFileName(path) !== file.name)) {
+      throw new PostRailStoreError('요청의 첨부 파일을 다시 선택하세요.')
+    }
+    return {path,importedName:null}
   }
 
   openFile(requestId:string, file:PrFile):()=>Promise<Blob> {
-    const path=this.filePath(requestId,file)
-    if (!isAbsolute(path) || (process.platform === 'win32' && path.startsWith('/'))) {
-      throw new PostRailStoreError('첨부 파일을 다시 선택하세요.')
-    }
-    checkRegularFile(path)
-    return () => {
-      this.requireFileOwner(requestId)
+    const selectedPath = () => {
+      const {path,importedName} = this.fileBinding(requestId,file)
+      if (importedName !== null || !path || !isAbsolute(path) || (process.platform === 'win32' && path.startsWith('/'))) {
+        throw new PostRailStoreError('첨부 파일을 다시 선택하세요.')
+      }
       checkRegularFile(path)
-      return openAsBlob(path)
+      return path
     }
+    selectedPath()
+    return () => openAsBlob(selectedPath())
   }
 
   private deleteEnvironment(id: string) {
@@ -447,8 +494,7 @@ export class PostRailStore {
 
   private saveEnvironment({environment:input, pendingPasswordBeforeEdit}: PrEnvSave, selectNew = true) {
     const existingId = text(input.id)
-    const environment = envDefinition(!existingId && input.skipCertificateVerification===undefined
-      ? {...input,skipCertificateVerification:true} : input)
+    const environment = envDefinition(input)
     const id = existingId || randomUUID()
     const stored = existingId ? requireRow(this.db.prepare(`SELECT ciphertext IS NOT NULL AS pending,
       json_extract(definition, '$.variables.password') AS password FROM environments WHERE id = ?`).get(id)) : undefined

@@ -6,8 +6,6 @@ export interface PrStart {
   request: PrRequest
   environmentId: string
   count: string
-  allowPlaintext?: boolean
-  approvedHttpUrls?: string[]
 }
 export type PrPhase = 'idle' | 'authenticating' | 'running' | 'stopping' | 'completed' | 'stopped' | 'failed'
 export interface PrRunState {

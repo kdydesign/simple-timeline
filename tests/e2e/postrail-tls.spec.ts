@@ -143,7 +143,7 @@ for (const fixture of certificates) test('isolates PostRail login and API certif
     if (pki.trusted) expect(baseline).toContain(fixture.chromiumError)
     else expect(baseline).toMatch(/ERR_CERT_/)
     const verified = baseline === 'OK'
-    const strict: PrEnv = {id:'',name:'검증',skipCertificateVerification:false,variables:{},apiOrigin:origin,loginUrl:origin+'/login',
+    const strict: PrEnv = {id:'',name:'검증',variables:{},apiOrigin:origin,loginUrl:origin+'/login',
       loginHeaders:{},loginBody:'{}',tokenPath:'token',tokenHeader:'Authorization',tokenPrefix:'Bearer '}
     const environments = await page.evaluate(async environment => (await window.postRail!.mutate({
       type:'env.batch',deletedIds:[],saves:[{environment},{environment:{...environment,name:'예외',skipCertificateVerification:true}}],

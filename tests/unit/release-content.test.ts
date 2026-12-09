@@ -5,7 +5,7 @@ import {releaseNotes,validateReleaseNotes,type ReleaseNote} from '../../src/shar
 import {validReleaseReading} from '../../src/shared/release-notes'
 
 it('offers the installed release and every previous release back to 0.8.0',()=>{
- expect(releaseNotes.map(note=>note.version)).toEqual(['2.0.1','2.0.0','1.9.1','1.9.0','1.8.3','1.8.2','1.8.1','1.8.0','1.7.0','1.6.2','1.6.1','1.6.0','1.5.0','1.4.1','1.4.0','1.3.0','1.2.0','1.1.0','1.0.0','0.8.8','0.8.7','0.8.6','0.8.5','0.8.4','0.8.3','0.8.2','0.8.1','0.8.0'])
+ expect(releaseNotes.map(note=>note.version)).toEqual(['2.0.2','2.0.1','2.0.0','1.9.1','1.9.0','1.8.3','1.8.2','1.8.1','1.8.0','1.7.0','1.6.2','1.6.1','1.6.0','1.5.0','1.4.1','1.4.0','1.3.0','1.2.0','1.1.0','1.0.0','0.8.8','0.8.7','0.8.6','0.8.5','0.8.4','0.8.3','0.8.2','0.8.1','0.8.0'])
  const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
  const lockfile = JSON.parse(readFileSync('package-lock.json', 'utf8'))
  expect([manifest.version, lockfile.version, lockfile.packages[''].version]).toEqual(Array(3).fill(releaseNotes[0].version))

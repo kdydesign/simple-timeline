@@ -95,23 +95,51 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
     const active = getRunner()
     if (blocked()) active.rejectStart(draft, '앱 종료 또는 업데이트가 진행 중입니다.')
     if (approval) active.rejectStart(draft, '현재 전송 확인을 마친 뒤 다시 보내세요.')
-    const addresses = active.preview(draft)
-    if (!addresses.length) return active.start({...draft, approvedHttpUrls:[]})
+    const {httpTargets,httpDisplay,destinations} = active.preview(draft)
+    const scope = JSON.stringify(destinations)
+    const db = getStore()
+    const needsApproval = db.importApproval(draft.request.id,draft.environmentId,scope)==='required'
+    const send = () => active.start({...draft,approvedHttpTargets:httpTargets,allowPlaintext:httpTargets.length>0},current=>{
+      const currentScope = JSON.stringify(current)
+      if (db.importApproval(draft.request.id,draft.environmentId,currentScope)!=='required') return
+      if (!needsApproval || currentScope!==scope) throw new PostRailRunError('전송 대상이나 환경 변수가 변경되었습니다. 다시 확인하세요.')
+      db.approveImportSend(draft.request.id,draft.environmentId,scope)
+    })
+    if (!needsApproval && !httpTargets.length) return send()
     const prompt = new AbortController()
     approval = prompt
-    try {
+    const confirm = async (title:string, message:string, detail:string, error:string) => {
       const choice = await dialog.showMessageBox(window, {
-        type:'warning', title:tr('PostRail 평문 연결'), message:tr('다음 HTTP 주소로 평문 전송하시겠습니까?'),
-        detail:addresses.join('\n'), buttons:[tr('취소'),tr('보내기')], cancelId:0, defaultId:0,
+        type:'warning', title, message, detail, buttons:[tr('취소'),tr('보내기')], cancelId:0, defaultId:0,
         noLink:true, signal:prompt.signal,
       }).catch(() => {
         if (prompt.signal.aborted) return {response:0}
-        return active.rejectStart(draft, '평문 전송 확인 창을 열 수 없습니다.')
+        return active.rejectStart(draft,error)
       })
-      checkOpen(event, false)
-      if (prompt.signal.aborted || choice.response !== 1) return null
-      if (blocked()) active.rejectStart(draft, '앱 종료 또는 업데이트가 진행 중입니다.')
-      return active.start({...draft, approvedHttpUrls:addresses, allowPlaintext:true})
+      checkOpen(event,false)
+      if (prompt.signal.aborted || choice.response!==1) return false
+      if (blocked()) active.rejectStart(draft,'앱 종료 또는 업데이트가 진행 중입니다.')
+      return true
+    }
+    try {
+      if (needsApproval) {
+        const detail = destinations.map(({role,origin,variables})=>{
+          const names = variables.map(name=>JSON.stringify(name).replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
+            character=>'\\u'+character.charCodeAt(0).toString(16).padStart(4,'0')))
+          return [tr(role==='request' ? '본 요청' : '로그인')+' · '+origin,
+            tr('참조하는 환경 변수 · {0}',names.join(', ') || tr('없음'))].join('\n')
+        }).join('\n\n')
+        if (!await confirm(tr('가져온 요청 전송 확인'),tr('이 대상으로 가져온 요청을 보내시겠습니까?'),detail,
+          '전송 확인 창을 열 수 없습니다.')) return null
+      }
+      if (httpTargets.length) {
+        const detail = httpTargets.map(({role},i)=>tr(role==='request' ? '본 요청' : '로그인')+' · '+httpDisplay[i]).join('\n')
+        if (!await confirm(tr('PostRail 평문 연결'),tr('다음 HTTP 주소로 평문 전송하시겠습니까?'),detail,
+          '평문 전송 확인 창을 열 수 없습니다.')) return null
+      }
+      checkOpen(event,true)
+      if (prompt.signal.aborted) return null
+      return send()
     } finally {
       if (approval === prompt) approval = undefined
     }
@@ -153,7 +181,7 @@ export function registerPostRailIpc(window: BrowserWindow, rendererUrl: string, 
     try {
       checkOpen(event, method === 'exportLibrary' || method === 'previewImport' || method === 'applyImport' || method === 'mutate' || method === 'logout' || method === 'chooseFile' || method === 'clearConsole')
       switch (method) {
-        case 'exportLibrary': if (!args.length) return await transfer.export(getStore(),()=>checkOpen(event,true)); break
+        case 'exportLibrary': if (args.length<=1) return await transfer.export(getStore(),()=>checkOpen(event,true),args[0]); break
         case 'previewImport': if (!args.length) return await transfer.preview(getStore(),()=>checkOpen(event,true)); break
         case 'cancelImport': if (args.length===1) return transfer.cancel(args[0]); break
         case 'applyImport': {

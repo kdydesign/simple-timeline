@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { request } from 'node:https'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,10 @@ import { createHostIdentity, type HostIdentity } from '../../src/main/sharing/id
 import { createSharingHost, hashCredential, type HostStore } from '../../src/main/sharing/host'
 import { createUpdateRoutes, downloadUpdateFile, readUpdateStatus } from '../../src/main/updates/transport'
 import type { UpdateFile } from '../../src/shared/updates'
+vi.mock('node:https', async importOriginal => {
+ const https = await importOriginal<typeof import('node:https')>()
+ return {...https, request:vi.fn(https.request)}
+})
 const hostId='11111111-1111-4111-8111-111111111111', token='a'.repeat(64), releaseId='b'.repeat(64)
 let identity:HostIdentity
 const cleanup:(()=>Promise<unknown>)[]=[]
@@ -28,6 +33,17 @@ it('authenticated update bytes continue past the unchanged five second sync dead
  expect(await readFile(destination,'utf8')).toBe('installer bytes')
  expect(await readUpdateStatus(f.connection)).toMatchObject({hostId,publication:{releaseId}})
 },10000)
+it('requires certificate verification on both metadata and file requests',async()=>{
+ const f=await fixture()
+ vi.mocked(request).mockClear()
+ await readUpdateStatus(f.connection)
+ await downloadUpdateFile({...f.connection,releaseId,file:f.file,destination:join(f.root,'verified.part')})
+ const options=vi.mocked(request).mock.calls.map(([options])=>options)
+ expect(options).toEqual([
+  expect.objectContaining({path:'/v1/updates/status',rejectUnauthorized:true}),
+  expect.objectContaining({path:`/v1/updates/${releaseId}/installer`,rejectUnauthorized:true}),
+ ])
+})
 it('rejects wrong token, source IP and pin before accepting bytes',async()=>{
  const f=await fixture()
  await expect(readUpdateStatus({...f.connection,token:'c'.repeat(64)})).rejects.toMatchObject({code:'UNAUTHORIZED'})

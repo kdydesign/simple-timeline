@@ -1,4 +1,4 @@
-import {postRailDiagnostic} from '../../shared/postrail-display'
+import {postRailDiagnostic, postRailFileSelectionError} from '../../shared/postrail-display'
 import { tr } from '../../shared/locale'
 import { ChevronRight, LoaderCircle, Play } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -103,7 +103,10 @@ export function PostRailWidget({postrail,onOpen,onResult}: {
         }}>{tr("결과 보기")}<ChevronRight size={12} aria-hidden="true"/>
       </button>}
     </div>}
-    {(failure || error) && <p className="workrail-note" role="alert">{(failure && failure.message) || error}</p>}
+    {(failure || error) && <p className="workrail-note" role="alert">
+      {failure ? postRailDiagnostic(failure.message) : error}
+      {failure && postRailFileSelectionError(failure.message) && ' ' + tr('PostRail에서 이 요청을 열고 본문 탭에서 파일을 다시 선택하세요.')}
+    </p>}
     <HomeWidgetFooter tool="postrail" onOpen={onOpen}>{available && tr("즐겨찾기 {0}개", favorites.length)}</HomeWidgetFooter>
   </section>
 }

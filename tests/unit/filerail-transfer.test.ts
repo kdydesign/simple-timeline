@@ -1,6 +1,8 @@
 import { mkdtemp, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, win32 } from 'node:path'
+import type { SFTPWrapper } from 'ssh2'
+import { SftpFileSystem } from '../../src/main/filerail/filesystem'
 import { Readable } from 'node:stream'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyEntries, localTransferFileSystem as local, validateTransferName, type TransferDecision } from '../../src/main/filerail/transfer'
@@ -110,6 +112,39 @@ it('copies a finite snapshot when a network mount and a server tab expose the sa
   await copyEntries(alias, [src], local, nested, unexpected)
   expect(await readFile(join(nested, 'src', 'note'), 'utf8')).toBe('hello')
   expect(await readdir(join(nested, 'src', 'nested'))).toEqual([])
+})
+
+it('rejects deeply nested folders before the first destination write', async () => {
+  await mkdir(join(src, ...Array<string>(257).fill('d')), {recursive:true})
+  await expect(copyEntries(local, [src], local, dst, unexpected)).rejects.toThrow('나누어')
+  expect(await readdir(dst)).toEqual([])
+})
+
+it('rejects oversized selections before reading individual sources', async () => {
+  const selection = Array.from({length:100_001}, (_, i) => join(src, String(i)))
+  await expect(copyEntries(local, selection, local, dst, unexpected)).rejects.toThrow('나누어')
+  expect(await readdir(dst)).toEqual([])
+})
+
+it('stops reading a wide SFTP directory and closes its handle before copying', async () => {
+  let pages = 0
+  const close = vi.fn((_handle, done) => done())
+  const source = new SftpFileSystem({
+    opendir(_path: string, done: Function) { done(undefined, Buffer.from('dir')) },
+    readdir(_handle: unknown, done: Function) {
+      if (++pages > 101) throw Error('Directory enumeration continued beyond the budget')
+      done(undefined, Array.from({length:1_000}, (_, n) => ({filename:`file-${pages}-${n}`})))
+    },
+    realpath(path: string, done: Function) { done(undefined, path) },
+    lstat(path: string, done: Function) {
+      if (path !== '/src') throw Error('Child metadata requested before checking directory size')
+      done(undefined, {isDirectory: () => true})
+    },
+    close,
+  } as unknown as SFTPWrapper, '/', 'server')
+  await expect(copyEntries(source, ['/src'], local, dst, unexpected)).rejects.toThrow('나누어')
+  expect(close).toHaveBeenCalledOnce()
+  expect(await readdir(dst)).toEqual([])
 })
 
 it('reports acknowledged bytes while streaming and resets them for the next file', async () => {

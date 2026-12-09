@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { constants, createWriteStream } from 'node:fs'
-import { chmod, copyFile, link, lstat, mkdir, open, readdir, realpath, rename, unlink } from 'node:fs/promises'
+import { chmod, copyFile, link, lstat, mkdir, open, opendir, realpath, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import { finished, pipeline } from 'node:stream/promises'
-import type { FileRailTransferProgress } from '../../shared/filerail'
+import { fileRailTransferEntryLimit, type FileRailTransferProgress } from '../../shared/filerail'
 import { tr } from '../../shared/locale'
 import { FileRailServiceError } from './errors'
 
@@ -26,7 +26,7 @@ export interface TransferFileSystem {
   identity: string
   realpath(path: string): Promise<string>
   stat(path: string): Promise<ReturnType<typeof transferStat> | null>
-  list(path: string): Promise<string[]>
+  scanNames(path: string, visit: (name: string) => void, signal?: AbortSignal): Promise<void>
   mkdir(path: string): Promise<void>
   read(path: string): Readable | Promise<Readable>
   /** Emits open only after exclusive creation. A finished pipeline has closed the file. */
@@ -46,7 +46,10 @@ export interface TransferConflict {
 export type TransferDecision = {action: 'skip'} | {action: 'overwrite'} | {action: 'rename', name: string}
 
 export const localTransferFileSystem: TransferFileSystem = {
-  paths: path, identity: 'local', realpath, list: readdir, mkdir, removeFile: unlink,
+  paths: path, identity: 'local', realpath, mkdir, removeFile: unlink,
+  async scanNames(directory, visit) {
+    for await (const entry of await opendir(directory)) visit(entry.name)
+  },
   async stat(file) {
     try {
       return transferStat(await lstat(file))
@@ -133,7 +136,9 @@ export async function copyEntries(
   source: TransferFileSystem, paths: readonly string[], target: TransferFileSystem, destinationDir: string,
   resolveConflict: (conflict: TransferConflict) => Promise<TransferDecision>, signal?: AbortSignal, onProgress?: ProgressListener,
 ): Promise<void> {
+  const snapshotTooLarge = () => new FileRailServiceError(tr("복사할 항목이 너무 많거나 폴더가 너무 깊습니다. 항목을 나누어 복사하세요."))
   signal?.throwIfAborted()
+  if (paths.length > fileRailTransferEntryLimit) throw snapshotTooLarge()
   if (!target.paths.isAbsolute(destinationDir) || paths.some(file => !source.paths.isAbsolute(file)))
     throw new FileRailServiceError(tr("파일의 전체 경로를 확인하세요."))
   const destination = await target.realpath(destinationDir)
@@ -143,20 +148,33 @@ export async function copyEntries(
   // Snapshot names before writing. A network mount and an SFTP tab can expose the
   // same directory under unrelated paths, including our newly created descendants.
   type Entry = {file:string, name:string, size:number | null, children?:Entry[]}
-  async function snapshot(file: string, name: string): Promise<Entry> {
+  let entryCount = 0
+  let pathCharacters = 0
+  function reserve(file: string, name: string, depth: number): Entry {
     signal?.throwIfAborted()
+    entryCount++
+    pathCharacters += file.length + name.length
+    if (depth > 256 || entryCount > fileRailTransferEntryLimit || pathCharacters > 32 * 1024 * 1024)
+      throw snapshotTooLarge()
+    return {file, name, size:null}
+  }
+
+  async function snapshot(entry: Entry, depth: number): Promise<void> {
+    signal?.throwIfAborted()
+    const {file} = entry
     const stat = await source.stat(file)
     if (!stat || stat.kind === 'other') throw new FileRailServiceError(tr("일반 파일과 폴더만 복사할 수 있습니다."))
     await assertUnredirected(source, file)
-    const entry: Entry = {file, name, size:stat.size}
+    entry.size = stat.size
     if (stat.kind === 'directory') {
-      entry.children = []
-      for (const child of await source.list(file)) {
-        validateTransferName(source.paths, child)
-        entry.children.push(await snapshot(source.paths.join(file, child), child))
-      }
+      const children: Entry[] = []
+      await source.scanNames(file, name => {
+        validateTransferName(source.paths, name)
+        children.push(reserve(source.paths.join(file, name), name, depth + 1))
+      }, signal)
+      entry.children = children
+      for (const child of children) await snapshot(child, depth + 1)
     }
-    return entry
   }
 
   async function copyOne(entry: Entry, parent: string) {
@@ -236,7 +254,9 @@ export async function copyEntries(
     const name = source.paths.basename(file)
     validateTransferName(source.paths, name)
     const parent = await source.realpath(source.paths.dirname(file))
-    entries.push(await snapshot(source.paths.join(parent, name), name))
+    const entry = reserve(source.paths.join(parent, name), name, 0)
+    await snapshot(entry, 0)
+    entries.push(entry)
   }
   for (const entry of entries) await copyOne(entry, destination)
 }

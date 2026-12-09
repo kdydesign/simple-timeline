@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs'
+import { SshHostKeys } from '../../src/main/termrail/ssh-host-keys'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import { Server } from 'ssh2'
@@ -55,6 +57,20 @@ it('checks unknown and changed keys before using a fresh password for each conne
   await expect(sessions.connect('tab', server, server.password, refuse)).rejects.toThrow('호스트 키')
   expect(refuse).toHaveBeenCalledWith(expect.objectContaining({previousFingerprint}))
   expect(JSON.parse(await readFile(pinsPath, 'utf8'))).toEqual(pins)
+})
+
+it('stops before password authentication if the approved pin changes during the handshake', async () => {
+  const original = SshHostKeys.prototype.approve
+  const rotation = vi.spyOn(SshHostKeys.prototype, 'approve').mockImplementation(function (this: SshHostKeys, fingerprint, previous) {
+    original.call(this, fingerprint, previous)
+    writeFileSync(join(temp, 'pins.json'), '[]')
+  })
+  try {
+    await expect(sessions.connect('tab', server, 'bad-password', approve)).rejects.toThrow('호스트 키')
+    expect(() => sessions.remote('tab')).toThrow()
+  } finally {
+    rotation.mockRestore()
+  }
 })
 
 it('leaves another tab usable after one closes and ignores a late approval after cancellation', async () => {

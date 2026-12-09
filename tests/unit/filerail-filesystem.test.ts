@@ -108,3 +108,18 @@ it('keeps both local files when concurrent rename requests choose the same name'
   const remaining = winner === 'one' ? 'two' : 'one'
   expect(await readFile(join(temp, remaining), 'utf8')).toBe(remaining)
 })
+
+it('closes a transfer listing that repeatedly returns empty SFTP pages without EOF', async () => {
+  let pages = 0
+  const close = vi.fn((_handle, done) => done())
+  const adapter = new SftpFileSystem({
+    opendir(_path: string, done: Function) { done(undefined, Buffer.from('dir')) },
+    readdir(_handle: Buffer, done: Function) {
+      if (++pages > 8) throw Error('No progress')
+      done(undefined, [])
+    },
+    close,
+  } as unknown as SFTPWrapper, '/', 'test')
+  await expect(adapter.scanNames('/', () => {})).rejects.toThrow('폴더')
+  expect(close).toHaveBeenCalledOnce()
+})

@@ -149,6 +149,28 @@ export class SftpFileSystem implements TransferFileSystem {
     })
   }
 
+  // Read one response at a time so transfer limits apply before ssh2 accumulates the whole directory.
+  async scanNames(folder: string, visit: (name: string) => void, signal?: AbortSignal) {
+    const handle = await request<Buffer>(done => this.sftp.opendir(folder, done))
+    let emptyPages = 0
+    try {
+      for (;;) {
+        signal?.throwIfAborted()
+        let page: FileEntryWithStats[]
+        try { page = await request(done => this.sftp.readdir(handle, done)) }
+        catch (error) {
+          if ((error as {code?: number}).code === 1) return // SSH_FX_EOF
+          throw error
+        }
+        // ssh2 filters "." and ".."; those two names can each occupy a page.
+        if (!page.length && ++emptyPages > 2) throw new FileRailServiceError(tr("폴더 경로를 확인하세요."))
+        for (const row of page) visit(row.filename)
+      }
+    } finally {
+      await command(done => this.sftp.close(handle, done))
+    }
+  }
+
   async list(folder: string) {
     return (await this.entries(folder)).map(row => row.filename)
   }

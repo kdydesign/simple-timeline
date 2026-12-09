@@ -163,6 +163,16 @@ Home과 NodeRail에서 창 포커스가 돌아올 때 정상 검사 후 30초 �
 
 Linux x64에서 타입·릴리즈 검사, 세 시간대 단위 검사, UI 502건, 제품 빌드, 네이티브 106건, Electron E2E 150건이 통과했다. 전체 검사 반복 중 뉴욕 시간대의 TermRail 타이밍 단언이 한 번 실패했고, 같은 시간대에서 해당 파일 11건을 재실행해 통과했다. 최초 전체 실행에서 기존 WSL 테스트가 메뉴 진입 직후 자동 새로고침을 기대했던 부분은 수동 새로고침 전후를 검증하도록 갱신했다. 빌드에서 사용하는 도움말 이미지 메타데이터의 대상 버전도 1.9.1에 맞췄다.
 
+### 2.0.2 연결과 PostRail 공유 검증
+
+2026-12-09에 2.0.1 소스 ecfd6d5 위의 보안 패치를 Linux x64, Node 24.22.1, 격리된 프로필에서 검사했다. 저장소 하네스 7개와 전체 앱 검사의 타입·릴리즈·세 시간대 단위·UI·빌드·네이티브·Electron E2E 단계가 모두 통과했다. 이 기록의 범위는 로컬 실행이며 설치본과 실제 사내 서버는 포함하지 않는다.
+
+- 기존 PostRail 프로필의 TLS 선택과 첨부를 보존한다. 새 환경은 검증하며, 검증 예외가 필요한 환경만 따로 저장한다. [Electron TLS 검사](../../tests/e2e/postrail-tls.spec.ts)
+- 가져온 요청·복제본은 Home과 편집기의 같은 메인 전송 경로를 사용한다. 첫 전송 취소, 목적지·변수 변경 시 재승인, 첨부 재선택, 저장 후 재실행을 검사한다. [승인](../../tests/unit/postrail-ipc.test.ts) · [저장과 복원](../../tests/unit/postrail-transfer.test.ts) · [Home 안내](../../tests/ui/home-postrail.test.tsx)
+- 팀 공유 JSON은 포함을 선택한 환경 변수 값만 내보낸다. 전체 백업의 기존 형식은 보존한다. 로그인과 응답에 쓰인 민감한 헤더는 마스킹한다. [전송 결과 검사](../../tests/unit/postrail-runner.test.ts)
+- 업데이트 HTTPS는 프로세스의 TLS 기본값과 관계없이 검증한다. SSH 호스트 키가 인증 대기 중 교체되면 전송을 중단한다. [업데이트 수신](../../tests/unit/update-transport.test.ts) · [SSH 인증](../../tests/unit/termrail-ssh.test.ts) · [SFTP 인증](../../tests/unit/filerail-sessions.test.ts)
+- 실행 의존성의 `npm audit --omit=dev` 결과는 2026-12-09 기준 0건이다. 전체 의존성은 빌드 도구에서 높음 1개, 중간 11개를 보고했다. 현재 패키저와 node-gyp는 tar 7의 Node 스트림 인터페이스를 사용한다. tar 8.1.5에서 같은 방식으로 수행한 읽기·쓰기 스트림 호환 검사는 통과하지 않았다. 패키저 갱신 시 Windows와 macOS 패키징을 함께 점검한다.
+
 ## 변경 시 검토할 실패 경로
 
 - 권한·IPC: 발신자/main frame·URL·입력 검증, 고정 preload API, SQL 바인딩을 확인한다.

@@ -1,4 +1,4 @@
-import {diagnosticMask, maskResponseBody, redactor, transportSource} from './diagnostics'
+import {diagnosticMask, maskResponse, transportSource} from './diagnostics'
 import { PostRailRunError, type PreparedRun } from './prepare'
 import type { PrDetail } from '../../shared/postrail-run'
 
@@ -86,8 +86,6 @@ export async function login(fetchImpl:PostRailFetch, run:PreparedRun, secrets:st
   }
 }
 
-const confidential = /^(?:authorization|proxy-authorization|cookie2?|set-cookie2?|password|passwd|(?:access[_-]?|refresh[_-]?)?token|(?:x-)?api[_-]?key)$/i
-
 function transportFailure(error: unknown, method:string): Pick<PrDetail, 'outcome' | 'message'> {
   if (error instanceof DeadlineError) return {outcome:'uncertain',message:'응답 시간 초과 · 결과 확인 필요'}
   const cause = error instanceof Error ? error.cause as { code?:unknown } | undefined : undefined
@@ -105,19 +103,14 @@ export async function sendRequest(fetchImpl:PostRailFetch, run:PreparedRun, iter
   try {
     const response = await transfer(fetchImpl, run.url, { method:run.request.method, headers, body }, run.timeoutMs)
     const ok = response.status >= 200 && response.status < 300
-    const clean = redactor(secrets)
-    const maskedHeaders = Object.fromEntries([...response.headers].map(([name,value]) => [
-      clean(name), confidential.test(name) || (run.request.useAuth && name === run.env.tokenHeader.toLowerCase()) ? '••••' : clean(value),
-    ]))
     let outcome: PrDetail['outcome'] = ok ? 'success' : 'error'
     let message = 'HTTP ' + response.status
     if (response.bodyFailure) {
       message += response.bodyFailure === 'timeout' ? ' · 응답 본문 시간 초과' : ' · 응답 본문 수신 중단'
       if (ok) { outcome = 'uncertain'; message += ' · 결과 확인 필요' }
     }
-    const maskedBody = secrets.length ? maskResponseBody(response.body,clean) : response.body
     const detail = {...base, status:response.status, outcome, message,
-      headers:maskedHeaders, body:maskedBody, durationMs:Math.round(performance.now()-started)}
+      ...maskResponse(run.env,response.headers,response.body,secrets), durationMs:Math.round(performance.now()-started)}
     const rawSource = response.bodyError || (!ok && response.body)
     return {detail,source:rawSource ? diagnosticMask(run,secrets,response.headers)(rawSource) : undefined}
   } catch (error) {

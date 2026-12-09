@@ -92,7 +92,7 @@ export class FileRailSessions {
       arm()
       try {
         client.connect({
-          host, port, username, readyTimeout: 0, keepaliveInterval: 30_000, keepaliveCountMax: 3,
+          host, port, username: '', readyTimeout: 0, keepaliveInterval: 30_000, keepaliveCountMax: 3,
           hostVerifier: (key: Buffer, verify: (ok: boolean) => void) => {
             const verifyKey = async () => {
               const fingerprint = 'SHA256:' + createHash('sha256').update(key).digest('base64')
@@ -118,6 +118,9 @@ export class FileRailSessions {
           authHandler: (_methods, _partial, next) => {
             if (this.sessions.get(tabId) !== session) return
             if (!trusted || attempted) return finish(new FileRailServiceError(tr("SSH 인증에 실패했습니다. 아이디와 비밀번호를 확인하세요.")))
+            try {
+              if (pins.get() !== trusted) return finish(new FileRailServiceError(tr("호스트 키가 바뀌었습니다. 다시 연결해 확인하세요.")))
+            } catch { return finish(new FileRailServiceError(tr("저장된 호스트 키를 확인할 수 없습니다."))) }
             attempted = true
             try {
               // ssh2 copies the password buffer into the wire packet synchronously.

@@ -4,6 +4,7 @@ import type { PrLibrary, PrRequest } from '../../src/shared/postrail'
 import type { PrRunState } from '../../src/shared/postrail-run'
 import { TooltipProvider } from '../../src/renderer/components/ui/tooltip'
 import { Home } from '../../src/renderer/workrail/Home'
+import { PostRailWidget } from '../../src/renderer/workrail/PostRailWidget'
 import { useNodeManagement } from '../../src/renderer/workrail/useNodeManagement'
 
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
@@ -147,4 +148,22 @@ it('keeps a completed one-iteration repeat associated with its result when anoth
   await act(async () => {fireEvent.click(widget().getByRole('button',{name:'조회 즉시 실행'}))})
   fireEvent.click(widget().getByRole('button',{name:'결과 보기'}))
   expect(openResult).toHaveBeenCalledWith({runId:'repeat-1',requestId:post.id,iteration:'1',repeat:true})
+})
+
+it('directs a blocked favorite to the request body and the affected attachment field',async()=>{
+  const onOpen=vi.fn()
+  const start=vi.fn(async()=>null)
+  const sendError=(requestId:string,environmentId:string|null)=>({
+    requestId,environmentId:environmentId ?? '',message:'form-data 2행: 파일을 다시 선택하세요.',preflight:true,
+  })
+  render(<TooltipProvider><PostRailWidget onOpen={onOpen} postrail={{
+    library,run:null,error:'',start,sendError,submitting:false,available:true,
+  }}/></TooltipProvider>)
+  expect(widget().queryByRole('alert')).toBeNull()
+  await act(async()=>{fireEvent.click(widget().getByRole('button',{name:'등록 즉시 실행'}))})
+  expect(start).toHaveBeenCalledWith(post,'qa','1')
+  expect(widget().getByRole('alert')).toHaveTextContent('form-data 2행')
+  expect(widget().getByRole('alert')).toHaveTextContent('PostRail에서 이 요청을 열고 본문 탭에서 파일을 다시 선택하세요.')
+  fireEvent.click(widget().getByRole('button',{name:'PostRail 열기'}))
+  expect(onOpen).toHaveBeenCalledOnce()
 })

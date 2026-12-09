@@ -3,14 +3,19 @@ import type {PrEnv, PrFile, PrLibrary, PrRequest} from '../../shared/postrail'
 import {environmentLoginErrors} from '../../shared/postrail-environment'
 import {postRailRepeatVariables, validPostRailNumber} from '../../shared/postrail-run'
 import type {PrImportPreview, PrImportRow, PrTransferKind} from '../../shared/postrail-transfer'
+import {exportOptions, teamLibrary} from './share-export'
 import {PostRailRunError} from './request-options'
 import {envDefinition, portableFileName, PostRailStoreError, requestDefinition} from './store'
 
 export const maxTransferBytes = 8 * 1024 * 1024
 const maxRows = 4096
 
-export interface PortableRequest extends PrRequest { attachments:(PrFile & {path:string})[] }
-export interface PortableLibrary extends Omit<PrLibrary,'requests'> { requests:PortableRequest[] }
+export interface PortableRequest extends PrRequest { attachments:(PrFile & {path?:string})[] }
+interface PortableEnvironment extends PrEnv { omittedVariables?:string[] }
+export interface PortableLibrary extends Omit<PrLibrary,'requests'|'environments'> {
+  requests:PortableRequest[]
+  environments:PortableEnvironment[]
+}
 
 function invalid(message:string):never {throw new PostRailStoreError(message)}
 function object(value:unknown) {
@@ -43,9 +48,13 @@ function portableRequest(input:unknown):PortableRequest {
   if (!Array.isArray(item.attachments)) invalid('요청의 첨부 목록을 확인하세요.')
   const attachments = item.attachments.map(value=>{
     const file = object(value)
-    if (typeof file.name !== 'string' || !file.name || typeof file.path !== 'string' ||
-        /[\x00-\x1f]/.test(file.path) || portableFileName(file.path) !== file.name) invalid('첨부 파일의 이름과 경로를 확인하세요.')
-    return {id:id(file.id),name:file.name,path:file.path}
+    if (typeof file.name !== 'string' || !file.name || /[\x00-\x1f/\\]/.test(file.name)) invalid('첨부 파일의 이름과 경로를 확인하세요.')
+    const ref = {id:id(file.id),name:file.name}
+    if (file.path === undefined) return ref
+    if (typeof file.path !== 'string' || /[\x00-\x1f]/.test(file.path) || portableFileName(file.path) !== file.name) {
+      invalid('첨부 파일의 이름과 경로를 확인하세요.')
+    }
+    return {...ref,path:file.path}
   })
   const files = unique(attachments)
   const refs = [definition.binaryFile,...(definition.parts ?? []).map(part=>part.file)].filter((f):f is PrFile=>!!f)
@@ -55,19 +64,36 @@ function portableRequest(input:unknown):PortableRequest {
   return {...definition,id:id(item.id),groupId:item.groupId===null ? null : id(item.groupId),nextIndex:request.nextIndex,attachments}
 }
 
-function portableEnv(input:unknown):PrEnv {
+function portableEnv(input:unknown):PortableEnvironment {
   const item = object(input)
   const env = envDefinition(item as unknown as PrEnv)
-  const issue = Object.values(environmentLoginErrors(env))[0]
+  const omitted = item.omittedVariables
+  if (omitted !== undefined && (!Array.isArray(omitted) || omitted.some(name=>
+    typeof name!=='string' || !Object.hasOwn(env.variables,name) || env.variables[name]!==''))) {
+    invalid('이름과 값을 확인하세요.')
+  }
+  const errors = environmentLoginErrors(env)
+  for (const key of ['apiOrigin','loginUrl'] as const) {
+    // An exported address template can only be resolved after entering local values.
+    if (errors[key] === '올바른 HTTP 또는 HTTPS URL을 입력하세요.' &&
+        Array.from(env[key].matchAll(/\$\{([^{}]+)\}/g)).some(([,name])=>env.variables[name]==='')) {
+      delete errors[key]
+    }
+  }
+  const issue = Object.values(errors)[0]
   if (issue) invalid(issue)
-  return {...env,id:id(item.id)}
+  return {...env,id:id(item.id),...(omitted && {omittedVariables:omitted as string[]})}
 }
 
-export function encodeLibrary(library:PortableLibrary) {
+export function encodeLibrary(library:PortableLibrary, input?:unknown) {
   validateRowCount(library.groups.length + library.requests.length + library.environments.length)
-  if (library.environments.some(env=>env.passwordMigrationPending)) invalid('환경 관리에서 이전 비밀번호를 복원한 뒤 내보내세요.')
-  const environments = library.environments.map(({passwordMigrationPending:_,...env})=>env)
-  const json = JSON.stringify({format:'PostRail',version:1,...library,environments},null,2)+'\n'
+  const options = exportOptions(input)
+  if (options.mode==='backup' && library.environments.some(env=>env.passwordMigrationPending)) {
+    invalid('환경 관리에서 이전 비밀번호를 복원한 뒤 내보내세요.')
+  }
+  const exported = options.mode==='team' ? teamLibrary(library,options) : {...library,
+    environments:library.environments.map(({passwordMigrationPending:_,...env})=>env)}
+  const json = JSON.stringify({format:'PostRail',version:1,...exported},null,2)+'\n'
   if (Buffer.byteLength(json)>maxTransferBytes) invalid('PostRail JSON 파일은 8 MiB까지 지원합니다.')
   return json
 }
@@ -94,7 +120,7 @@ function decodeLibrary(json:string):PortableLibrary {
   return {groups,requests,environments,environmentId}
 }
 
-type Entry = {kind:'group';data:PrLibrary['groups'][number]} | {kind:'environment';data:PrEnv} | {kind:'request';data:PortableRequest}
+type Entry = {kind:'group';data:PrLibrary['groups'][number]} | {kind:'environment';data:PortableEnvironment} | {kind:'request';data:PortableRequest}
 function entries(library:PortableLibrary):Entry[] {
   return [...library.groups.map(data=>({kind:'group' as const,data})),
     ...library.environments.map(data=>({kind:'environment' as const,data})),
@@ -116,12 +142,13 @@ export function previewLibrary(json:string, current:PortableLibrary) {
       const match = local.get(k)
       if (match) originals.set(k,JSON.stringify(match.data))
       const row:PrImportRow = {kind,id:data.id,name:data.name,existing:!!match}
+      if (entry.kind==='environment') row.omittedVariables = entry.data.omittedVariables
       if (entry.kind==='request') {
         if (match?.kind==='request') {
           row.localNext = postRailRepeatVariables(match.data)
           row.fileNext = postRailRepeatVariables(entry.data)
         }
-        row.paths = entry.data.attachments.map(file=>file.path)
+        row.paths = entry.data.attachments.flatMap(file=>file.path ? [file.path] : [])
       }
       preview.rows.push(row)
     }
@@ -154,7 +181,10 @@ export function selectLibrary(plan:ReturnType<typeof previewLibrary>, updates:un
     if (original && !selected.has(k)) continue
     if (entry.kind==='request') result.requests.push(entry.data)
     else if (entry.kind==='group') result.groups.push(entry.data)
-    else result.environments.push(entry.data)
+    else {
+      const {omittedVariables:_, ...env} = entry.data
+      result.environments.push(env)
+    }
   }
   return result
 }

@@ -13,11 +13,11 @@ export function postRailTransferDialogs(window:BrowserWindow) {
   let pending:ReturnType<typeof previewLibrary>|undefined
   let picking = false
   return {
-    async export(store:PostRailStore, check:()=>void) {
+    async export(store:PostRailStore, check:()=>void, options:unknown) {
       const picked = await dialog.showSaveDialog(window,{title:tr('PostRail JSON 내보내기'),defaultPath:'postrail.json',filters})
       check()
       if (picked.canceled || !picked.filePath) return
-      const json = encodeLibrary(store.readTransfer())
+      const json = encodeLibrary(store.readTransfer(), options)
       const temp = picked.filePath+'.'+randomUUID()+'.tmp'
       try {
         await writeFile(temp,json,{flag:'wx',mode:0o600})

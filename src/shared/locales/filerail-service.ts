@@ -1,4 +1,5 @@
 const messages: Record<string, readonly [string, string, string]> = {
+  "복사할 항목이 너무 많거나 폴더가 너무 깊습니다. 항목을 나누어 복사하세요.": ["The selection is too large or its folders are nested too deeply. Copy the items in smaller groups.", "項目が多すぎるか、フォルダーの階層が深すぎます。項目を分けてコピーしてください。", "所选项目过多或文件夹层级过深。请分批复制。"],
   "파일 복사": ["Copy files", "ファイルのコピー", "复制文件"],
   "이름 충돌 · 선택 대기": ["Name conflict · awaiting choice", "同名の項目 · 選択待ち", "名称冲突 · 等待选择"],
   "전송 준비 중": ["Preparing transfer", "転送の準備中", "正在准备传输"],

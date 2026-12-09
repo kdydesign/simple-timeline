@@ -6,6 +6,7 @@ export interface PrImportRow extends PrImportChoice {
   localNext?:{name:string;next:string}[]
   fileNext?:{name:string;next:string}[]
   paths?:string[]
+  omittedVariables?:string[]
 }
 export interface PrImportPreview {
   token:string
@@ -13,8 +14,11 @@ export interface PrImportPreview {
   errors:string[]
 }
 
+export interface PrExportVariable {environmentId:string; name:string}
+export type PrExportOptions = {mode:'team'; includeVariables:PrExportVariable[]} | {mode:'backup'}
+
 export interface PostRailTransferApi {
-  exportLibrary():Promise<void>
+  exportLibrary(options?:PrExportOptions):Promise<void>
   previewImport():Promise<PrImportPreview|null>
   applyImport(token:string, updates:PrImportChoice[]):Promise<void>
   cancelImport(token:string):Promise<void>

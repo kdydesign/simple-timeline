@@ -305,7 +305,7 @@
       },
       {
         "title": "Configure TLS verification",
-        "text": "New environments skip certificate verification by default for both login and API calls, accepting self-signed, expired or mismatched certificates. Disable the skip option and save to verify server identity."
+        "text": "New environments verify HTTPS certificates for login and API calls. Enabling Skip SSL certificate verification also accepts self-signed, expired or mismatched certificates. Existing environments and Home favorites use the setting saved for the selected environment."
       },
       {
         "title": "Use a variable",
@@ -468,15 +468,15 @@
     "steps": [
       {
         "title": "Export saved data",
-        "text": "Save edits first. The file includes groups, requests, environments, favorites, next numbers and attachment paths. Anyone with the JSON can read variable values, passwords, API keys and explicit auth headers."
+        "text": "Save your edits, then open JSON export. Team sharing includes only the variable values you select for each environment and lists attachments by name. Review text entered directly in requests before sharing. If you select full backup, anyone with the JSON can read saved variable values and credentials."
       },
       {
         "title": "Compare matching IDs",
-        "text": "Review additions, duplicates and updates. New IDs are added; matching IDs are skipped unless selected for replacement. Compare the next repeat numbers before importing."
+        "text": "New IDs are added. Matching IDs are skipped unless you select them for replacement. Compare the next repeat numbers. Variables listed as omitted will have empty values. Replacing an environment also clears its local values for those variables."
       },
       {
         "title": "Reopen on the destination",
-        "text": "Check the environment and next number. Attachments keep paths only. Choose the file again if it is missing, then save."
+        "text": "Select each attachment again on the Body tab. Save the request to use those files from Home. Before the first send in each environment, review the destination and referenced variable names for the request and any login call. A change to a destination or list of names requires a new confirmation."
       }
     ]
   },

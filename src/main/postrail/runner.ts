@@ -4,11 +4,16 @@ import {requestCredentials} from './diagnostics'
 import {safeDraftMessage, type PrDraftProblem} from '../../shared/postrail-console'
 import type { PrEnv, PrFile, PrLibrary, PrMethod } from '../../shared/postrail'
 import { postRailBusy, validPostRailCount, type PrDetail, type PrRow, type PrRunState, type PrStart } from '../../shared/postrail-run'
-import { PostRailRunError, prepareRun, setHeader, type PreparedRun } from './prepare'
+import { PostRailRunError, prepareRun, setHeader, type ConsentDestination, type HttpTarget, type PreparedRun } from './prepare'
 import { PostRailResults } from './results'
 import { login, LoginFailure, sendRequest, type PostRailFetch } from './transport'
 
 export { PostRailRunError } from './prepare'
+
+interface AuthorizedStart extends PrStart {
+  allowPlaintext?:boolean
+  approvedHttpTargets?:HttpTarget[]
+}
 
 interface RunStore {
   read(): PrLibrary
@@ -108,19 +113,23 @@ export class PostRailRunner {
     return prepareRun(input, this.store.read(), this.defaultTimeoutMs, !!this.token(input.environmentId), this.store.openFile?.bind(this.store))
   }
 
-  preview(input:PrStart): string[] {
-    return this.checked(input, () => this.prepare(input).httpUrls)
+  preview(input:PrStart) {
+    return this.checked(input, () => {
+      const {httpTargets,httpDisplay,destinations} = this.prepare(input)
+      return {httpTargets,httpDisplay,destinations}
+    })
   }
 
-  start(input: PrStart): PrRunState {
-    return this.checked(input, () => this.startPrepared(input))
+  start(input: AuthorizedStart, authorize?:(destinations:ConsentDestination[])=>void): PrRunState {
+    return this.checked(input, () => this.startPrepared(input,authorize))
   }
 
-  private startPrepared(input: PrStart): PrRunState {
+  private startPrepared(input: AuthorizedStart, authorize?: (destinations:ConsentDestination[])=>void): PrRunState {
     const run = this.prepare(input)
-    if (run.httpUrls.length && input.allowPlaintext !== true) throw new PostRailRunError('전송 전 실제 HTTP 평문 주소를 확인하세요.')
-    if (input.approvedHttpUrls !== undefined && (!Array.isArray(input.approvedHttpUrls) ||
-      run.httpUrls.some(url => !input.approvedHttpUrls!.includes(url)))) throw new PostRailRunError('HTTP 대상이 변경되었습니다. 평문 주소를 다시 확인하세요.')
+    if (run.httpTargets.length && input.allowPlaintext !== true) throw new PostRailRunError('전송 전 실제 HTTP 평문 주소를 확인하세요.')
+    if (input.approvedHttpTargets !== undefined && (!Array.isArray(input.approvedHttpTargets) ||
+      run.httpTargets.some(target => !input.approvedHttpTargets!.some(approved=>approved.url===target.url && approved.role===target.role)))) throw new PostRailRunError('HTTP 대상이 변경되었습니다. 평문 주소를 다시 확인하세요.')
+    authorize?.(run.destinations)
     const fetchImpl = this.fetchForEnvironment(run.env)
     const results = new PostRailResults()
     this.results?.close()

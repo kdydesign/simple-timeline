@@ -1,0 +1,16 @@
+export default {
+  '빈 값으로 가져올 환경 변수': ['Environment variables imported without values', '値を空欄にしてインポートする環境変数', '导入时留空的环境变量'],
+  '팀 공유용': ['Team sharing', 'チーム共有用', '团队共享'],
+  '전체 백업': ['Full backup', '完全バックアップ', '完整备份'],
+  '값을 포함할 환경 변수': ['Environment variables to include values for', '値を含める環境変数', '选择要包含值的环境变量'],
+  '선택한 변수 값만 포함합니다. 첨부 경로와 직접 입력한 로그인 정보는 제외됩니다. 공유 전에 요청 URL, 헤더와 본문을 확인하세요.': ['Only selected variable values are included. Attachment paths and literal login credentials are omitted. Check request URLs, headers and bodies before sharing.', '選択した変数の値だけを含めます。添付ファイルのパスや直接入力したログイン情報は含まれません。共有前にリクエストの URL、ヘッダー、本文を確認してください。', '仅包含所选变量的值。附件路径和直接输入的登录信息会被省略。共享前请检查请求 URL、请求头和正文。'],
+  '내보내기 옵션을 확인하세요.': ['Check the export options.', 'エクスポート設定を確認してください。', '请检查导出选项。'],
+  'PostRail에서 이 요청을 열고 본문 탭에서 파일을 다시 선택하세요.': ['Open this request in PostRail and select the file again on the Body tab.', 'PostRail でこのリクエストを開き、本文タブでファイルを選び直してください。', '请在 PostRail 中打开此请求，然后在正文选项卡中重新选择文件。'],
+  '가져온 요청 전송 확인': ['Confirm imported request', 'インポートしたリクエストの送信確認', '确认发送导入的请求'],
+  '이 대상으로 가져온 요청을 보내시겠습니까?': ['Send the imported request to this destination?', 'インポートしたリクエストをこの宛先に送信しますか？', '要将导入的请求发送至此目标吗？'],
+  '참조하는 환경 변수 · {0}': ['Referenced environment variables · {0}', '参照する環境変数 · {0}', '引用的环境变量 · {0}'],
+  '전송 확인 창을 열 수 없습니다.': ['Unable to open the send confirmation.', '送信確認画面を開けません。', '无法打开发送确认窗口。'],
+  '전송 대상이나 환경 변수가 변경되었습니다. 다시 확인하세요.': ['The destination or environment variables changed. Please confirm again.', '送信先または環境変数が変更されました。もう一度確認してください。', '发送目标或环境变量已更改，请重新确认。'],
+  '본 요청': ['API request', 'API リクエスト', 'API 请求'],
+  '로그인': ['Login', 'ログイン', '登录'],
+} as const

@@ -27,7 +27,7 @@ function observeConsent(app:ElectronApplication, allowed:string[]) {
       const options = second ?? ('message' in first ? first : undefined)
       if (!options) throw Error('확인 창 내용이 없습니다.')
       warnings.push([options.message, options.detail].join(' '))
-      const destinations = options.detail?.split('\n') ?? []
+      const destinations = options.detail?.split('\n').map(line=>line.replace(/^(?:본 요청|로그인) · /,'')) ?? []
       const send = options.buttons?.indexOf('보내기') ?? -1
       const allowed = destinations.length > 0 && destinations.every(url => urls.includes(url))
       return {response:allowed && send >= 0 ? send : (options.cancelId ?? 0), checkboxChecked:false}
@@ -62,7 +62,7 @@ test('sends a saved indexed POST from the editor and Home to a loopback server',
       await dock.getByRole('button', {name:'PostRail', exact:true}).click()
       await page.getByRole('button', {name:'환경 관리', exact:true}).click()
       const environment = page.getByRole('dialog', {name:'환경 관리', exact:true})
-      await expect(environment.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})).toBeChecked()
+      await expect(environment.getByRole('switch',{name:'SSL 인증서 검증 건너뛰기'})).not.toBeChecked()
       await environment.getByLabel('환경 이름').fill('로컬')
       await environment.getByRole('button', {name:'저장', exact:true}).click()
       await expect(environment).toBeHidden()
