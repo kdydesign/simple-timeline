@@ -1332,19 +1332,23 @@
   },
   "file-servers": {
     "title": "Register and connect to an SFTP server",
-    "intro": "Your computer is on the left. When you first open FileRail, saved servers appear on the right. Each server tab keeps its own connection and folder locations.",
+    "intro": "Your computer is on the left. Select the Servers tab to see saved servers on the right. Each server tab keeps its own connection and folder locations.",
     "steps": [
       {
-        "title": "Add or edit a server",
-        "text": "Choose Add server at the top right. Enter a name, host, port and username. Starting folders are optional. Choose Save to list the server, or enter a password and choose Save and connect to open it now. Choose Select server, then Edit beside a saved server. Connection changes take effect the next time you connect."
+        "title": "Add a server",
+        "text": "Choose Add server at the top right. Enter a name, host, port and username. Leave the starting folders blank to use your home folder and the SFTP login folder. Choose Save to add the server to the list, or enter a password and choose Save and connect to open it now."
       },
       {
         "title": "Connect to a saved server",
         "text": "Choose Connect beside a server in the list on the right. The dialog focuses the password field. Check the server and account shown above it, then enter your password. For a new or changed host key, compare the fingerprint with the one from your administrator. Enter your password for each new connection. If it fails, check the device’s SFTP service, port and account."
       },
       {
+        "title": "Edit or delete a saved server",
+        "text": "You can return to the Servers tab while connected. Choose Edit beside a server to see its connection details and both starting folders. Correct any fields marked with an error and save. Changes apply to the next connection. Choose Delete and confirm to remove the saved entry. Files on the server and open connections are preserved."
+      },
+      {
         "title": "Disconnect from Home",
-        "text": "The FileRail server widget on Home uses its own SSH connection. Disconnect closes it immediately when idle. During a transfer it waits for every item in the current batch, including any file conflicts. While waiting, the widget stops accepting new drops and pastes. Your FileRail tabs keep their connections."
+        "text": "On Home, the FileRail server widget uses its own SSH connection. When you move through the file list with the keyboard, the current row is highlighted. The Disconnect link closes the connection immediately when idle. During a transfer, it waits for the current batch, including any file conflicts. While waiting, the widget stops accepting new drops and pastes. Your FileRail tabs keep their connections."
       }
     ]
   },
@@ -1358,7 +1362,7 @@
       },
       {
         "title": "Track a transfer and resolve conflicts",
-        "text": "The FileRail footer and Home widget show the direction and current filename. When the size is known, the bar and percentage show how much of that file has transferred. Folders with matching names merge and files found only in the destination remain. A matching filename shows “Name conflict · awaiting choice”. Overwrite, copy under another name or skip to continue."
+        "text": "The FileRail footer and Home widget show the direction and current filename. When the size is known, the bar and percentage show how much of that file has transferred. Folders with matching names merge and files found only in the destination remain. If a filename matches, the conflict dialog title tells you whether you are uploading, downloading or copying. Compare the source and destination paths, then overwrite, copy under another name or skip to continue."
       },
       {
         "title": "Create, rename and delete",

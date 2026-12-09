@@ -19,7 +19,9 @@ export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolea
   const targetId = useId()
   const [name, setName] = useState(kind === 'rename' ? entries[0].name : '')
   const [error, setError] = useState('')
-  const deletion = location.side === 'local' ? tr("휴지통으로 이동") : tr("서버에서 영구 삭제")
+  const server = location.side === 'remote'
+  const device = server ? tr("원격 서버") : tr("내 컴퓨터")
+  const deletion = server ? tr("서버에서 영구 삭제") : tr("휴지통으로 이동")
   const {title, label, action} = {
     directory: {title:tr("새 폴더"), label:tr("폴더 이름"), action:tr("폴더 만들기")},
     file: {title:tr("새 파일"), label:tr("파일 이름"), action:tr("파일 만들기")},
@@ -33,19 +35,16 @@ export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolea
   return <FileDialog title={title} close={close} busy={busy}>
     <form className="glass-popup-form" onSubmit={submit}>
       <div className="glass-popup-body">
-        {kind === 'delete' ? <>
-          <p>{location.side === 'local' ? tr("다음 항목을 휴지통으로 이동할까요?") : tr("다음 항목을 서버에서 영구 삭제할까요?")}</p>
-          <ul>{entries.map(entry => <li key={entry.path}><code>{entry.path}</code></li>)}</ul>
-        </> : <>
-          <DialogTarget id={targetId} label={location.side === 'local' ? tr("로컬 폴더") : tr("원격 폴더")}
-            path={kind === 'rename' ? entries[0].path : location.path}/>
-          <label>{label}<input value={name} aria-describedby={targetId} onChange={event => setName(event.target.value)} required/></label>
-        </>}
+        {kind === 'delete' && <p>{server ? tr("다음 항목을 서버에서 영구 삭제할까요?") : tr("다음 항목을 휴지통으로 이동할까요?")}</p>}
+        {kind === 'rename' || kind === 'delete'
+          ? <DialogTarget id={targetId} server={server} label={kind === 'rename' ? tr("원본 · {0}", device) : device} entries={entries}/>
+          : <DialogTarget id={targetId} server={server} label={server ? tr("원격 폴더") : tr("로컬 폴더")} path={location.path}/>}
+        {kind !== 'delete' && <label>{label}<input value={name} aria-describedby={targetId} onChange={event => setName(event.target.value)} required/></label>}
         {error && <p role="alert">{error}</p>}
       </div>
       <footer className="glass-popup-footer">
         <button type="button" className="workrail-control" disabled={busy} onClick={close}>{tr("취소")}</button>
-        <button className="workrail-control workrail-primary" disabled={busy || (kind !== 'delete' && !name)}>
+        <button className="workrail-control workrail-primary" aria-describedby={kind === 'delete' ? targetId : undefined} disabled={busy || (kind !== 'delete' && !name)}>
           {action}
         </button>
       </footer>
@@ -54,9 +53,10 @@ export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolea
 }
 const localSide = {side:'local'} as const
 
-export function FileWorkspace({api, tab, visible, active, connect, serverPane, transferTools, footer}: {
+export function FileWorkspace({api, tab, visible, active, connect, serverPane, showServers = false, transferTools, footer}: {
   api: FileRailApi; footer?: HTMLElement | null; transferTools: HTMLDivElement | null; visible:boolean; active:boolean
-} & ({tab: ServerTab; connect(): void; serverPane?: never} | {tab?: undefined; connect?: never; serverPane: React.ReactNode})) {
+  tab?: ServerTab; connect?(): void; serverPane?: React.ReactNode; showServers?: boolean
+}) {
   const workspaceId = tab?.id ?? 'local'
   const progress = useFileTransferProgress(api, workspaceId)
   const [ratio, setRatio] = useState(50)
@@ -68,10 +68,11 @@ export function FileWorkspace({api, tab, visible, active, connect, serverPane, t
   const remoteSide = useMemo(() => ({side:'remote', tabId:tab?.id ?? ''}) as const, [tab?.id])
   const local = useExplorer(api, localSide, true, tab?.profile)
   const remote = useExplorer(api, remoteSide, tab?.state === 'connected', tab?.profile)
-  const source = focused === 'remote' ? remote : local
-  const target = focused === 'remote' ? local : remote
+  const remoteFocused = !showServers && focused === 'remote'
+  const source = remoteFocused ? remote : local
+  const target = remoteFocused ? local : remote
   const connected = tab?.state === 'connected'
-  const canDrag = active && visible && connected && !busy && !edit
+  const canDrag = active && visible && !showServers && connected && !busy && !edit
   const drop = useFileDrop(local, remote, canDrag)
   const status = connected ? tr("SFTP 연결됨") : tab?.state === 'connecting' ? tr("연결 중") : tr("연결 안 됨")
   const resize = (value:number) => setRatio(Math.max(10,Math.min(90, Math.round(value))))
@@ -131,17 +132,17 @@ export function FileWorkspace({api, tab, visible, active, connect, serverPane, t
   }
   const pane = (explorer: Explorer, label: string, placeholder?: React.ReactNode) => <ExplorerPane explorer={explorer} title={label}
     startDrag={canDrag ? (event, name) => drop.start(event,explorer,name) : undefined}
-    placeholder={placeholder} active={active && visible} busy={busy} edit={kind => startEdit(kind,explorer)} copy={() => void transfer(explorer)}
+    placeholder={placeholder} active={active && visible && (!showServers || explorer.side.side === 'local')} busy={busy} edit={kind => startEdit(kind,explorer)} copy={() => void transfer(explorer)}
     paste={() => void transfer(undefined,explorer)} focus={() => setFocused(explorer.side.side)}/>
   const selection = source.listing?.entries.filter(entry => source.selected.includes(entry.name)) ?? []
   const files = selection.filter(entry => entry.kind === 'file')
   const selectedSize = files.length ? files.reduce<number | null>((sum, entry) =>
     sum === null || entry.size === null ? null : sum + entry.size, 0) : null
-  const TransferIcon = focused === 'local' ? Upload : Download
-  return <div className="fr-session" {...drop.events} role={tab ? 'tabpanel' : undefined} id={tab ? 'fr-panel-' + tab.id : undefined} hidden={!visible} aria-labelledby={tab ? 'fr-tab-' + tab.id : undefined}>
+  const TransferIcon = remoteFocused ? Download : Upload
+  return <div className="fr-session" {...drop.events} hidden={!visible}>
     {visible && transferTools && createPortal(
-      <button type="button" className="fr-primary" disabled={busy || source.loading || target.loading || !selection.length || !source.listing || !target.listing || !connected}
-        onClick={() => void transfer(source,target)}><TransferIcon/>{focused === 'local' ? tr("업로드") : tr("다운로드")}</button>, transferTools)}
+      <button type="button" className="fr-primary" disabled={showServers || busy || source.loading || target.loading || !selection.length || !source.listing || !target.listing || !connected}
+        onClick={() => void transfer(source,target)}><TransferIcon/>{remoteFocused ? tr("다운로드") : tr("업로드")}</button>, transferTools)}
     <div className="fr-panes" style={{'--fr-ratio':ratio + '%'} as CSSProperties}>
       {pane(local,tr("내 컴퓨터"))}
       <div className="pane-divider fr-grip" role="separator" aria-label={tr("로컬과 서버 영역 크기")} aria-orientation="vertical"
@@ -158,14 +159,20 @@ export function FileWorkspace({api, tab, visible, active, connect, serverPane, t
             resize(ratio + (event.key === 'ArrowRight' ? 5 : -5))
           }
         }}/>
-      {tab ? pane(remote,tab.profile.name,connected ? undefined : <div className="fr-offline">
-        <Server aria-hidden="true"/>
-        <strong>{tab.profile.name}</strong>
-        <code>{serverLoginAddress(tab.profile)}</code>
-        {tab.error && <p role="alert">{tab.error}</p>}
-        {tab.state === 'connecting' ? <span role="status">{tr("연결 중")}</span>
-          : <button type="button" className="workrail-control" onClick={connect}>{tr("다시 연결")}</button>}
-      </div>) : serverPane}
+      {tab && <div className="fr-right-panel" role="tabpanel" id={'fr-panel-' + tab.id} aria-labelledby={'fr-tab-' + tab.id} hidden={showServers}>
+        {pane(remote,tab.profile.name,connected ? undefined : <div className="fr-offline">
+          <Server aria-hidden="true"/>
+          <strong>{tab.profile.name}</strong>
+          <code>{serverLoginAddress(tab.profile)}</code>
+          {tab.error && <p role="alert">{tab.error}</p>}
+          {tab.state === 'connecting' ? <span role="status">{tr("연결 중")}</span>
+            : connect ? <button type="button" className="workrail-control" onClick={connect}>{tr("다시 연결")}</button>
+            : <span>{tr("서버가 목록에서 삭제되었습니다.")}</span>}
+        </div>)}
+      </div>}
+      {serverPane && <div className="fr-right-panel" role="tabpanel" id="fr-panel-servers" aria-labelledby="fr-tab-servers" hidden={!showServers}>
+        {showServers && serverPane}
+      </div>}
     </div>
     {visible && footer && createPortal(<div className="planrail-status fr-status">
       <i aria-hidden="true" className="fr-dot" data-state={tab?.state}/><span className="fr-connection" title={[status,tab?.profile.name].filter(Boolean).join(' · ')}>{status}{tab ? ' · ' + tab.profile.name : ''}</span>

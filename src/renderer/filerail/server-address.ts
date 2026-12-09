@@ -1,9 +1,9 @@
-import type {FileRailProfile} from '../../shared/filerail'
+import type {FileRailServerIdentity} from '../../shared/filerail'
 
-export function serverAddress({host, port}: FileRailProfile) {
+export function serverAddress({host, port}: FileRailServerIdentity) {
   return (host.includes(':') ? '[' + host + ']' : host) + ':' + port
 }
 
-export function serverLoginAddress(profile: FileRailProfile) {
+export function serverLoginAddress(profile: FileRailServerIdentity) {
   return profile.username + '@' + serverAddress(profile)
 }

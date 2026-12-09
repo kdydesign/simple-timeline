@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('fileRail', {
   profiles: () => invoke('profiles'),
   saveProfile: input => invoke('saveProfile', input),
   updateProfile: (id, input) => invoke('updateProfile', id, input),
+  deleteProfile: id => invoke('deleteProfile', id),
   connect: (id, profile, password) => invoke('connect', id, profile, password),
   disconnect: id => invoke('disconnect', id),
   browse: (side, target) => invoke('browse', side, target),

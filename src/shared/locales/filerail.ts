@@ -1,9 +1,15 @@
+import validation from './filerail-validation'
+import serverList from './filerail-servers'
+import popupLabels from './filerail-popup-labels'
 import homeFile from './filerail-home'
 import fileDrop from './filerail-drop'
 import fileDialogs from './filerail-dialogs'
 // FileRail explorer messages in English, Japanese and Simplified Chinese.
 export default {
   "서버를 선택하면 폴더와 파일을 표시합니다.": ["Select a server to browse its folders and files.", "サーバーを選択してフォルダーとファイルを表示します。", "选择服务器以浏览其文件夹和文件。"],
+  ...validation,
+  ...serverList,
+  ...popupLabels,
   ...fileDrop,
   ...homeFile,
   ...fileDialogs,

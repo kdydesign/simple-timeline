@@ -72,23 +72,24 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     const controller = new AbortController()
     prompts.set(tabId, controller)
     try {
-      const details = [key.host + ':' + key.port]
-      if (key.previousFingerprint) details.push(tr('기존 지문') + '  ' + key.previousFingerprint)
-      details.push(tr('서버 지문') + '  ' + key.fingerprint, tr('서버 관리자가 제공한 지문과 일치하는지 확인하세요.'))
+      const host = key.host.includes(':') ? '[' + key.host + ']' : key.host
+      const details = [tr('서버 주소') + '\n' + host + ':' + key.port]
+      if (key.previousFingerprint) details.push(tr('이전 지문') + '\n' + key.previousFingerprint)
+      details.push(tr('현재 지문') + '\n' + key.fingerprint, tr('서버 관리자가 제공한 지문과 일치하는지 확인하세요.'))
       const choice = await dialog.showMessageBox(window, {
         type: key.previousFingerprint ? 'warning' : 'question', title: tr('SSH 호스트 키 확인'),
         message: key.previousFingerprint ? tr('서버의 호스트 키가 변경되었습니다.') : tr('호스트 키 확인'),
-        detail: details.join('\n'), buttons: [tr('취소'), tr('지문 승인')], defaultId: 0, cancelId: 0, noLink: true, signal: controller.signal,
+        detail: details.join('\n\n'), buttons: [tr('취소'), tr('지문 승인')], defaultId: 0, cancelId: 0, noLink: true, signal: controller.signal,
       })
       return choice.response === 1 && !controller.signal.aborted && tabs.get(tabId) === scope && available()
     } finally {
       if (prompts.get(tabId) === controller) prompts.delete(tabId)
     }
   }
-  async function askConflict(info: TransferConflict, signal: AbortSignal, scope: DirectoryScope): Promise<FileRailDecision> {
+  async function askConflict(info: TransferConflict, signal: AbortSignal, source: DirectoryScope, destination: DirectoryScope): Promise<FileRailDecision> {
     if (signal.aborted || !available()) throw invalid()
     const id = randomUUID()
-    const paths = scope.side.side === 'local' ? path : path.posix
+    const paths = destination.side.side === 'local' ? path : path.posix
     let cancel: (() => void) | undefined
     try {
       return await new Promise<FileRailDecision>((resolve, reject) => {
@@ -96,7 +97,9 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
         signal.addEventListener('abort', cancel, {once: true})
         conflict = {id, resolve, canOverwrite: info.canOverwrite, paths}
         window.webContents.send(fileRailConflictChannel, {
-          id, name: paths.basename(info.destinationPath), destination: info.destinationPath, sourcePath: info.sourcePath, canOverwrite: info.canOverwrite,
+          id, name: paths.basename(info.destinationPath), sourceSide: source.side.side, destinationSide: destination.side.side,
+          sourceServer: source.server, destinationServer: destination.server,
+          sourcePath: info.sourcePath, destination: info.destinationPath, canOverwrite: info.canOverwrite,
         })
       })
     } finally {
@@ -146,7 +149,7 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
       const to = transferFs(destination)
       await assertListedDirectory(to, directory)
       if (parent) await assertListedDirectory(from, parent)
-      return await copyEntries(from, paths, to, directory, info => askConflict(info, task.abort.signal, destination), task.abort.signal, report)
+      return await copyEntries(from, paths, to, directory, info => askConflict(info, task.abort.signal, source, destination), task.abort.signal, report)
     } finally {
       task.abort.signal.removeEventListener('abort', clearProgress)
       clearProgress()
@@ -158,6 +161,7 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
     if (!available() || event.sender !== window.webContents || !event.senderFrame || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== url) throw invalid()
     const [a, b, c, d] = args
     if (method === 'profiles' && !args.length) return profiles.list()
+    if (method === 'deleteProfile' && args.length === 1) return profiles.delete(identifier(a))
     if ((method === 'saveProfile' && args.length === 1) || (method === 'updateProfile' && args.length === 2)) {
       const v = record(method === 'saveProfile' ? a : b)
       if (Object.keys(v).some(k => !['name','host','port','username','localStart','remoteStart'].includes(k))) throw invalid()
@@ -173,7 +177,8 @@ export function registerFileRailIpc(window: BrowserWindow, url: string, profile:
       const saved = profiles.get(identifier(b))
       if (typeof c !== 'string') throw invalid()
       void disconnect(tabId)
-      const scope = new DirectoryScope({side: 'remote', tabId}, saved.remoteStart)
+      const {name, host, port, username} = saved
+      const scope = new DirectoryScope({side: 'remote', tabId}, saved.remoteStart, {name, host, port, username})
       tabs.set(tabId, scope)
       try {
         await sessions.connect(tabId, saved, c, key => approve(scope, key))

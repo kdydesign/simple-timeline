@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type DragEvent} from 'react'
 import type {FileRailEntry, FileRailLocation} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
-import {FileDialog} from './Dialogs'
+import {DialogTarget, FileDialog} from './Dialogs'
 import type {Explorer} from './useExplorer'
 import './file-drop.css'
 
@@ -93,10 +93,10 @@ export function FileDropDialog({drop, server, close, confirm}: {
   return <FileDialog title={upload ? tr("업로드 확인") : tr("다운로드 확인")} close={close}>
     <div className="glass-popup-body">
       <p>{tr("{0}개 항목", drop.entries.length)}</p>
-      <div className="fr-conflict-path"><small>{tr("보낼 항목 · {0}", upload ? computer : server)}</small>
-        <ul className="fr-drop-paths">{drop.entries.map(entry => <li key={entry.path}><code>{entry.path}</code></li>)}</ul>
+      <div className="fr-transfer-context">
+        <DialogTarget server={!upload} label={tr("보낼 항목 · {0}", upload ? computer : server)} entries={drop.entries}/>
+        <DialogTarget server={upload} label={tr("받는 폴더 · {0}", upload ? server : computer)} path={drop.destination.path}/>
       </div>
-      <div className="fr-conflict-path"><small>{tr("받는 폴더 · {0}", upload ? server : computer)}</small><code>{drop.destination.path}</code></div>
     </div>
     <footer className="glass-popup-footer">
       <button type="button" className="workrail-control" onClick={close}>{tr("취소")}</button>

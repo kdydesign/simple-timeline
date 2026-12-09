@@ -94,7 +94,7 @@ test('initial bounds fit display and hidden About uses current app metadata with
   return {b:w.getBounds(),a};
  });
  expect(bounds.b.width).toBe(Math.min(1707,bounds.a.width));
- expect(bounds.b.height).toBe(Math.min(890,bounds.a.height));
+ expect(bounds.b.height).toBe(Math.min(719,bounds.a.height));
  await d.page.getByRole('button',{name:'프로젝트 추가',exact:true}).click();
  await d.page.getByLabel('프로젝트 이름',{exact:true}).fill('About 입력 보호');
  const info=await d.app.evaluate(async({BrowserWindow,dialog,app})=>{

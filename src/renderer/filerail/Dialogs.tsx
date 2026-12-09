@@ -1,9 +1,8 @@
-import {useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
+import {useId, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {FolderOpen, Server} from 'lucide-react'
 import {serverLoginAddress} from './server-address'
 import {tr} from '../../shared/locale'
-import {hostError, portError} from '../../shared/termrail-endpoint'
-import type {FileRailConflict, FileRailDecision, FileRailProfile, FileRailProfileInput} from '../../shared/filerail'
+import type {FileRailConflict, FileRailDecision, FileRailEntry, FileRailProfile, FileRailServerIdentity} from '../../shared/filerail'
 import {IconButton} from '../components/Icon'
 import '../termrail/termrail.css'
 import '../termrail/workspace-dialog.css'
@@ -40,62 +39,18 @@ export function FileDialog({title, close, children, busy = false}: {
   </dialog>
 }
 
-export function ServerDialog({profile, close, save}: {
-  profile?: FileRailProfile; close(): void; save(input: FileRailProfileInput, password?: string): Promise<void>
-}) {
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const data = new FormData(event.currentTarget)
-    const field = (name: string) => String(data.get(name) ?? '').trim()
-    const connect = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'connect'
-    const password = String(data.get('password') ?? '')
-    const invalid = hostError(field('host')) || portError(field('port')) || (!field('name') || !field('username') ? tr("이름과 사용자 이름을 입력하세요.") : '') ||
-      (connect && !password ? tr("이번 연결에 사용할 비밀번호를 입력하세요.") : '')
-    if (invalid) {setError(invalid); return}
-    setBusy(true)
-    setError('')
-    try {
-      const input = {name:field('name'), host:field('host'), port:Number(field('port')), username:field('username'),
-        ...(field('localStart') && {localStart:field('localStart')}), ...(field('remoteStart') && {remoteStart:field('remoteStart')})}
-      await save(input, connect ? password : undefined)
-    } catch (reason) {setError(errorMessage(reason)); setBusy(false)}
-  }
-  return <FileDialog title={profile ? tr("서버 수정") : tr("서버 추가")} close={close} busy={busy}>
-    <form className="glass-popup-form" onSubmit={submit} autoComplete="off">
-      <div className="glass-popup-body">
-        <label>{tr("서버 이름")}<input name="name" defaultValue={profile?.name} required maxLength={60} placeholder={tr("예: QA 장비")}/></label>
-        <div className="termrail-endpoint">
-          <label>{tr("호스트")}<input name="host" defaultValue={profile?.host} required placeholder="qa.example.test" spellCheck={false}/></label>
-          <label>{tr("포트")}<input name="port" type="number" min={1} max={65535} defaultValue={profile?.port ?? 22} required/></label>
-        </div>
-        <label>{tr("사용자 이름")}<input name="username" defaultValue={profile?.username} required spellCheck={false}/></label>
-        {!profile && <>
-          <label>{tr("비밀번호")}<input name="password" type="password" aria-describedby="fr-password-hint"/></label>
-          <small id="fr-password-hint">{tr("사용자 이름은 저장합니다. 비밀번호는 접속할 때마다 입력합니다.")}</small>
-        </>}
-        <details open={Boolean(profile?.localStart || profile?.remoteStart)}><summary><span>{tr("시작 폴더 지정")}</span> <small>{tr("선택")}</small></summary>
-          <label>{tr("내 컴퓨터")}<input name="localStart" defaultValue={profile?.localStart} placeholder={tr("기본값: 내 홈 폴더")} spellCheck={false}/></label>
-          <label>{tr("서버")}<input name="remoteStart" defaultValue={profile?.remoteStart} placeholder={tr("기본값: SFTP 로그인 폴더")} spellCheck={false}/></label>
-        </details>
-        {error && <p role="alert">{error}</p>}
-      </div>
-      <footer className="glass-popup-footer">
-        <button className="workrail-control" type="button" onClick={close} disabled={busy}>{tr("취소")}</button>
-        <button className={profile ? "workrail-control workrail-primary" : "workrail-control"} type="submit" disabled={busy}>{tr("저장")}</button>
-        {!profile && <button className="workrail-control workrail-primary" type="submit" value="connect" disabled={busy}>{tr("저장 후 연결")}</button>}
-      </footer>
-    </form>
-  </FileDialog>
-}
+type DialogTargetProps = {id?:string; server?:boolean; endpoint?:FileRailServerIdentity; label:string} &
+  ({path:string; entries?:never} | {path?:never; entries:FileRailEntry[]})
 
-export function DialogTarget({id, server, label, path}: {id:string; server?:boolean; label:string; path:string}) {
+export function DialogTarget({id, server, endpoint, label, path, entries}: DialogTargetProps) {
   const Icon = server ? Server : FolderOpen
-  return <p id={id} className="fr-dialog-target">
-    <Icon aria-hidden="true"/><span>{label}</span>{' '}<code>{path}</code>
-  </p>
+  return <div id={id} className="fr-dialog-target">
+    <div className="fr-target-heading"><Icon aria-hidden="true"/>{label}</div>
+    {endpoint && <div className="fr-target-server"><strong>{endpoint.name}</strong>{' '}<bdi>{serverLoginAddress(endpoint)}</bdi></div>}
+    {entries ? <ul className="fr-target-entries">{entries.map(entry => <li key={entry.path}>
+      <strong>{entry.name}</strong>{' '}<code>{entry.path}</code>
+    </li>)}</ul> : <code>{path}</code>}
+  </div>
 }
 
 export function LoginDialog({profile, close, connect}: {
@@ -126,18 +81,29 @@ export function ConflictDialog({conflict, resolve}: {
   const [name, setName] = useState(conflict.name)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const sourceRemote = conflict.sourceSide === 'remote'
+  const destinationRemote = conflict.destinationSide === 'remote'
+  const title = sourceRemote === destinationRemote ? tr("복사 중 이름 충돌")
+    : destinationRemote ? tr("업로드 중 이름 충돌") : tr("다운로드 중 이름 충돌")
+  const contextId = useId()
   async function decide(decision: FileRailDecision) {
     if (busy) return
     setBusy(true)
     try {await resolve(decision)} catch (reason) {setError(errorMessage(reason)); setBusy(false)}
   }
   const skip = () => {void decide({action:'skip'})}
-  return <FileDialog title={tr("같은 이름의 항목이 있습니다.")} close={skip} busy={busy}>
-    <form className="glass-popup-form" onSubmit={event => {event.preventDefault(); void decide({action:'rename', name})}}>
+  return <FileDialog title={title} close={skip} busy={busy}>
+    <form className="glass-popup-form" onSubmit={event => {
+      event.preventDefault()
+      if (rename && name && name !== conflict.name) void decide({action:'rename', name})
+    }}>
       <div className="glass-popup-body">
-        <div className="fr-conflict-path"><small>{tr("원본")}</small><code>{conflict.sourcePath}</code></div>
-        <div className="fr-conflict-path"><small>{tr("대상")}</small><code>{conflict.destination}</code></div>
-        {rename && <label>{tr("새 이름")}<input value={name} required autoFocus onChange={event => setName(event.target.value)}/></label>}
+        <strong className="fr-conflict-name">{conflict.name}</strong>
+        <div className="fr-transfer-context" id={contextId}>
+          <DialogTarget server={sourceRemote} endpoint={conflict.sourceServer} label={tr("원본 · {0}", sourceRemote ? tr("원격 서버") : tr("내 컴퓨터"))} path={conflict.sourcePath}/>
+          <DialogTarget server={destinationRemote} endpoint={conflict.destinationServer} label={tr("대상 · {0}", destinationRemote ? tr("원격 서버") : tr("내 컴퓨터"))} path={conflict.destination}/>
+        </div>
+        {rename && <label>{tr("새 이름")}<input value={name} required autoFocus aria-describedby={contextId} onChange={event => setName(event.target.value)}/></label>}
         {error && <p role="alert">{error}</p>}
       </div>
       <footer className="glass-popup-footer">

@@ -12,10 +12,10 @@
 
 | 구성 요소 | 책임 |
 | --- | --- |
-| React 화면 | FileRail은 초기 원격 패널에 [저장 서버 목록](../../src/renderer/filerail/SavedServerPane.tsx)을 표시하고 연결 후에는 탭별 경로·목록·선택 상태를 관리한다. 파일 작업에는 [전용 preload](../../src/preload/filerail.ts)의 고정 메서드를 호출한다. 화면에 전달하는 값과 이벤트는 [공유 타입](../../src/shared/filerail.ts)에 정의한다. |
+| React 화면 | FileRail은 서버 목록 탭을 선택하면 원격 패널에 [저장 서버 목록](../../src/renderer/filerail/SavedServerPane.tsx)을 표시하고 연결 탭마다 경로·목록·선택 상태를 관리한다. 파일 작업에는 [전용 preload](../../src/preload/filerail.ts)의 고정 메서드를 호출한다. 화면에 전달하는 값과 이벤트는 [공유 타입](../../src/shared/filerail.ts)에 정의한다. |
 | Home 파일 위젯 | Home은 별도 원격 세션에서 FileRail의 폴더 트리와 파일 목록을 재사용한다. 탐색기에서 놓은 파일은 preload가 Electron의 `webUtils.getPathForFile`로 경로를 확인해 main에 전달한다. 원격 트리·파일 목록에서 붙여넣으면 현재 원격 경로를 main에 전달하며, main이 운영체제 파일 목록 또는 FileRail 복사 항목을 읽는다. Home과 FileRail의 이름 충돌은 공통 대기열에서 처리한다. 전송 중 Home에서 연결 해제를 누르면 추가 드롭·붙여넣기를 막고, 충돌 선택을 포함한 현재 전송 요청과 목록 갱신이 끝난 뒤 Home 세션을 닫는다. [Home 위젯](../../src/renderer/filerail/HomeFileRail.tsx) · [충돌 처리](../../src/renderer/filerail/FileRailConflicts.tsx) |
 | Electron main | [FileRail IPC](../../src/main/filerail/ipc.ts)는 메인 창의 최상위 프레임과 URL, 명령과 인자를 검사한다. [탐색 범위](../../src/main/filerail/scope.ts)는 조회한 폴더와 항목에 후속 작업을 연결한다. 운영체제 클립보드와 휴지통도 main에서 접근한다. |
-| 프로필과 연결 | [프로필](../../src/main/filerail/profiles.ts)은 서버 이름·접속 주소·사용자 이름·선택 시작 폴더를 저장한다. [SSH 세션](../../src/main/filerail/sessions.ts)은 탭별로 연결하며 새 키 또는 바뀐 키를 네이티브 확인창에서 승인한 뒤 비밀번호 인증을 진행한다. 비밀번호는 해당 연결에만 사용한다. |
+| 프로필과 연결 | [프로필](../../src/main/filerail/profiles.ts)은 서버 이름·접속 주소·사용자 이름·선택 시작 폴더를 저장한다. 프로필 삭제는 등록 정보에만 적용하며 열린 세션과 전송을 유지한다. [SSH 세션](../../src/main/filerail/sessions.ts)은 탭별로 연결하며 새 키 또는 바뀐 키를 네이티브 확인창에서 승인한 뒤 비밀번호 인증을 진행한다. 비밀번호는 해당 연결에만 사용한다. |
 | 파일 전송 | [전송기](../../src/main/filerail/transfer.ts)는 원본·대상 파일시스템 어댑터 사이에서 파일을 스트리밍한다. 대상에 기록한 바이트 수(SFTP 쓰기는 서버 확인 기준), 현재 파일 크기와 처리 단계를 IPC로 보낸다. 전송 안전 검사에서 만든 원본 스냅샷을 사용하며 진행률 계산을 위한 폴더 순회는 추가하지 않는다. [전송 상태 표시](../../src/renderer/filerail/FileTransferProgress.tsx)는 전송을 시작한 FileRail 작업 영역 또는 Home 위젯에 현재 파일의 방향·진행률 또는 충돌 대기를 표시한다. 진행률을 받을 화면의 식별자는 파일 접근 권한에 영향을 주지 않는다. 같은 이름의 디렉터리는 하위 항목을 병합한다. 파일 충돌은 요청 ID에 연결된 선택을 받아 처리하며 덮어쓰기는 일반 파일끼리 허용한다. 폴더 복사 중 오류가 발생하면 앞서 완료한 항목은 대상에 남을 수 있다. |
 | 메뉴 설정 | [설정 저장](../../src/renderer/workrail/menuPreferences.ts)은 이 기기의 renderer 저장소에서 순서와 숨긴 항목을 함께 읽는다. [설정 화면](../../src/renderer/components/MenuSettings.tsx)은 적용 전 초안을 관리한다. [앱](../../src/renderer/App.tsx)은 상단 메뉴, Home 위젯, 도구 간 진입과 알림 이동에 적용하며 이미 열린 FileRail은 숨겨도 마운트를 유지한다. |
 
@@ -93,7 +93,7 @@ SQL은 준비된 문장에 값을 바인딩하고 renderer 문자열을 SQL 구�
 닫기는 `BrowserWindow.close()`를 호출한다. 현재 X/Alt+F4는 확인 없이 트레이로 숨기며 입력과 진행 중 저장을 유지한다. 0.5.0의 매번 닫기 선택창은 [0.6.8 후속 구현](../implementation/2026-11-11-quick-actions.md)으로 대체됐다.
 트레이 Exit의 실제 종료는 진행 중 저장을 기다린 뒤 미저장 초안을 확인 없이 폐기한다. 저장 상태를 확인하지 못하면 오류를 안내하고 종료를 보류한다. [편집·종료 계약](editing-navigation-and-help.md)을 따른다.
 트레이 생성 실패 시에는 안내 후 완전 종료·취소만 제공한다. About은 main의 실제 버전과 기존 아이콘을 사용하는 native 정보창이다.
-현재 기본 창은 [window-bounds](../../src/main/window-bounds.ts)의 1707×890 DIP를 표시 모니터의 작업 영역에 제한한다. [데스크톱 개선 설계](calendar-preview-and-desktop-polish.md)의 최초 820 DIP 높이는 후속 변경으로 대체됐다.
+현재 기본 창은 [window-bounds](../../src/main/window-bounds.ts)의 1707×719 DIP를 표시 모니터의 작업 영역에 제한한다. [데스크톱 개선 설계](calendar-preview-and-desktop-polish.md)의 기본 높이는 0.6.8에서 890 DIP를 사용했고, 2.0.1에서 Home의 FileRail 서버 위젯 높이를 조정하면서 719 DIP로 줄였다.
 [close guard](../../src/main/close.ts)·[main 수명주기](../../src/main/bootstrap.ts)가 이 구분을 소유하며,
 복원·종료를 위해 renderer의 범용 권한이나 새 트레이 IPC를 추가하지 않았다.
 구현은 [창 IPC](../../src/main/window-ipc.ts), [타입](../../src/shared/window-api.ts)에 있다.

@@ -45,9 +45,14 @@ export interface FileRailListing {
   home: string
   entries: FileRailEntry[]
 }
+export type FileRailServerIdentity = Pick<FileRailProfile, 'name' | 'host' | 'port' | 'username'>
 export interface FileRailConflict {
   id: string
   name: string
+  sourceSide: FileRailSide['side']
+  destinationSide: FileRailSide['side']
+  sourceServer?: FileRailServerIdentity
+  destinationServer?: FileRailServerIdentity
   destination: string
   sourcePath: string
   canOverwrite: boolean
@@ -60,6 +65,7 @@ export interface FileRailApi {
   profiles(): Promise<FileRailProfile[]>
   saveProfile(input: FileRailProfileInput): Promise<FileRailProfile>
   updateProfile(id: string, input: FileRailProfileInput): Promise<FileRailProfile>
+  deleteProfile(id: string): Promise<void>
   connect(tabId: string, profileId: string, password: string): Promise<void>
   disconnect(tabId: string): Promise<void>
   browse(side: FileRailSide, target: { path: string } | { address: string } | { home: true } | { initial: true; profileId?: string }): Promise<FileRailListing>

@@ -1,17 +1,16 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'react'
-import {DropdownMenu} from 'radix-ui'
-import {Pencil, Plus, Server, X} from 'lucide-react'
-import {serverLoginAddress} from './server-address'
+import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent} from 'react'
+import {Plus, Server, X} from 'lucide-react'
 import {tr} from '../../shared/locale'
 import type {FileRailProfile, FileRailProfileInput} from '../../shared/filerail'
 import {TooltipProvider} from '../components/ui/tooltip'
-import {errorMessage, LoginDialog, ServerDialog} from './Dialogs'
+import {errorMessage, LoginDialog} from './Dialogs'
 import {FileWorkspace, type ServerTab} from './FileWorkspace'
 import FileRailConflicts from './FileRailConflicts'
-import {SavedServerPane} from './SavedServerPane'
+import {ServerDialog} from './ServerDialog'
+import {DeleteServerDialog, SavedServerPane} from './SavedServerPane'
 import './filerail.css'
 
-type Dialog = 'add' | {edit:FileRailProfile} | {login:FileRailProfile}
+type Dialog = 'add' | {edit:FileRailProfile} | {login:FileRailProfile} | {remove:FileRailProfile}
 export default function FileRail({active = true, sharedConflicts = false}: {active?:boolean; sharedConflicts?:boolean}) {
   const api = window.fileRail
   const [footer, setFooter] = useState<HTMLElement | null>(null)
@@ -20,15 +19,14 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
   const [tabs, setTabs] = useState<ServerTab[]>([])
   const [selected, setSelected] = useState('')
   const [dialog, setDialog] = useState<Dialog>()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [showServers, setShowServers] = useState(true)
   const [error, setError] = useState('')
   const open = useRef(new Set<string>())
-  const picker = useRef<HTMLButtonElement>(null)
   const tabList = useRef<HTMLDivElement>(null)
   const followTab = useRef(false)
-  const savedRow = useRef<string | null>(null)
-  const menuAction = useRef(false)
+  const focusAfterMutation = useRef('')
   const current = tabs.find(tab => tab.id === selected) ?? tabs[0]
+  const selectedTab = showServers || !current ? 'servers' : current.id
   useLayoutEffect(() => {
     if (!active || !followTab.current) return
     followTab.current = false
@@ -36,14 +34,13 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
     if (target) {
       target.focus({preventScroll:true})
       target.parentElement?.scrollIntoView?.({block:'nearest',inline:'nearest'})
-    } else picker.current?.focus()
-  }, [active, current?.id, dialog, tabs.length])
+    }
+  }, [active, selectedTab, dialog, tabs.length])
   useLayoutEffect(() => {
-    if (!active || dialog || !savedRow.current) return
-    document.getElementById('fr-connect-' + savedRow.current)?.focus()
-    savedRow.current = null
+    if (!active || dialog || !focusAfterMutation.current) return
+    document.getElementById(focusAfterMutation.current)?.focus()
+    focusAfterMutation.current = ''
   }, [active, dialog])
-  useEffect(() => {if (!active) setMenuOpen(false)}, [active])
   useEffect(() => {
     if (!api) return
     let mounted = true
@@ -72,6 +69,7 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
     setTabs(items => existing ? items.map(tab => tab.id === id ? pending : tab) : [...items,pending])
     followTab.current = true
     setSelected(id)
+    setShowServers(false)
     setDialog(undefined)
     try {
       await api!.connect(id,profile.id,password)
@@ -83,18 +81,30 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
   function choose(profile: FileRailProfile) {
     const existing = tabs.find(tab => tab.profile.id === profile.id)
     if (existing && existing.state !== 'disconnected') {
-      setSelected(existing.id)
-      const target = document.getElementById('fr-tab-' + existing.id)
-      target?.focus({preventScroll:true})
-      target?.parentElement?.scrollIntoView?.({block:'nearest',inline:'nearest'})
+      followTab.current = true
+      selectTab(existing.id)
     } else {
       setDialog({login:profile})
     }
   }
-  function selectMenu(action: () => void) {
-    menuAction.current = true
-    picker.current?.focus()
-    action()
+  function selectTab(id:string) {
+    setShowServers(id === 'servers')
+    if (id !== 'servers') setSelected(id)
+  }
+  function tabKey(event: KeyboardEvent<HTMLDivElement>) {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]')
+    if (!button) return
+    const ids = ['servers', ...tabs.map(tab => tab.id)]
+    const index = ids.indexOf(button.id.slice('fr-tab-'.length))
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1
+      : event.key === 'ArrowRight' ? (index + 1) % ids.length
+      : event.key === 'ArrowLeft' ? (index + ids.length - 1) % ids.length : undefined
+    if (next === undefined) return
+    event.preventDefault()
+    if (next !== index) {
+      followTab.current = true
+      selectTab(ids[next])
+    }
   }
   async function save(input:FileRailProfileInput, password?:string) {
     if (typeof dialog === 'object' && 'edit' in dialog) {
@@ -110,10 +120,19 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
     setProfiles(items => [...(items ?? []), profile])
     if (password !== undefined) void connect(profile,password)
     else {
-      if (!tabs.length) savedRow.current = profile.id
+      focusAfterMutation.current = 'fr-connect-' + profile.id
+      setShowServers(true)
       setDialog(undefined)
-      setMenuOpen(tabs.length > 0)
     }
+  }
+  async function remove(profile:FileRailProfile) {
+    await api!.deleteProfile(profile.id)
+    const list = profiles ?? []
+    const index = list.findIndex(item => item.id === profile.id)
+    const neighbor = list[index + 1] ?? list[index - 1]
+    focusAfterMutation.current = neighbor ? 'fr-connect-' + neighbor.id : 'fr-empty-add'
+    setProfiles(items => items?.filter(item => item.id !== profile.id))
+    setDialog(undefined)
   }
   async function close(tab:ServerTab) {
     try {
@@ -124,51 +143,37 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
       setSelected(current => current === tab.id ? '' : current)
     } catch (reason) {setError(errorMessage(reason))}
   }
+  const serverPane = <SavedServerPane profiles={profiles} connect={choose} add={() => setDialog('add')}
+    edit={profile => setDialog({edit:profile})} remove={profile => setDialog({remove:profile})}/>
   return <TooltipProvider><main className="filerail" aria-label="FileRail">
     <div className="fr-board">
       <header className="fr-strip">
-        <div ref={tabList} className="fr-tabs" role="tablist" aria-label={tr("서버 탭")}>
-          {tabs.map((tab,index) => <div key={tab.id} className="fr-tab" data-selected={tab.id === current?.id}>
-            <button type="button" role="tab" id={'fr-tab-' + tab.id} aria-controls={'fr-panel-' + tab.id} aria-selected={tab.id === current?.id} tabIndex={tab.id === current?.id ? 0 : -1}
-              onClick={() => setSelected(tab.id)} onKeyDown={event => {
-                const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-                  : event.key === 'ArrowRight' ? (index + 1) % tabs.length
-                  : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : undefined
-                if (next === undefined) return
-                event.preventDefault()
-                followTab.current = true
-                setSelected(tabs[next].id)
-              }}><i className="fr-dot" data-state={tab.state}/><span>{tab.profile.name}</span></button>
-            <button type="button" className="fr-close" aria-label={tr("{0} 탭 닫기",tab.profile.name)} onClick={() => void close(tab)}><X/></button>
-          </div>)}
+        <div ref={tabList} className="fr-tabs" role="tablist" aria-label={tr("서버 탭")} onKeyDown={tabKey}>
+          <div className="fr-tab" data-selected={selectedTab === 'servers'}>
+            <button type="button" role="tab" id="fr-tab-servers" aria-controls="fr-panel-servers" aria-selected={selectedTab === 'servers'}
+              tabIndex={selectedTab === 'servers' ? 0 : -1} onClick={() => selectTab('servers')}>
+              <Server aria-hidden="true"/><span>{tr("서버 목록")}</span>
+            </button>
+          </div>
+          <div className="fr-session-tabs">
+            {tabs.map(tab => <div key={tab.id} className="fr-tab" data-selected={tab.id === selectedTab}>
+              <button type="button" role="tab" id={'fr-tab-' + tab.id} aria-controls={'fr-panel-' + tab.id}
+                aria-selected={tab.id === selectedTab} tabIndex={tab.id === selectedTab ? 0 : -1}
+                onClick={() => selectTab(tab.id)}><i className="fr-dot" data-state={tab.state}/><span>{tab.profile.name}</span></button>
+              <button type="button" className="fr-close" aria-label={tr("{0} 탭 닫기",tab.profile.name)} onClick={() => void close(tab)}><X/></button>
+            </div>)}
+          </div>
         </div>
         <div className="fr-transfer" ref={setTransferTools}/>
-        <DropdownMenu.Root modal={false} open={active && menuOpen} onOpenChange={setMenuOpen}>
-          <DropdownMenu.Trigger asChild>
-            <button ref={picker} type="button" className="fr-picker" disabled={!profiles?.length}><Server aria-hidden="true"/>{tr("서버 선택")}</button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content aria-label={tr("서버 선택")} className="fr-server-menu" align="end" sideOffset={3} collisionPadding={5}
-              onCloseAutoFocus={event => {
-                if (menuAction.current) event.preventDefault()
-                menuAction.current = false
-              }}>
-              {profiles?.map(profile => <div key={profile.id} className="fr-server-row">
-                <DropdownMenu.Item onSelect={() => selectMenu(() => choose(profile))}>
-                  <span><b>{profile.name}</b><code>{serverLoginAddress(profile)}</code></span>
-                </DropdownMenu.Item>
-                <DropdownMenu.Item aria-label={tr("{0} 편집",profile.name)} onSelect={() => selectMenu(() => setDialog({edit:profile}))}>
-                  <Pencil aria-hidden="true"/>{tr("편집")}
-                </DropdownMenu.Item>
-              </div>)}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
         <button type="button" className="fr-add-server" onClick={() => setDialog('add')}><Plus aria-hidden="true"/>{tr("서버 추가")}</button>
       </header>
-      {tabs.length ? tabs.map(tab => <FileWorkspace transferTools={transferTools} footer={footer} key={tab.id} api={api} tab={tab} visible={tab.id === current?.id} active={active}
-        connect={() => setDialog({login:profiles?.find(item => item.id === tab.profile.id) ?? tab.profile})}/>)
-        : <FileWorkspace transferTools={transferTools} footer={footer} key="local" api={api} visible active={active} serverPane={<SavedServerPane profiles={profiles} connect={choose} add={() => setDialog('add')}/>}/>}
+      {tabs.length ? tabs.map(tab => {
+        const visible = tab.id === current?.id
+        const profile = profiles?.find(item => item.id === tab.profile.id)
+        return <FileWorkspace transferTools={transferTools} footer={footer} key={tab.id} api={api} tab={tab} visible={visible} active={active}
+          serverPane={visible ? serverPane : undefined} showServers={visible && showServers}
+          connect={profile ? () => setDialog({login:profile}) : undefined}/>
+      }) : <FileWorkspace transferTools={transferTools} footer={footer} api={api} visible active={active} serverPane={serverPane} showServers/>}
       {error && <div className="fr-global-error" role="alert">{error}
         <button type="button" aria-label={tr("닫기")} onClick={() => setError('')}><X/></button>
       </div>}
@@ -178,6 +183,8 @@ export default function FileRail({active = true, sharedConflicts = false}: {acti
       <ServerDialog profile={dialog === 'add' ? undefined : dialog.edit} close={() => setDialog(undefined)} save={save}/>}
     {active && typeof dialog === 'object' && 'login' in dialog && <LoginDialog profile={dialog.login}
       close={() => setDialog(undefined)} connect={password => void connect(dialog.login,password)}/>}
+    {active && typeof dialog === 'object' && 'remove' in dialog && <DeleteServerDialog profile={dialog.remove}
+      close={() => setDialog(undefined)} remove={() => remove(dialog.remove)}/>}
     {!sharedConflicts && <FileRailConflicts active={active}/>}
   </main></TooltipProvider>
 }

@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { tr, getLocale } from '../../shared/locale'
 import type { SharingState } from '../../shared/sharing'
 import { sharingDescription } from '../../shared/sharing-status'
@@ -5,7 +6,8 @@ import type { ApiError } from '../../shared/types'
 import { connectedMembers, SharingMembers, sharingRoles } from './SharingMembers'
 import { HomeWidgetFooter, HomeWidgetHeading } from './HomeWidget'
 
-export function SharingWidget({ sharing, error, onSettings, onOpen, version }: {
+export function SharingWidget({ ref, sharing, error, onSettings, onOpen, version }: {
+  ref?: Ref<HTMLElement>
   sharing: SharingState | null
   error: ApiError | null
   onOpen: () => void
@@ -16,7 +18,7 @@ export function SharingWidget({ sharing, error, onSettings, onOpen, version }: {
   const connected = !error && sharing?.status === 'connected' && sharing.role !== 'personal'
   const address = sharing?.address && (sharing.address.includes(':') ? '[' + sharing.address + ']' : sharing.address) + ':' + sharing.port
   const lastChecked = sharing?.lastCheckedAt
-  return <section className="workrail-surface workrail-widget workrail-sharing-widget" aria-labelledby="workrail-sharing-heading">
+  return <section ref={ref} className="workrail-surface workrail-widget workrail-sharing-widget" aria-labelledby="workrail-sharing-heading">
     <HomeWidgetHeading tool="planrail" id="workrail-sharing-heading">
       {sharing && <span className="workrail-widget-role">{sharingRoles[sharing.role]}</span>}
     </HomeWidgetHeading>

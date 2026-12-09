@@ -7,8 +7,8 @@ HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
 HTMLDialogElement.prototype.close ??= function () { this.open = false }
 afterEach(() => vi.unstubAllGlobals())
 
-function openServerMenu() {
-  fireEvent.keyDown(screen.getByRole('button',{name:'서버 선택'}), {key:'ArrowDown'})
+function openServerList() {
+  fireEvent.click(screen.getByRole('tab',{name:'서버 목록'}))
 }
 
 function setup(missingStart = false, missingMetadata = false, emptyProfiles = false, host = 'qa.test') {
@@ -17,6 +17,7 @@ function setup(missingStart = false, missingMetadata = false, emptyProfiles = fa
     profiles: vi.fn(async () => emptyProfiles ? [] : [profile]),
     saveProfile: vi.fn(async (input: FileRailProfileInput) => ({...input, id:'new'})),
     updateProfile: vi.fn(async (id:string, input:FileRailProfileInput) => ({...input, id})),
+    deleteProfile: vi.fn(async (_id:string) => {}),
     connect: vi.fn(async (_tabId:string, _profileId:string, _password:string) => {}), disconnect: vi.fn(async () => {}),
     browse: vi.fn(async (side: FileRailSide, target: {path:string} | {initial:true} | {home:true}) => {
       if (missingStart && 'initial' in target) throw new Error('Missing start folder')
@@ -112,9 +113,6 @@ it('keeps the failed tab available and asks for a fresh password before reconnec
   const row = within(await right.findByRole('listitem'))
   expect(row.getByText('QA')).toBeVisible()
   expect(row.getByText('[2001:db8::2]:22')).toBeVisible()
-  openServerMenu()
-  expect(await screen.findByRole('menuitem',{name:/QA.*user@\[2001:db8::2\]:22/})).toBeVisible()
-  fireEvent.keyDown(screen.getByRole('menu'),{key:'Escape'})
   fireEvent.click(row.getByRole('button',{name:'연결'}))
   function login(password:string) {
     const dialog = within(screen.getByRole('dialog',{name:'서버 연결'}))
@@ -131,11 +129,12 @@ it('keeps the failed tab available and asks for a fresh password before reconnec
   await screen.findByText('SFTP 연결됨 · QA')
   const tab = api.connect.mock.calls[0]
   expect(api.connect).toHaveBeenLastCalledWith(tab[0],'qa','second')
-  expect(screen.getAllByRole('tab')).toHaveLength(1)
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
 })
 it('shows both conflict paths and restricts overwrite to compatible files', async () => {
   const api = setup()
-  act(() => api.onConflict.mock.calls[0][0]({id:'conflict',name:'dist',destination:'/remote/dist',sourcePath:'/local/dist',canOverwrite:false}))
+  act(() => api.onConflict.mock.calls[0][0]({id:'conflict',name:'dist',sourceSide:'local',destinationSide:'remote',
+    destination:'/remote/dist',sourcePath:'/local/dist',canOverwrite:false}))
   const dialog = within(screen.getByRole('dialog'))
   expect(dialog.getByText('/remote/dist')).toBeVisible()
   expect(dialog.getByText('/local/dist')).toBeVisible()
@@ -163,8 +162,7 @@ it('keeps files with unavailable timestamp and size selectable', async () => {
 })
 it('waits for the new destination listing before enabling an upload', async () => {
   const api = setup()
-  openServerMenu()
-  fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
+  fireEvent.click(await screen.findByRole('button',{name:'연결'}))
   fireEvent.change(screen.getByLabelText('비밀번호'),{target:{value:'password'}})
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'연결'}))
   await screen.findByText('SFTP 연결됨 · QA')
@@ -195,8 +193,7 @@ function dragData() {
 
 async function connectedPanes() {
   const api = setup()
-  openServerMenu()
-  fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
+  fireEvent.click(await screen.findByRole('button',{name:'연결'}))
   fireEvent.change(screen.getByLabelText('비밀번호'),{target:{value:'session-password'}})
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'연결'}))
   const local = within(await screen.findByRole('region',{name:'내 컴퓨터'}))
@@ -265,19 +262,18 @@ it('ignores OS payloads, same-side drops and stale transfers after dragend', asy
 
 it('edits saved connection settings without interrupting the open tab and uses them for the next login', async () => {
   const api = setup()
-  openServerMenu()
-  fireEvent.click(await screen.findByRole('menuitem',{name:/QA.*user@qa.test/}))
+  fireEvent.click(await screen.findByRole('button',{name:'연결'}))
   fireEvent.change(screen.getByLabelText('비밀번호'),{target:{value:'first'}})
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'연결'}))
   await screen.findByText('SFTP 연결됨 · QA')
   expect(screen.getByRole('tab',{name:'QA'})).toHaveFocus()
-  openServerMenu()
-  fireEvent.click(await screen.findByRole('menuitem',{name:'QA 편집'}))
+  openServerList()
+  fireEvent.click(await screen.findByRole('button',{name:'QA 수정'}))
   const form = within(screen.getByRole('dialog',{name:'서버 수정'}))
-  const fields = {'서버 이름':'QA','호스트':'qa.test','포트':22,'사용자 이름':'user','내 컴퓨터':'/qa-local','서버':'/qa-remote'}
+  const fields = {'서버 이름':'QA','호스트':'qa.test','포트':22,'사용자 이름':'user','내 컴퓨터 시작 폴더':'/qa-local','서버 시작 폴더':'/qa-remote'}
   for (const [name,value] of Object.entries(fields)) expect(form.getByLabelText(name,{exact:true})).toHaveValue(value)
   expect(form.queryByLabelText('비밀번호')).toBeNull()
-  for (const [name,value] of Object.entries({'서버 이름':'Staging','호스트':'stage.test','포트':'2222','사용자 이름':'operator','내 컴퓨터':'','서버':'/next'})) {
+  for (const [name,value] of Object.entries({'서버 이름':'Staging','호스트':'stage.test','포트':'2222','사용자 이름':'operator','내 컴퓨터 시작 폴더':'','서버 시작 폴더':'/next'})) {
     fireEvent.change(form.getByLabelText(name,{exact:true}),{target:{value}})
   }
   fireEvent.click(form.getByRole('button',{name:'저장'}))
@@ -287,10 +283,10 @@ it('edits saved connection settings without interrupting the open tab and uses t
   })
   expect(api.disconnect).not.toHaveBeenCalled()
   expect(api.connect).toHaveBeenCalledTimes(1)
-  expect(screen.getByRole('tab',{name:'Staging'})).toHaveAttribute('aria-selected','true')
-  openServerMenu()
-  expect(await screen.findByRole('menuitem',{name:/Staging.*operator@stage.test:2222/})).toBeVisible()
-  fireEvent.keyDown(screen.getByRole('menu'),{key:'Escape'})
+  expect(screen.getByRole('tab',{name:'서버 목록'})).toHaveAttribute('aria-selected','true')
+  expect(screen.getByRole('button',{name:'Staging 수정'})).toBeVisible()
+  expect(screen.getByText('stage.test:2222')).toBeVisible()
+  fireEvent.click(screen.getByRole('tab',{name:'Staging'}))
   const id = api.connect.mock.calls[0][0]
   act(() => api.onDisconnected.mock.calls[0][0](id))
   fireEvent.click(screen.getByRole('button',{name:'다시 연결'}))
@@ -301,5 +297,69 @@ it('edits saved connection settings without interrupting the open tab and uses t
   fireEvent.click(login.getByRole('button',{name:'연결'}))
   await screen.findByText('SFTP 연결됨 · Staging')
   expect(api.connect).toHaveBeenLastCalledWith(id,'qa','second')
-  expect(screen.getAllByRole('tab')).toHaveLength(1)
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+})
+
+it('switches only the right pane through the tab keyboard controls during an upload', async () => {
+  const {api,local,remote} = await connectedPanes()
+  const serverTab = screen.getByRole('tab',{name:'QA'})
+  const listTab = screen.getByRole('tab',{name:'서버 목록'})
+  fireEvent.doubleClick(local.getByRole('option',{name:/docs/}))
+  await local.findByDisplayValue('/local/docs')
+  fireEvent.click(local.getByRole('option',{name:/notes.txt/}))
+  let finish!: () => void
+  api.transfer.mockImplementationOnce(() => new Promise<void>(resolve => {finish = resolve}))
+  fireEvent.click(screen.getByRole('button',{name:'업로드'}))
+  fireEvent.keyDown(serverTab,{key:'Home'})
+  expect(listTab).toHaveFocus()
+  expect(screen.getByRole('tabpanel',{name:'서버 목록'})).toBeVisible()
+  expect(local.getByDisplayValue('/local/docs')).toBeVisible()
+  expect(local.getByRole('option',{name:/notes.txt/})).toHaveAttribute('aria-selected','true')
+  expect(screen.queryByRole('region',{name:'QA'})).toBeNull()
+  await act(async () => {finish()})
+  await waitFor(() => expect(screen.queryByText('작업 중…')).toBeNull())
+  expect(screen.getByRole('button',{name:'업로드'})).toBeDisabled()
+  fireEvent.keyDown(listTab,{key:'ArrowRight'})
+  expect(serverTab).toHaveFocus()
+  expect(remote.getByRole('option',{name:/notes.txt/})).toBeVisible()
+  expect(api.connect).toHaveBeenCalledTimes(1)
+  expect(api.disconnect).not.toHaveBeenCalled()
+  expect(api.transfer).toHaveBeenCalledTimes(1)
+})
+
+it('confirms the saved server, preserves a failed deletion and removes only its registration on retry', async () => {
+  const {api} = await connectedPanes()
+  openServerList()
+  const remove = screen.getByRole('button',{name:'QA 삭제'})
+  remove.focus()
+  fireEvent.click(remove)
+  const confirm = () => within(screen.getByRole('dialog',{name:'서버 삭제'}))
+  expect(confirm().getByText('QA')).toBeVisible()
+  expect(confirm().getByText('user@qa.test:22')).toBeVisible()
+  fireEvent.click(confirm().getByRole('button',{name:'취소'}))
+  expect(remove).toHaveFocus()
+  expect(api.deleteProfile).not.toHaveBeenCalled()
+  api.deleteProfile.mockRejectedValueOnce(new Error('Storage busy'))
+  fireEvent.click(remove)
+  fireEvent.click(confirm().getByRole('button',{name:'삭제'}))
+  expect(await confirm().findByRole('alert')).toHaveTextContent('Storage busy')
+  expect(remove).toBeInTheDocument()
+  let finish!: () => void
+  api.deleteProfile.mockImplementationOnce(() => new Promise<void>(resolve => {finish = resolve}))
+  fireEvent.click(confirm().getByRole('button',{name:'삭제'}))
+  expect(confirm().getByRole('button',{name:'삭제'})).toBeDisabled()
+  expect(remove).toBeInTheDocument()
+  await act(async () => {finish()})
+  const list = within(screen.getByRole('region',{name:'서버'}))
+  expect(await list.findByText('등록된 서버가 없습니다.')).toBeVisible()
+  expect(list.getByRole('button',{name:'서버 추가'})).toHaveFocus()
+  expect(api.deleteProfile).toHaveBeenLastCalledWith('qa')
+  fireEvent.click(screen.getByRole('tab',{name:'QA'}))
+  expect(screen.getByRole('region',{name:'QA'})).toBeVisible()
+  expect(screen.getByText('SFTP 연결됨 · QA')).toBeVisible()
+  expect(api.disconnect).not.toHaveBeenCalled()
+  const tabId = api.connect.mock.calls[0][0]
+  act(() => api.onDisconnected.mock.calls[0][0](tabId))
+  expect(screen.queryByRole('button',{name:'다시 연결'})).toBeNull()
+  expect(screen.getByText('서버가 목록에서 삭제되었습니다.')).toBeVisible()
 })

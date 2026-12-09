@@ -1,7 +1,8 @@
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {isFileRailIdentifier, type FileRailEntry, type FileRailListing, type FileRailSide} from '../../shared/filerail'
+import {isFileRailIdentifier, type FileRailEntry, type FileRailListing, type FileRailServerIdentity, type FileRailSide} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
+import {fileRailPathError} from '../../shared/filerail-path'
 import {FileRailServiceError} from './errors'
 import type {TransferFileSystem} from './transfer'
 
@@ -24,14 +25,8 @@ export function entryName(value: unknown) {
 
 // Typed addresses authorize a directory lookup. Mutation targets still come from recordListing.
 export function browseAddress(paths: typeof path.posix, value: unknown) {
-  if (typeof value !== 'string' || value.length > 32767 || value.includes('\0') || !paths.isAbsolute(value)) {
+  if (typeof value !== 'string' || fileRailPathError(value, paths.sep === '\\')) {
     throw new FileRailServiceError(tr("폴더의 절대 경로를 입력하세요."))
-  }
-  if (paths.sep === '\\') {
-    const windowsPath = value.replaceAll('/', '\\')
-    const drive = /^[a-z]:\\/i.test(windowsPath)
-    const share = /^\\\\(?![?.]\\)[^\\]+\\[^\\]+/.test(windowsPath)
-    if (!drive && !share) throw new FileRailServiceError(tr("폴더의 절대 경로를 입력하세요."))
   }
   return value
 }
@@ -48,7 +43,7 @@ export class DirectoryScope {
   readonly token = randomUUID()
   private readonly reachable = new Set<string>()
   private readonly listed = new Map<string, Map<string, FileRailEntry>>()
-  constructor(readonly side: FileRailSide, readonly remoteStart?: string) {}
+  constructor(readonly side: FileRailSide, readonly remoteStart?: string, readonly server?: FileRailServerIdentity) {}
 
   recordListing(listing: FileRailListing) {
     const paths = this.side.side === 'local' ? path : path.posix

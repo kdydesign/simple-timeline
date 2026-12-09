@@ -20,7 +20,7 @@ function setup() {
       return () => {progressListeners.delete(listener)}
     },
     disconnect:vi.fn(async (_id:string) => {}), onDisconnected:vi.fn((_fn:(id:string) => void) => () => {}),
-    saveProfile:vi.fn(), updateProfile:vi.fn(), onConflict:vi.fn(), onConflictClosed:vi.fn(), resolveConflict:vi.fn(),
+    saveProfile:vi.fn(), updateProfile:vi.fn(), deleteProfile:vi.fn(), onConflict:vi.fn(), onConflictClosed:vi.fn(), resolveConflict:vi.fn(),
     transfer:vi.fn(), paste:vi.fn(), copy:vi.fn(), dropFiles:vi.fn(async () => {}), remove:vi.fn(), rename:vi.fn(), create:vi.fn(),
     browse:vi.fn(async (_side:FileRailSide) => ({path:'/release', parent:'/', home:'/', root:'/',
       entries:[{kind:'file' as const, path:'/release/notes.txt', name:'notes.txt', size:4, modifiedAt:1}]})),
@@ -89,6 +89,26 @@ it('reconnects with the updated saved profile and a fresh password', async () =>
   act(() => api.onDisconnected.mock.calls[0][0](id))
   expect(screen.getByRole('alert')).toHaveTextContent('SFTP 연결이 끊어졌습니다.')
   expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+it.each(['manual', 'remote'])('keeps the active name after profile deletion until a %s disconnect', async reason => {
+  const {api,show} = setup()
+  await selectServer()
+  login('once')
+  await screen.findByRole('option', {name:/notes.txt/})
+  show(false)
+  api.profiles.mockResolvedValue([])
+  show(true)
+  const select = screen.getByRole('combobox')
+  await waitFor(() => expect(within(select).getByRole('option', {name:'QA'})).toBeDisabled())
+  expect(select).toHaveValue('qa')
+  expect(screen.getByRole('listbox')).toBeVisible()
+  expect(api.disconnect).not.toHaveBeenCalled()
+  if (reason === 'manual') fireEvent.click(screen.getByRole('button', {name:'연결 해제'}))
+  else act(() => api.onDisconnected.mock.calls[0][0](api.connect.mock.calls[0][0]))
+  await waitFor(() => expect(select).toHaveValue(''))
+  expect(within(select).queryByRole('option', {name:'QA'})).toBeNull()
+  expect(screen.queryByRole('button', {name:'다시 연결'})).toBeNull()
 })
 
 it('pastes into the current folder from the tree and list, leaving other controls and Delete alone', async () => {

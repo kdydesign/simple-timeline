@@ -1,3 +1,4 @@
+import {Unplug} from 'lucide-react'
 import {useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent, type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
 import type {FileRailApi, FileRailEntry, FileRailLocation, FileRailProfile} from '../../shared/filerail'
@@ -40,7 +41,7 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     }
   })
   useEffect(() => {
-    if (!host) {setLogin(undefined); setDeletion(undefined); setOver(false); return}
+    if (!host) {setProfiles([]); setLogin(undefined); setDeletion(undefined); setOver(false); return}
     refreshWhenShown()
     let current = true
     void api.profiles().then(items => {if (current) setProfiles(items)})
@@ -165,6 +166,8 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     setOver(ready && !working)
   }
 
+  const savedProfile = profiles.find(profile => profile.id === tab?.profile.id)
+  const currentProfile = savedProfile ?? (tab?.state !== 'disconnected' ? tab?.profile : undefined)
   if (!host) return null
   return createPortal(<section className="workrail-surface workrail-widget workrail-file-widget" aria-labelledby="workrail-file-heading"
     data-drop-active={over || undefined} onDragOver={dragOver} onKeyDown={pasteShortcut}
@@ -177,20 +180,21 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     }}>
     <HomeWidgetHeading tool="filerail" id="workrail-file-heading">
       <div className="fr-home-connection">
-        <select aria-label={tr('등록된 서버 선택')} value={login?.id ?? tab?.profile.id ?? ''}
+        <select aria-label={tr('등록된 서버 선택')} value={login?.id ?? currentProfile?.id ?? ''}
           disabled={working || disconnecting || tab?.state === 'connecting' || !profiles.length}
           onChange={event => setLogin(profiles.find(item => item.id === event.target.value))}>
           <option value="" disabled>{profiles.length ? tr('서버 선택') : tr('등록된 서버가 없습니다.')}</option>
+          {currentProfile && !savedProfile && <option value={currentProfile.id} disabled>{currentProfile.name}</option>}
           {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
         </select>
-        {tab?.state === 'connected' && <button type="button" className="workrail-control" disabled={disconnecting}
-          onClick={requestDisconnect}>{tr('연결 해제')}</button>}
+        {tab?.state === 'connected' && <button type="button" className="workrail-link" disabled={disconnecting}
+          onClick={requestDisconnect}><Unplug size={12} aria-hidden="true"/>{tr('연결 해제')}</button>}
       </div>
     </HomeWidgetHeading>
     {!tab && <p className="workrail-muted">{profiles.length ? tr('서버를 선택하면 폴더와 파일을 표시합니다.') : tr('FileRail에서 ‘서버 추가’를 선택하세요.')}</p>}
     {tab?.state === 'connecting' && <p className="workrail-muted" role="status">{tr('연결 중')}</p>}
     {tab?.state === 'disconnected' && <div className="fr-home-recovery"><p role="alert">{tab.error}</p>
-      <button type="button" className="workrail-control" disabled={working || disconnecting} onClick={() => setLogin(profiles.find(item => item.id === tab.profile.id) ?? tab.profile)}>{tr('다시 연결')}</button></div>}
+      {savedProfile && <button type="button" className="workrail-control" disabled={working || disconnecting} onClick={() => setLogin(savedProfile)}>{tr('다시 연결')}</button>}</div>}
     {tab?.state === 'connected' && <><ExplorerPane explorer={remote} compact active title={tab.profile.name} busy={working || disconnecting}
       edit={startDelete} copy={() => {}} paste={() => void upload()} focus={() => {}}/>
       {remote.error && !remote.listing && <button type="button" className="workrail-control" onClick={() => void remote.load({home:true})}>{tr('홈 폴더')}</button>}</>}

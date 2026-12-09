@@ -1,2 +1,1 @@
 .filerail [data-fr-drop-active] { outline: 2px solid var(--accent); outline-offset: -2px; background-color: var(--selected-control); }
-.filerail-dialog .fr-drop-paths { list-style: none; padding: 0; max-height: 8em; overflow: auto; overflow-wrap: anywhere; }

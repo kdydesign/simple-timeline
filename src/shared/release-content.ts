@@ -13,6 +13,21 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.0.1',
+    summary: 'FileRail 서버 목록 관리와 파일 이름 충돌 안내',
+    menus: {
+      settings: [{type:'Fix',text:'기본 창 크기를 1707×719 DIP로 조정했습니다. 모니터의 작업 영역이 더 작으면 창 크기를 줄여서 엽니다.'}],
+      home: [
+        {type:'Fix',text:'FileRail 서버 위젯의 높이를 PlanRail 상태에 맞췄습니다. 키보드로 파일 목록을 이동하면 현재 행이 강조됩니다. 연결 해제 링크로 위젯의 SSH 연결을 닫을 수 있습니다.'},
+      ],
+      filerail: [
+        {type:'Fix',text:'서버에 접속한 뒤에도 서버 목록 탭으로 돌아가 각 서버를 연결·편집·삭제할 수 있습니다. 삭제를 확인하면 저장된 등록 정보만 지워지고 열린 연결은 계속됩니다.'},
+        {type:'Fix',text:'서버 편집 창에 로컬·서버 시작 폴더 입력란을 항상 표시합니다. 잘못 입력한 값은 해당 입력란의 안내를 보고 고칠 수 있습니다.'},
+        {type:'Fix',text:'같은 이름의 파일을 만나면 충돌 창의 제목에서 업로드·다운로드·복사 중 어떤 작업인지 확인하고 원본과 대상 경로를 비교할 수 있습니다.'},
+      ],
+    },
+  },
+  {
     version: '2.0.0',
     summary: 'SFTP 파일 전송과 메뉴 표시·순서 설정',
     menus: {

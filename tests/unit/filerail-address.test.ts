@@ -72,3 +72,16 @@ it('resolves every address label and error in all four interface languages', () 
     }
   } finally {setLocale(previous)}
 })
+
+it('checks Windows folder names after drive and UNC roots while preserving valid POSIX names', () => {
+  for (const name of ['bad*name', 'bad?name', 'bad|name', 'bad:name', 'bad"name', 'bad<name', 'bad>name',
+    'bad\u0002name', 'trailing.', 'trailing ', 'NUL.txt', 'COM¹', 'CONOUT$']) {
+    expect(() => browseAddress(path.win32, 'C:\\work\\' + name + '\\next')).toThrow()
+    expect(() => browseAddress(path.win32, '\\\\host\\share\\' + name)).toThrow()
+    expect(browseAddress(path.posix, '/srv/' + name)).toBe('/srv/' + name)
+  }
+  expect(() => browseAddress(path.win32, '\\\\host\\bad|share')).toThrow()
+  for (const target of ['C:/build/../v2.1', '\\\\qa-host\\release$\\.\\文書']) {
+    expect(browseAddress(path.win32, target)).toBe(target)
+  }
+})

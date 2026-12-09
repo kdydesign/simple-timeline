@@ -2,7 +2,7 @@ import { formatLocaleDate, tr } from '../../shared/locale'
 import { missingMacNodeManager } from '../../shared/node-management'
 import { CalendarDays, FolderOpen } from 'lucide-react'
 import { toOrdinal } from '../../domain/date'
-import { useMemo, type Ref, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type Ref, type ReactNode } from 'react'
 import type { ApiError, TimelineSnapshot } from '../../shared/types'
 import type { SharingState } from '../../shared/sharing'
 import type { TimelinePhase } from '../state/useTimeline'
@@ -47,6 +47,21 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
   onSettings?: () => void
   version?: string
 }) {
+  const sharingWidget = useRef<HTMLElement>(null)
+  const fileRow = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const status = sharingWidget.current
+    const row = fileRow.current
+    if (!status || !row) return
+    const matchHeight = () => row.style.setProperty('--home-status-height', `${status.getBoundingClientRect().height}px`)
+    matchHeight()
+    const observer = new ResizeObserver(matchHeight)
+    observer.observe(status, {box:'border-box'})
+    return () => {
+      observer.disconnect()
+      row.style.removeProperty('--home-status-height')
+    }
+  }, [showPlan, fileWidgetRef])
   const revoked = sharing?.status === 'revoked'
   const projects = useMemo(() => new Map(snapshot?.projects.map(project => [project.id, project])), [snapshot])
   const today = useMemo(() => (snapshot?.schedules ?? [])
@@ -145,13 +160,13 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
           <button type="button" className="workrail-control workrail-primary workrail-home-node-link" onClick={() => onNode('overview')}>{tr("NodeRail 열기")}</button>
         </section>}
         <div className="workrail-home-summaries">
-          {showPlan && <SharingWidget onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />}
+          {showPlan && <SharingWidget ref={sharingWidget} onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />}
           {showNode && <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode} />}
           {postrail && onPostRail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult} />}
           {deviceWidget}
         </div>
       </div>
-      {fileWidgetRef && <div className="workrail-home-file-row"><div ref={fileWidgetRef} className="workrail-home-file-slot"/></div>}
+      {fileWidgetRef && <div className="workrail-home-file-row" ref={fileRow}><div ref={fileWidgetRef} className="workrail-home-file-slot"/></div>}
     </main>
   )
 }

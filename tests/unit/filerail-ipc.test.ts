@@ -117,7 +117,10 @@ it('ties a pending overwrite to its conflict and aborts it when the document is 
   await invoke('browse', side, {path:targetDir})
   expect((await invoke('copy', location, ['test'])).ok).toBe(true)
   const paste = invoke('paste', {...side, path:targetDir})
-  await vi.waitFor(() => expect(sender.send).toHaveBeenCalledWith(fileRailConflictChannel, expect.objectContaining({canOverwrite: true})))
+  await vi.waitFor(() => expect(sender.send).toHaveBeenCalledWith(fileRailConflictChannel, expect.objectContaining({
+    canOverwrite:true, sourceSide:'local', destinationSide:'local', name:'test',
+    sourcePath:path.join(localStart, 'test'), destination:path.join(targetDir, 'test'),
+  })))
   expect(sender.send).toHaveBeenCalledWith(fileRailProgressChannel, {source:side, destination:side, name:'test',
     phase:'waiting', transferredBytes:0, totalBytes:6})
   const id = sender.send.mock.calls.find(([channel]) => channel === fileRailConflictChannel)![1].id
@@ -176,6 +179,36 @@ it('updates an existing profile in place and rejects missing IDs and secret fiel
   expect(JSON.parse(await readFile(path.join(temp,'filerail-profiles.json'),'utf8'))).toEqual([saved,second])
 })
 
+it('deletes only the selected profile and keeps files, host keys and the open session available', async () => {
+  const {invoke, temp, localStart, registration} = await setup()
+  const [other] = (await invoke('profiles')).value
+  await writeFile(path.join(localStart, 'keep.txt'), 'saved')
+  const server = await startFileRailServer(localStart)
+  try {
+    const {host, port, username, password} = server
+    const {value:profile} = await invoke('saveProfile', {name:'Fixture', host, port, username, localStart})
+    expect((await invoke('connect', 'tab', profile.id, password)).ok).toBe(true)
+    const pinsFile = path.join(temp, 'filerail-known-hosts.json')
+    const pins = await readFile(pinsFile, 'utf8')
+    for (const invalid of [null, '', '../profile', 'missing']) {
+      expect((await invoke('deleteProfile', invalid)).ok).toBe(false)
+    }
+    expect((await invoke('deleteProfile', profile.id, other.id)).ok).toBe(false)
+    expect((await invoke('profiles')).value).toEqual([other, profile])
+    expect((await invoke('deleteProfile', profile.id)).ok).toBe(true)
+    expect(JSON.parse(await readFile(path.join(temp, 'filerail-profiles.json'), 'utf8'))).toEqual([other])
+    expect((await invoke('deleteProfile', profile.id)).ok).toBe(false)
+    expect((await invoke('connect', 'tab', profile.id, password)).ok).toBe(false)
+    const listing = await invoke('browse', {side:'remote', tabId:'tab'}, {home:true})
+    expect(listing.value.entries).toContainEqual(expect.objectContaining({name:'keep.txt'}))
+    expect(await readFile(path.join(localStart, 'keep.txt'), 'utf8')).toBe('saved')
+    expect(await readFile(pinsFile, 'utf8')).toBe(pins)
+  } finally {
+    await registration.shutdown()
+    await server.stop()
+  }
+})
+
 it('binds the server and initial folder to each connection when a profile is edited', async () => {
   const {invoke} = await setup()
   const [{id}] = (await invoke('profiles')).value
@@ -227,12 +260,17 @@ it('reports a cross-tab paste to its initiating workspace without authorizing pa
   await mkdir(serverRoot)
   await writeFile(path.join(serverRoot, 'from-a'), 'content')
   const server = await startFileRailServer(serverRoot)
+  const secondServer = await startFileRailServer(serverRoot)
   const source = {side:'remote', tabId:'tab-a'}
   const other = {side:'remote', tabId:'tab-b'}
   try {
     const {host, port, username, password} = server
-    const {value: profile} = await invoke('saveProfile', {name:'Fixture', host, port, username})
-    for (const tab of [source, other]) expect((await invoke('connect', tab.tabId, profile.id, password)).ok).toBe(true)
+    const sourceServer = {name:'Source fixture', host, port, username}
+    const destinationServer = {name:'Destination fixture', host:secondServer.host, port:secondServer.port, username:secondServer.username}
+    const {value: first} = await invoke('saveProfile', sourceServer)
+    const {value: second} = await invoke('saveProfile', destinationServer)
+    expect((await invoke('connect', source.tabId, first.id, password)).ok).toBe(true)
+    expect((await invoke('connect', other.tabId, second.id, secondServer.password)).ok).toBe(true)
     expect((await invoke('browse', source, {home:true})).ok).toBe(true)
     expect((await invoke('copy', {...source, path:'/'}, ['from-a'])).ok).toBe(true)
     expect((await browse()).ok).toBe(true)
@@ -245,8 +283,21 @@ it('reports a cross-tab paste to its initiating workspace without authorizing pa
     expect(await readFile(path.join(localStart, 'from-a'), 'utf8')).toBe('content')
     expect(sender.send).toHaveBeenCalledWith(fileRailProgressChannel, {phase:'completed', workspaceId:other.tabId,
       source, destination:{side:'local'}, name:'from-a', transferredBytes:7, totalBytes:7})
+
+    expect((await invoke('updateProfile', first.id, {...sourceServer, name:'Updated fixture', host:'updated.test'})).ok).toBe(true)
+    expect((await invoke('deleteProfile', second.id)).ok).toBe(true)
+    expect((await invoke('browse', other, {home:true})).ok).toBe(true)
+    const paste = invoke('paste', {...other, path:'/'}, other.tabId)
+    await vi.waitFor(() => expect(sender.send).toHaveBeenCalledWith(fileRailConflictChannel, expect.objectContaining({
+      sourceSide:'remote', destinationSide:'remote', sourceServer, destinationServer,
+      sourcePath:'/from-a', destination:'/from-a',
+    })))
+    const [, conflict] = sender.send.mock.calls.find(([channel]) => channel === fileRailConflictChannel)!
+    expect((await invoke('resolveConflict', conflict.id, {action:'skip'})).ok).toBe(true)
+    expect((await paste).ok).toBe(true)
   } finally {
     await registration.shutdown()
     await server.stop()
+    await secondServer.stop()
   }
 })
