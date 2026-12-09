@@ -36,7 +36,7 @@ test.describe('Planrail zoom and Space pan',()=>{
     await choose(p,'2026-12-01')
     const area=await p.locator('.gantt-date-heading').boundingBox(), slider=p.getByRole('scrollbar',{name:'간트 가로 이동'})
     const before=Number(await slider.inputValue()), pointer=100
-    await p.mouse.move(area!.x+pointer,area!.y+40)
+    await p.mouse.move(area!.x+pointer,area!.y+area!.height/2)
     await p.keyboard.down('Control');await p.mouse.wheel(0,-100);await p.keyboard.up('Control')
     await expect.poll(async()=>Number(await p.locator('[data-day="2026-12-18"]').evaluate(el=>parseFloat((el as HTMLElement).style.width)))).toBeGreaterThan(28)
     const width=await p.locator('[data-day="2026-12-18"]').evaluate(el=>parseFloat((el as HTMLElement).style.width))
@@ -60,8 +60,18 @@ test.describe('Planrail zoom and Space pan',()=>{
       await p.keyboard.down('Space');await p.mouse.move(bounds.x+160,bounds.y+45);await p.mouse.down();await p.mouse.move(bounds.x+120,bounds.y+45,{steps:4});await p.mouse.up();await p.keyboard.up('Space');
       await expect.poll(async()=>Number(await slider.inputValue())).toBeCloseTo(start+40,3);await expect(p.getByRole('dialog')).toHaveCount(0);expect(await p.evaluate(()=>window.simpleTimeline.getSnapshot())).toEqual(snapshot);
     }
-    await d.restart()
-    await expect.poll(async()=>d.page.locator('[data-day]').first().evaluate(el=>parseFloat((el as HTMLElement).style.width))).toBeCloseTo(width,4)
+    await test.step('Quit the app after saving the zoom level', async () => {
+      await expect(p.getByRole('dialog')).toHaveCount(0)
+      const exited = d.app.waitForEvent('close', {timeout:10000})
+      await Promise.all([
+        exited,
+        d.app.evaluate(({app}) => { setImmediate(() => app.quit()) }),
+      ])
+    })
+    await test.step('Restore zoom from the same profile in a new app process', async () => {
+      await d.restart()
+      await expect.poll(async()=>d.page.locator('[data-day]').first().evaluate(el=>parseFloat((el as HTMLElement).style.width))).toBeCloseTo(width,4)
+    })
   })
   test('at 14px a one-day bar keeps distinct start, body and end hit areas',async({desktop:d})=>{
     const p=d.page

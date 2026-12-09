@@ -93,7 +93,10 @@ for (const fixture of certificates) test('isolates PostRail login and API certif
   const calls: {path:string,socket:Socket}[] = []
   const tokens = new Set<string>()
   const server = createServer(await serverIdentity(pki.authority,fixture.kind), (req,res) => {
-    if (req.url === '/probe') return res.end('ok')
+    if (req.url === '/probe') {
+      res.setHeader('Cache-Control','no-store')
+      return res.end('ok')
+    }
     calls.push({path:req.method+' '+req.url,socket:req.socket})
     if (req.url === '/login') {
       const token = 'fixture-' + (tokens.size+1)
@@ -105,6 +108,8 @@ for (const fixture of certificates) test('isolates PostRail login and API certif
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
+  const probeWindow = await app.evaluateHandle(({BrowserWindow}) =>
+    new BrowserWindow({show:false, webPreferences:{sandbox:true}}))
   try {
     const origin = 'https://127.0.0.1:' + (server.address() as AddressInfo).port
     const tlsResult = await new Promise<string>((resolve,reject) => {
@@ -115,10 +120,25 @@ for (const fixture of certificates) test('isolates PostRail login and API certif
       request.on('error',(error:NodeJS.ErrnoException) => error.code ? resolve(error.code) : reject(error))
     })
     expect(tlsResult).toBe(fixture.tlsResult)
-    const defaultResult = () => app.evaluate(async ({net}, url) => {
-      try { await (await net.fetch(url)).text(); return 'OK' }
-      catch (error) { return (error as Error).message }
-    },origin+'/probe')
+    // A separate page in Electron's default browser context uses Chromium's normal
+    // navigation and certificate handling, independently of the PostRail sessions.
+    const marker = 'about:blank#postrail-tls-probe'
+    await probeWindow.evaluate((window, url) => window.loadURL(url), marker)
+    const probePage = () => app.windows().find(candidate => candidate.url() === marker)
+    await expect.poll(() => Boolean(probePage())).toBe(true)
+    const probe = probePage()!
+    const defaultResult = async () => {
+      try {
+        const response = await probe.goto(origin+'/probe', {waitUntil:'commit', timeout:8000})
+        expect(response?.status()).toBe(200)
+        await expect(probe.locator('body')).toHaveText('ok')
+        return 'OK'
+      } catch (error) {
+        const certificateError = /net::(ERR_CERT_[A-Z_]+)/.exec(String(error))
+        if (!certificateError) throw error
+        return certificateError[1]
+      }
+    }
     const baseline = await defaultResult()
     if (pki.trusted) expect(baseline).toContain(fixture.chromiumError)
     else expect(baseline).toMatch(/ERR_CERT_/)
@@ -161,5 +181,7 @@ for (const fixture of certificates) test('isolates PostRail login and API certif
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve => server.close(() => resolve()))
+    await probeWindow.evaluate(window => window.destroy())
+    await probeWindow.dispose()
   }
 })

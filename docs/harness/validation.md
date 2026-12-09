@@ -119,6 +119,8 @@ latest는 다음 실행에서 덮어쓴다. 실행 시작에 running/false로 �
 completed와 passed, 개별 검사 결과를 함께 읽는다. dirty 보고서는 깨끗한 HEAD의 결과가 아니므로
 필요한 근거는 실행 SHA·환경·CI URL과 함께 문서에 남긴다. 문서 커밋 SHA와 사용자가 검증한 설치본 소스 SHA를 구분한다.
 
+PlanRail의 확대 배율 저장 검사는 앱 종료 이벤트를 먼저 구독하고, 실제 종료 후 같은 프로필로 새 프로세스를 연다. PostRail 인증서 검사는 기본 Electron 세션의 별도 창에서 일회성 HTTPS 서버에 접속해 인증서 오류 코드를 확인한다. 이 결과를 환경별 로그인·API 호출 전후에 비교한다. 테스트 서버와 인증서는 실행마다 생성한다. [PlanRail 검사](../../tests/e2e/planrail-navigation.spec.ts) · [PostRail 검사](../../tests/e2e/postrail-tls.spec.ts)
+
 ## 성능 분석
 
 최적화 전에 같은 빌드·데이터·뷰포트·조작으로 기준선을 수집한다. 제품 코드에 계측기를 추가하지 않고도 기존 Electron 테스트 빌드, 일회성 프로필과 CDP로 CPU·힙·DOM·IPC를 볼 수 있다. 원시 프로파일은 저장소 밖에 보관하고 보고서에 기준 SHA, 반복 수, 측정 단위, 미측정 항목을 남긴다. 코드 변경이 승인된 뒤에만 같은 조건에서 전후를 비교한다.
