@@ -5,7 +5,7 @@ test.use({ initialTool: 'home', seed: 'hotfix' })
 
 async function fitsWidth(element: Locator) {
   await expect(element).toBeVisible()
-  expect(await element.evaluate(el => ({
+  await expect.poll(() => element.evaluate(el => ({
     left: el.getBoundingClientRect().left >= -1,
     right: el.getBoundingClientRect().right <= window.innerWidth + 1,
     overflow: el.scrollWidth - el.clientWidth <= 2,
@@ -68,6 +68,7 @@ test('an expanded tooltip and a settings tab wrap within the narrow viewport', a
   const tip = page.locator('.app-tooltip')
   await expect(tip).toBeVisible()
   await tip.evaluate((el, text) => { el.firstChild!.textContent = text }, sample)
+  // Popper updates its collision offset after ResizeObserver measures the new content.
   await expect.poll(async () => (await tip.boundingBox())?.width ?? Infinity).toBeLessThan(630)
   await fitsWidth(tip)
   await page.keyboard.press('Escape')
