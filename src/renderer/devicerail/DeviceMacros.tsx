@@ -115,13 +115,8 @@ function RunResult({ run, initiallyExpanded, follow, inspect }: {
     // Keep authentication and interactive input controls reachable while they await a response.
     if (running && run.phase !== 'running' && run.phase !== 'connecting') return
     const panel = output.closest<HTMLElement>('.device-macros')
-    if (!panel) return
-    const panelBounds = panel.getBoundingClientRect()
-    const outputBottom = output.getBoundingClientRect().bottom
-    if (outputBottom > panelBounds.bottom || outputBottom < panelBounds.top) {
-      panel.scrollTop += outputBottom - panelBounds.bottom + panel.clientTop
-    }
-  }, [expanded, follow, initiallyExpanded, running, run.phase, run.stdout])
+    if (panel) panel.scrollTop = panel.scrollHeight
+  }, [expanded, follow, initiallyExpanded, running, run.phase, run.stdout, run.truncated, run.message])
   const phase = phaseLabels[run.phase]
   const code = run.exitCode != null ? tr("종료 코드 ") + run.exitCode : undefined
   const messageIncludesPhase = run.message === phase || run.message?.endsWith(' · ' + phase)
@@ -155,7 +150,7 @@ function RunResult({ run, initiallyExpanded, follow, inspect }: {
 function RunHistory({ runs }: { runs: DeviceMacroRun[] }) {
   const [previousResults] = useState(() => new Set(runs.filter(run => !active(run)).map(run => run.id)))
   const [pausedRunId, setPausedRunId] = useState<string>()
-  const latest = runs[0]
+  const latest = runs.at(-1)
   if (!latest) return null
   return <section className="device-run-history" aria-label={tr("매크로 실행 기록")}>
     <h4>{tr("결과")}</h4>
@@ -170,7 +165,7 @@ export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
   edit: (macro?: DeviceMacro) => void; remove: (macro: DeviceMacro) => void
 }) {
   const state = rail.snapshot.macroState[device.id]
-  const runs = [...(state?.runs ?? [])].reverse()
+  const runs = state?.runs ?? []
   const pending = runs.find(active)
   const savingFavorite = rail.pendingFavorites.has(device.id)
   const [sending, setSending] = useState(false)
@@ -188,7 +183,7 @@ export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
     try { await rail.perform(api => api.disconnect(device.id)) }
     catch (cause) { setError(deviceError(cause)) }
   }
-  return <section className="workrail-surface device-macros planrail-scroll" aria-label={tr("장비 매크로")}>
+  return <section className="device-macros planrail-scroll" aria-label={tr("장비 매크로")}>
     <header className="device-section-head"><h4>{tr("매크로")}</h4>
       <button ref={addButtonRef} className="workrail-link" type="button" disabled={savingFavorite} onClick={() => edit()}>
         <Plus size={13} aria-hidden="true"/>{tr("매크로 추가")}</button>

@@ -140,10 +140,12 @@ it('keeps keyboard focus on the same summary when the command finishes', async (
   const { rerender } = render(<Panel qaRuns={[health, running]}/>)
   screen.getByRole('button', { name: '버전 확인 삭제' }).focus()
   await user.tab()
+  expect(summary('상태 확인')).toHaveFocus()
+  await user.tab()
   expect(summary('버전 확인')).toHaveFocus()
   rerender(<Panel qaRuns={[health, version]}/>)
   expect(summary('버전 확인')).toHaveFocus()
-  await user.tab()
+  await user.tab({shift:true})
   expect(summary('상태 확인')).toHaveFocus()
 })
 

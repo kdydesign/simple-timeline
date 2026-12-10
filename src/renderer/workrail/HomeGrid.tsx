@@ -1,7 +1,8 @@
 import {Activity, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {Pencil, Scaling} from 'lucide-react'
+import {CalendarDays, Monitor, Pencil} from 'lucide-react'
 import {HomeWidgetEditContext, type HomeWidgetEdit} from './HomeWidgetHeader'
 import {tr} from '../../shared/locale'
+import {ToolIcon} from './ToolIcon'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '../components/ui/select'
 import {defaultLayout, layoutKey, limitHeight, limitWidth, readLayout, widgetOrder, widgetTitles,
   type HomeLayout, type WidgetId, type WidgetSize} from './homeLayout'
@@ -10,6 +11,13 @@ const defaultShares:Record<WidgetId, number> = {today:65, environment:35, sharin
 const primary = (id:WidgetId) => id === 'today' || id === 'environment'
 const summary = (id:WidgetId) => !primary(id) && id !== 'file'
 const step:Record<string, number> = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-1, ArrowDown:1}
+
+const widgetTools = {sharing:'planrail', node:'node', post:'postrail', device:'devicerail', file:'filerail'} as const
+function WidgetOptionIcon({id}: {id:WidgetId}) {
+  if (id === 'today') return <CalendarDays size={15} aria-hidden="true"/>
+  if (id === 'environment') return <Monitor size={15} aria-hidden="true"/>
+  return <ToolIcon tool={widgetTools[id]} size={15}/>
+}
 
 function fileRows(preceding: number) {
   return [...Array<string>(preceding).fill('max-content'), 'minmax(var(--home-status-height, 160px), 1fr)'].join(' ')
@@ -105,8 +113,10 @@ export function HomeGrid({date, widgets, onFileEditChange}: {
         title={tr('위젯 편집')} onClick={() => setEditing(true)}><Pencil size={15}/></button> : <>
         <Select value="" disabled={!addable.length} onValueChange={id => save({...layout, hidden:layout.hidden.filter(other => other !== id)})}>
           <SelectTrigger className="select-trigger" data-compact aria-label={tr('위젯 추가')}><SelectValue placeholder={tr('위젯 추가')}/></SelectTrigger>
-          <SelectContent className="select-popover" data-compact position="popper" sideOffset={3}>
-            {addable.map(id => <SelectItem key={id} value={id}>{tr(widgetTitles[id])}</SelectItem>)}
+          <SelectContent className="select-popover home-widget-picker" data-compact position="popper" align="start" sideOffset={3}>
+            {addable.map(id => <SelectItem key={id} value={id} textValue={tr(widgetTitles[id])}>
+              <span className="home-widget-option"><WidgetOptionIcon id={id}/><span>{tr(widgetTitles[id])}</span></span>
+            </SelectItem>)}
           </SelectContent>
         </Select>
         <button type="button" className="workrail-control" onClick={() => save(defaultLayout())}>{tr('기본 배치 복원')}</button>
@@ -174,7 +184,7 @@ function ResizeHandle({title, size, defaultWidth, onPreview, onSave}: {
     if (y !== start.y) next.height = limitHeight(start.height + y - start.y)
     return next
   }
-  return <button type="button" className="workrail-control home-resize" aria-label={tr('{0} 크기 조절', title)}
+  return <button type="button" className="home-resize" aria-label={tr('{0} 크기 조절', title)}
     title={tr('방향키로 너비와 높이를 조절합니다.')} aria-description={tr('방향키로 너비와 높이를 조절합니다.')}
     onPointerDown={event => {
       if (event.button !== 0 || gesture.current) return
@@ -195,5 +205,7 @@ function ResizeHandle({title, size, defaultWidth, onPreview, onSave}: {
       const {width, height} = metrics(event.currentTarget)
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') onSave({...size, width:limitWidth(width + step[event.key] * 5)})
       else onSave({...size, height:limitHeight(height + step[event.key] * 24)})
-    }}><Scaling size={14}/></button>
+    }}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 13 13 3M8 13l5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+    </svg></button>
 }

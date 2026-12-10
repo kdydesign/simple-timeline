@@ -136,8 +136,10 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
         </section>
       </div>
     </section>
-    <DeviceMacros device={device} rail={rail} addButtonRef={addMacroButton} edit={macro => setAction({ kind: 'edit', macro })}
-      remove={macro => setAction({ kind: 'delete', macro })}/>
+    <div className="workrail-surface device-macro-surface">
+      <DeviceMacros device={device} rail={rail} addButtonRef={addMacroButton} edit={macro => setAction({ kind: 'edit', macro })}
+        remove={macro => setAction({ kind: 'delete', macro })}/>
+    </div>
     {action?.kind === 'edit' && <MacroEditor device={device} macro={action.macro} save={rail.save} close={close}/>}
     {action?.kind === 'delete' && <DeviceDialog title={tr("매크로 삭제")} confirm={tr("삭제")} danger onClose={close}
       focusAfterSubmit={() => addMacroButton.current?.focus()}

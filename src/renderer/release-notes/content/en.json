@@ -3,14 +3,14 @@
     "summary": "Arrange Home widgets, merge terminal tabs, follow macro output and track server deletions",
     "menus": {
       "home": [
-        "Choose Edit widgets beside the date to add, remove, move or resize widgets. Drag a widget by its title or hover over it and choose × at the right to hide it. Home saves the layout on this computer. You can restore the default layout."
+        "Choose Edit widgets beside the date to add, remove, move or resize widgets. Drag a widget by its title or hover over it and choose × at the right to hide it. Home saves the layout on this computer. You can restore the default layout. Add widget shows each icon and name on one line. Drag the diagonal grip in the bottom-right corner to resize."
       ],
       "termrail": [
         "Drag a work tab onto the edge of a terminal in another tab to combine them. The sessions and split ratios inside the tab you move are preserved.",
         "Drag the divider between Servers and Layouts to adjust the height of each list. Use the button next to either heading to add a server or save a layout. Delete saved layouts from the list or double-click one to open it. If you have work open, confirm before replacing it."
       ],
       "devicerail": [
-        "Server information and macros now have separate sections. Running a macro expands its result and scrolls to the latest line of standard output. Read standard error in the console below."
+        "Server information and macros now have separate sections. Running a macro expands its result and scrolls to the latest line of standard output. Read standard error in the console below. The newest run appears at the end of the history. New output scrolls the macro panel to the bottom."
       ],
       "filerail": [
         "After confirming a deletion on the server, FileRail and Home show how many of the selected items have been deleted. If deletion stops, check which items remain before retrying.",

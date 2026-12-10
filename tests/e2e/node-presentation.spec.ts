@@ -424,6 +424,38 @@ test('shows borderless edit controls on the hovered widget and on keyboard focus
   await expect(move).toHaveCount(0)
 })
 
+test('widget picker fits each icon and name on one line and resize handles have no button chrome', async ({desktop:{page}}) => {
+  await page.setViewportSize({width:680, height:720})
+  await page.getByRole('button', {name:'위젯 편집',exact:true}).click()
+  const handle=page.getByRole('button',{name:'오늘의 일정 크기 조절',exact:true})
+  await handle.hover()
+  await expect(handle).toHaveCSS('border-bottom-width','0px')
+  await expect(handle).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+  const tiles=page.locator('.home-tile')
+  const names=await tiles.locator('header h3').allInnerTexts()
+  for (const name of names) {
+    const tile=tiles.filter({has:page.getByRole('heading',{name,exact:true})})
+    await tile.hover()
+    await tile.getByRole('button',{name:name+' 제거',exact:true}).click()
+  }
+  const picker=page.getByRole('combobox',{name:'위젯 추가'})
+  await picker.click()
+  for (const name of names) {
+    const option=page.getByRole('option',{name,exact:true})
+    await expect(option.locator('svg[aria-hidden="true"]')).toBeVisible()
+    const label=option.getByText(name,{exact:true})
+    expect(await label.evaluate(el=>{
+      const range=document.createRange()
+      range.selectNodeContents(el)
+      const rects=range.getClientRects()
+      const row=el.closest('[role="option"]')!.getBoundingClientRect()
+      return rects.length===1 && rects[0].right<=row.right
+    })).toBe(true)
+  }
+  await page.getByRole('option',{name:'DeviceRail 즐겨찾기'}).click()
+  await expect(page.getByRole('heading',{name:'DeviceRail 즐겨찾기'})).toBeVisible()
+})
+
 test('preserves the responsive widths of summary widgets when only their order changes', async ({desktop:{page}}) => {
   const status = page.getByRole('region', {name:'PlanRail 상태'})
   const post = page.getByRole('region', {name:'PostRail 즐겨찾기'})

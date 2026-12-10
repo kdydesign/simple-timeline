@@ -39,6 +39,9 @@ test('expanded macro results scroll inside the macro panel while the server info
     const area=page.locator('.device-workarea')
     expect(await area.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1)
     const server=page.getByRole('button',{name:device.name,exact:true})
+    const surface=panel.locator('xpath=parent::*')
+    await expect(surface).toHaveClass(/workrail-surface/)
+    const surfaceBounds=await surface.boundingBox()
     const before=await server.boundingBox()
     const infoBounds=(await info.boundingBox())!
     expect(infoBounds.y + infoBounds.height).toBeLessThan((await panel.boundingBox())!.y)
@@ -49,6 +52,8 @@ test('expanded macro results scroll inside the macro panel while the server info
       return el.scrollTop
     })).toBeGreaterThan(0)
     await expect(panel.locator('details').last().locator('pre')).toBeInViewport()
+    expect(await surface.boundingBox()).toEqual(surfaceBounds)
+    expect(await surface.evaluate(el=>el.scrollTop)).toBe(0)
     expect(await server.boundingBox()).toEqual(before)
     expect(await info.boundingBox()).toEqual(infoBounds)
     expect(await list.evaluate(el=>el.scrollTop)).toBe(0)
@@ -74,18 +79,20 @@ test('live stdout follows the newest line until the user reads another result or
   const live=panel.locator('details').filter({has:page.locator('summary',{hasText:'상태 확인'})})
   const stdout=live.locator('pre')
   await expect(live).toHaveAttribute('open','')
+  pending.truncated=true
   pending.stdout='진행 중\n'.repeat(110)+'마지막 줄'
   await publish(app,state)
   await expect(stdout).toContainText('마지막 줄')
   expect(await stdout.evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
   expect(await stdout.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThanOrEqual(1)
+  expect(await panel.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThanOrEqual(1)
   const panelBox=(await panel.boundingBox())!
   const outputBox=(await stdout.boundingBox())!
   expect(outputBox.y + outputBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height+1)
   expect(await page.locator('.device-workarea').evaluate(el=>el.scrollTop)).toBe(0)
   expect(await page.evaluate(()=>window.scrollY)).toBe(0)
 
-  const older=panel.locator('details').last()
+  const older=panel.locator('details').filter({has:page.locator('summary',{hasText:'버전 확인'})})
   await older.locator('summary').click()
   const olderOutput=older.locator('pre')
   await olderOutput.scrollIntoViewIfNeeded()

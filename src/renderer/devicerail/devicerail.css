@@ -31,7 +31,6 @@
 .device-detail { align-self: stretch; display: flex; flex-direction: column; gap: 12px; }
 .device-detail > .workrail-surface { min-height: 0; overflow: auto; overscroll-behavior-y: contain; }
 .device-info { flex: 0 1 auto; max-height: 48%; }
-.device-macros { flex: 1 1 0; }
 .device-list { display: flex; flex-direction: column; padding: 8px 12px 0; }
 .device-table-scroll { overflow: auto; }
 .device-table {
@@ -91,6 +90,8 @@
 .device-status:is([data-tone="ok"], [data-tone="bad"])::before { background: currentColor; }
 .device-stale { color: var(--muted); font-size: 11px; }
 .device-detail > .workrail-surface { border-color: var(--selected-border); padding: 13px 15px; }
+.device-detail > .device-macro-surface { display: flex; flex: 1 1 0; overflow: hidden; padding: 0; }
+.device-macros { flex: 1; min-width: 0; overflow: auto; overscroll-behavior-y: contain; padding: 13px 15px; }
 .device-detail-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
