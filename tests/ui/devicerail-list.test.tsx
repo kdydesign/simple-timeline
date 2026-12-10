@@ -267,3 +267,14 @@ it('keeps each observation with its own target, last check and last success, inc
   expect(tcp.getByText(/\[2001:db8::24\]:9000/)).toBeVisible()
   expect(tcp.queryByRole('time')).toBeNull()
 })
+
+it('places server observations and macro actions in separate panels for the selected device', async () => {
+  setup()
+  const detail = within(await screen.findByRole('region', {name:'장비 상세'}))
+  const info = detail.getByRole('region', {name:'서버 정보'})
+  const macros = detail.getByRole('region', {name:'장비 매크로'})
+  expect(within(info).getByRole('heading', {name:device.name})).toBeVisible()
+  expect(within(info).getByRole('region', {name:'SSH 검사 결과'})).toBeVisible()
+  expect(within(macros).getByRole('button', {name:'검증 API 작업 경로 실행'})).toBeEnabled()
+  expect(info).not.toContainElement(macros)
+})

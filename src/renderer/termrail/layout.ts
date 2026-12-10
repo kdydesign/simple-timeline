@@ -107,9 +107,8 @@ export function editBranch<T>(tree: Tree<T>, path: Branch, edit: (n: Tree<T>) =>
 }
 
 export type Side = 'left' | 'right' | 'top' | 'bottom'
-export function splitPane<T>(original: Tree<T>, fresh: T, side: Side): Tree<T> {
-  const leaf: Tree<T> = {kind: 'pane', pane: fresh}
+export function splitPane<T>(original: Tree<T>, incoming: Tree<T>, side: Side): Tree<T> {
   const before = side === 'left' || side === 'top'
   return {kind: 'split', direction: side === 'top' || side === 'bottom' ? 'column' : 'row',
-    ratio: .5, first: before ? leaf : original, second: before ? original : leaf}
+    ratio: .5, first: before ? incoming : original, second: before ? original : incoming}
 }

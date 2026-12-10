@@ -1,18 +1,18 @@
 import {Unplug} from 'lucide-react'
 import {useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent, type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
-import type {FileRailApi, FileRailEntry, FileRailLocation, FileRailProfile} from '../../shared/filerail'
+import type {FileRailApi, FileRailProfile} from '../../shared/filerail'
 import {tr} from '../../shared/locale'
+import {Select} from '../components/Select'
 import {HomeWidgetHeading} from '../workrail/HomeWidget'
 import {errorMessage, LoginDialog} from './Dialogs'
 import {ExplorerPane} from './ExplorerPane'
 import {NameDialog, type ServerTab} from './FileWorkspace'
 import {FileTransferProgress, useFileTransferProgress} from './FileTransferProgress'
+import {deleteEntries, type FileDeletion} from './deleteEntries'
 import {useExplorer} from './useExplorer'
 import './filerail.css'
 import './home-file.css'
-
-type Deletion = {kind:'delete'; location: FileRailLocation; entries: FileRailEntry[]}
 
 export default function HomeFileRail({host}: {host: HTMLDivElement | null}) {
   const api = window.fileRail
@@ -24,7 +24,7 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
   const [tab, setTab] = useState<ServerTab>()
   const [profiles, setProfiles] = useState<FileRailProfile[]>([])
   const [login, setLogin] = useState<FileRailProfile>()
-  const [deletion, setDeletion] = useState<Deletion>()
+  const [deletion, setDeletion] = useState<FileDeletion>()
   const [message, setMessage] = useState('')
   const [working, setWorking] = useState(false)
   const [over, setOver] = useState(false)
@@ -41,7 +41,13 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     }
   })
   useEffect(() => {
-    if (!host) {setProfiles([]); setLogin(undefined); setDeletion(undefined); setOver(false); return}
+    if (!host) {
+      setProfiles([])
+      setLogin(undefined)
+      setDeletion(current => current?.progress ? current : undefined)
+      setOver(false)
+      return
+    }
     refreshWhenShown()
     let current = true
     void api.profiles().then(items => {if (current) setProfiles(items)})
@@ -134,7 +140,7 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'v') return
     const target = event.target
     if (!(target instanceof HTMLElement) || target.closest('dialog, input, textarea, select, [contenteditable]') ||
-      !target.closest('.fr-tree, [role="listbox"]')) return
+      !target.closest('.fr-tree, .fr-entries')) return
     event.preventDefault()
     event.stopPropagation()
     void upload()
@@ -145,18 +151,11 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     if (entries.length) setDeletion({kind:'delete', location:{...side,path:remote.listing.path},entries})
   }
   async function remove() {
-    if (!deletion || busy.current || pendingDisconnect.current) return
+    if (!deletion || busy.current || remote.loading || pendingDisconnect.current) return
     const refresh = remote.afterWrite()
     busy.current = true
     setWorking(true)
-    let removed = 0
-    try {
-      for (const entry of deletion.entries) {await api.remove(deletion.location, entry.name, true); removed++}
-      setDeletion(undefined)
-    } catch (reason) {
-      if (removed) setDeletion({...deletion, entries:deletion.entries.slice(removed)})
-      throw reason
-    } finally {await finishWrite(refresh)}
+    if (await deleteEntries(api, deletion, setDeletion, () => finishWrite(refresh))) setDeletion(undefined)
   }
   function dragOver(event:DragEvent) {
     if (!event.dataTransfer.types.includes('Files')) return
@@ -169,6 +168,12 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
   const savedProfile = profiles.find(profile => profile.id === tab?.profile.id)
   const currentProfile = savedProfile ?? (tab?.state !== 'disconnected' ? tab?.profile : undefined)
   if (!host) return null
+  const selectedProfile = login ?? currentProfile
+  const options = [
+    {value:'no-server', label:profiles.length ? tr('서버 선택') : tr('등록된 서버가 없습니다.'), disabled:true},
+    ...(currentProfile && !savedProfile ? [{value:`server:${currentProfile.id}`, label:currentProfile.name, disabled:true}] : []),
+    ...profiles.map(profile => ({value:`server:${profile.id}`, label:profile.name})),
+  ]
   return createPortal(<section className="workrail-surface workrail-widget workrail-file-widget" aria-labelledby="workrail-file-heading"
     data-drop-active={over || undefined} onDragOver={dragOver} onKeyDown={pasteShortcut}
     onDragLeave={event => {if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOver(false)}}
@@ -180,13 +185,15 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     }}>
     <HomeWidgetHeading tool="filerail" id="workrail-file-heading">
       <div className="fr-home-connection">
-        <select aria-label={tr('등록된 서버 선택')} value={login?.id ?? currentProfile?.id ?? ''}
-          disabled={working || disconnecting || tab?.state === 'connecting' || !profiles.length}
-          onChange={event => setLogin(profiles.find(item => item.id === event.target.value))}>
-          <option value="" disabled>{profiles.length ? tr('서버 선택') : tr('등록된 서버가 없습니다.')}</option>
-          {currentProfile && !savedProfile && <option value={currentProfile.id} disabled>{currentProfile.name}</option>}
-          {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-        </select>
+        <div className="fr-home-server-picker">
+          {/* The native select retains the original intrinsic size for this font, locale and set of servers. */}
+          <select disabled aria-hidden="true" tabIndex={-1}>
+            {options.map(option => <option key={option.value}>{option.label}</option>)}
+          </select>
+          <Select compact escapeClipping label={tr('등록된 서버 선택')} options={options} value={selectedProfile ? `server:${selectedProfile.id}` : 'no-server'}
+            disabled={working || disconnecting || tab?.state === 'connecting' || !profiles.length}
+            onChange={id => setLogin(profiles.find(profile => `server:${profile.id}` === id))}/>
+        </div>
         {tab?.state === 'connected' && <button type="button" className="workrail-link" disabled={disconnecting}
           onClick={requestDisconnect}><Unplug size={12} aria-hidden="true"/>{tr('연결 해제')}</button>}
       </div>
@@ -204,6 +211,6 @@ function Widget({api, host}: {api:FileRailApi; host: HTMLDivElement | null}) {
     {message && <p className="fr-error" role="alert">{message}</p>}
     {login && <LoginDialog profile={login}
       close={() => setLogin(undefined)} connect={password => void connect(login, password)}/>}
-    {deletion && <NameDialog edit={deletion} busy={working} close={() => setDeletion(undefined)} apply={remove}/>}
+    {deletion && <NameDialog edit={deletion} busy={working || remote.loading} close={() => setDeletion(undefined)} apply={remove}/>}
   </section>, host)
 }

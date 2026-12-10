@@ -1,12 +1,13 @@
 import { tr } from '../../shared/locale'
 import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent} from 'react'
 import {createPortal} from 'react-dom'
-import {Plus, Save} from 'lucide-react'
+import {Plus, Save, Trash2} from 'lucide-react'
 import {libraryKey, readLibrary, type Library, type Profile, type Tab} from './layout'
-import {profileDragType, TerminalTree} from './TerminalTree'
+import {profileDragType, tabDragType, TerminalTree} from './TerminalTree'
 import {CommandMenu, type CommandMenuState} from '../components/CommandMenu'
 import {WorkspaceDialog, type Editor} from './WorkspaceControls'
 import {WorkTabDialog, type WorkTabAction} from './WorkTabDialog'
+import {LibrarySplit} from './LibrarySplit'
 import {useWorkspace} from './useWorkspace'
 import type {TermRailEndpoint} from '../../shared/termrail-ssh'
 import './termrail.css'
@@ -33,6 +34,8 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
   const [menu, setMenu] = useState<CommandMenuState | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [tabAction, setTabAction] = useState<WorkTabAction | null>(null)
+  const draggedTab = useRef<string | null>(null)
+  const saveLayoutButton = useRef<HTMLButtonElement>(null)
   const focusTabList = useRef(false)
   const addTab = useRef<HTMLButtonElement>(null)
   const lastDeviceRequest = useRef<string | null>(null)
@@ -116,6 +119,10 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     persist({profiles, layouts: exists ? library.layouts.map(l => l.name === name ? saved : l) : [...library.layouts, saved]})
     desk.bindProfiles(new Map(registrations.map(p => [p.id, p])))
   }
+  function requestLayout(saved: Library['layouts'][number], anchor: HTMLElement) {
+    if (tabs.length || windows.length) setTabAction({kind:'openLayout', saved, anchor})
+    else {report(''); desk.replace(saved.layout)}
+  }
   function popup(event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, items: CommandMenuState['items']) {
     event.preventDefault()
     const anchor = event.currentTarget
@@ -138,6 +145,11 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
       onFocus: session => tab && desk.focus(tab.id, session),
       onClose: (path, session) => tab && desk.closePane(tab.id, path, session),
       onResize: (path, ratio) => tab && desk.resize(tab.id, path, ratio),
+      acceptsTab: () => !!tab && !!draggedTab.current && draggedTab.current !== tab.id,
+      onTabDrop: (path, source, session, side) => {
+        if (tab && draggedTab.current === source) desk.moveTab(source, tab.id, path, session, side)
+        draggedTab.current = null
+      },
       onDrop: (path, profileId, side) => desk.drop(tab?.id ?? null, path, profileId, side)}}/>
   }
   function workTab(tab: Tab, index: number, local: Tab[], floating = false) {
@@ -153,6 +165,15 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     const chosen = floating || tab.id === selected
     return <div role="presentation" className="termrail-work-tab" key={tab.id} data-selected={chosen}>
       <button type="button" role="tab" aria-selected={chosen} aria-controls={'stage-' + tab.id}
+        draggable onDragStart={event => {
+          draggedTab.current = tab.id
+          event.dataTransfer.setData(tabDragType, tab.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }} onDragEnd={() => {draggedTab.current = null}}
+        onDragOver={event => {
+          if (!floating && draggedTab.current && draggedTab.current !== tab.id && event.dataTransfer.types.includes(tabDragType))
+            desk.selected(tab.id)
+        }}
         id={'tab-' + tab.id} tabIndex={chosen ? 0 : -1}
         onClick={() => {if (!floating) desk.selected(tab.id)}} {...commands} onKeyDown={event => {
           if (!floating && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
@@ -169,16 +190,25 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
     return <>
       {menu?.anchor.ownerDocument === doc && menu.anchor.isConnected && <CommandMenu menu={menu} dismiss={() => setMenu(null)}/>}
       {tabAction?.anchor.ownerDocument === doc && tabAction.anchor.isConnected &&
-        <WorkTabDialog action={tabAction} dismiss={() => setTabAction(null)} apply={name => {
+        <WorkTabDialog action={tabAction} counts={{tabs:tabs.length, windows:windows.length,
+          sessions:[...tabs, ...windows.map(entry => entry.tab)].reduce((count, tab) => count + desk.liveCount(tab), 0)}}
+          dismiss={() => setTabAction(null)} apply={name => {
           setTabAction(null)
           if (tabAction.kind === 'close') closeTabs(tabAction.ids, tabAction.anchor)
-          else {desk.rename(tabAction.id, name); tabAction.anchor.focus()}
+          else if (tabAction.kind === 'rename') {desk.rename(tabAction.id, name); tabAction.anchor.focus()}
+          else if (tabAction.kind === 'openLayout') {report(''); desk.replace(tabAction.saved.layout); tabAction.anchor.focus()}
+          else {
+            try {
+              persist({...library, layouts:library.layouts.filter(saved => saved.name !== tabAction.saved.name)})
+              saveLayoutButton.current?.focus()
+            } catch (error) {report(error instanceof Error ? error.message : tr("저장할 수 없습니다.")); tabAction.anchor.focus()}
+          }
         }}/>}
     </>
   }
   return <>
     <section aria-label="TermRail" inert={!active} className="termrail">
-      <aside className="termrail-sidebar">
+      <LibrarySplit servers={<>
         <div className="termrail-side-head">{tr("서버")}<button type="button" aria-label={tr("서버 추가")} onClick={e => setEditor({kind: 'add', anchor: e.currentTarget})}><Plus size={13} aria-hidden="true"/><span>{tr("추가")}</span></button></div>
         <div className="termrail-servers">{library.profiles.map(profile => {
           const commands = context(anchor => [
@@ -194,11 +224,23 @@ export function TermRail({active, deviceTarget, onDeviceOpened}: {
               e.dataTransfer.effectAllowed = 'copy'
             }}>{profile.name}</button>
         })}</div>
-        <div className="termrail-side-head termrail-layout-title">{tr("레이아웃")}<button aria-label={tr("레이아웃 저장")} type="button"
+      </>} layouts={<>
+        <div className="termrail-side-head termrail-layout-title">{tr("레이아웃")}<button ref={saveLayoutButton} aria-label={tr("레이아웃 저장")} type="button"
           onClick={e => setEditor({kind: 'layout', name: current ? desk.title(current) : '', anchor: e.currentTarget})}><Save size={13} aria-hidden="true"/><span>{tr("저장")}</span></button></div>
-        <div className="termrail-layouts">{library.layouts.map(saved =>
-          <button key={saved.name} type="button" title={saved.name} onClick={() => {report(''); desk.replace(saved.layout)}}>{saved.name}</button>)}</div>
-      </aside>
+        <div className="termrail-layouts">{library.layouts.map(saved => {
+          const remove = (anchor: HTMLElement) => setTabAction({kind:'deleteLayout', saved, anchor})
+          const commands = context(anchor => [[tr("레이아웃 삭제…"), () => remove(anchor)]])
+          return <div className="termrail-layout-row" key={saved.name}>
+            <button type="button" title={saved.name} {...commands} onDoubleClick={e => requestLayout(saved, e.currentTarget)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {e.preventDefault(); if (!e.repeat) requestLayout(saved, e.currentTarget)}
+                else commands.onKeyDown(e)
+              }}>{saved.name}</button>
+            <button type="button" className="termrail-delete-layout" aria-label={tr("‘{0}’ 레이아웃 삭제", saved.name)}
+              title={tr("레이아웃 삭제")} onClick={e => remove(e.currentTarget)}><Trash2 size={12} aria-hidden="true"/></button>
+          </div>
+        })}</div>
+      </>}/>
       <div className="termrail-work">
         <div className="termrail-tabs">
           <div role="tablist" aria-label={tr("작업 탭")}>{tabs.map((tab, index) => workTab(tab, index, tabs))}</div>

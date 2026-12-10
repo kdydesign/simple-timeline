@@ -96,44 +96,46 @@ function DeviceDetail({ device, rail, now, onOpenSsh, onManage }: {
     finally { setOpeningSsh(false) }
   }
   const close = () => setAction(null)
-  return <section className="workrail-surface device-detail planrail-scroll" aria-label={tr("장비 상세")}>
-    <header className="device-detail-head">
-      <ServerIdentity device={device} rail={rail}><h3>{device.name}</h3></ServerIdentity>
-      {onOpenSsh && <button type="button" className="workrail-control workrail-primary" disabled={openingSsh} onClick={() => void openSsh()}>
-        <Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>}
-      <div className="device-detail-address">
-        <p className="device-address">{sshTarget}</p>
-        {device.location && <span className="device-sub">{device.location}</span>}
+  return <section className="device-detail" aria-label={tr("장비 상세")}>
+    <section className="workrail-surface device-info planrail-scroll" aria-label={tr("서버 정보")}>
+      <header className="device-detail-head">
+        <ServerIdentity device={device} rail={rail}><h3>{device.name}</h3></ServerIdentity>
+        {onOpenSsh && <button type="button" className="workrail-control workrail-primary" disabled={openingSsh} onClick={() => void openSsh()}>
+          <Terminal size={15} aria-hidden="true"/>{tr("SSH 열기")}</button>}
+        <div className="device-detail-address">
+          <p className="device-address">{sshTarget}</p>
+          {device.location && <span className="device-sub">{device.location}</span>}
+        </div>
+        <DeviceTools label={tr("장비")} disabled={rail.pendingFavorites.has(device.id)} onAction={onManage}/>
+      </header>
+      {device.description && <p className="device-metadata" aria-label={tr("장비 설명")}>{device.description}</p>}
+      {error && <p className="device-error" role="alert">{error}</p>}
+      <div className="device-observations">
+        <Observation label="SSH" target={sshTarget} now={now} observation={health?.ssh}/>
+        <section className="device-service-results" aria-label={tr("제품 서비스 검사 결과")}>
+          <header><h4>{tr("제품 서비스")}</h4><ServiceSummary device={device} health={health} now={now}/></header>
+          {services.length > 0 && <table aria-label={tr("제품 서비스 검사")}>
+            <thead><tr><th>{tr("서비스 이름")}</th><th>{tr("검사 대상")}</th><th>{tr("상태")}</th><th>{tr("알림")}</th><th>{tr("마지막 검사")}</th></tr></thead>
+            <tbody>{services.map(({id, name, check, alertsEnabled}) => {
+              const result = serviceObservation(health, id)
+              const target = check.kind === 'tcp' ? endpoint(device.host, check.port) : check.url
+              const alertLabel = name + tr(" 이상 알림 ") + (alertsEnabled ? tr("켜짐") : tr("꺼짐"))
+              return <tr key={id}>
+                <th scope="row">{name}</th>
+                <td><small>{check.kind === 'tcp' ? 'TCP' : 'HTTP(S)'}</small><span className="device-mono">{target}</span></td>
+                <td><DeviceStatus observation={result} statusText={result?.state === 'ok' ? tr("정상") : result?.state === 'failed' ? tr("장애") : tr("미확인")} now={now}/>
+                  {result?.checking && <small>{tr("검사 중…")}</small>}
+                  {result?.message && <small>{result.message}</small>}</td>
+                <td><span role="img" title={alertLabel} aria-label={alertLabel} className={alertsEnabled ? 'device-alert-bell' : 'device-alert-off'}>
+                  {alertsEnabled ? <Icon name="bell"/> : <BellOff size={14} aria-hidden="true"/>}</span></td>
+                <td><DeviceTime at={result?.checkedAt ?? null}/>
+                  {result?.lastSuccessAt != null && result.state !== 'ok' && <small>{tr("마지막 성공")} <DeviceTime at={result.lastSuccessAt}/></small>}</td>
+              </tr>
+            })}</tbody>
+          </table>}
+        </section>
       </div>
-      <DeviceTools label={tr("장비")} disabled={rail.pendingFavorites.has(device.id)} onAction={onManage}/>
-    </header>
-    {device.description && <p className="device-metadata" aria-label={tr("장비 설명")}>{device.description}</p>}
-    {error && <p className="device-error" role="alert">{error}</p>}
-    <div className="device-observations">
-      <Observation label="SSH" target={sshTarget} now={now} observation={health?.ssh}/>
-      <section className="device-service-results" aria-label={tr("제품 서비스 검사 결과")}>
-        <header><h4>{tr("제품 서비스")}</h4><ServiceSummary device={device} health={health} now={now}/></header>
-        {services.length > 0 && <table aria-label={tr("제품 서비스 검사")}>
-          <thead><tr><th>{tr("서비스 이름")}</th><th>{tr("검사 대상")}</th><th>{tr("상태")}</th><th>{tr("알림")}</th><th>{tr("마지막 검사")}</th></tr></thead>
-          <tbody>{services.map(({id, name, check, alertsEnabled}) => {
-            const result = serviceObservation(health, id)
-            const target = check.kind === 'tcp' ? endpoint(device.host, check.port) : check.url
-            const alertLabel = name + tr(" 이상 알림 ") + (alertsEnabled ? tr("켜짐") : tr("꺼짐"))
-            return <tr key={id}>
-              <th scope="row">{name}</th>
-              <td><small>{check.kind === 'tcp' ? 'TCP' : 'HTTP(S)'}</small><span className="device-mono">{target}</span></td>
-              <td><DeviceStatus observation={result} statusText={result?.state === 'ok' ? tr("정상") : result?.state === 'failed' ? tr("장애") : tr("미확인")} now={now}/>
-                {result?.checking && <small>{tr("검사 중…")}</small>}
-                {result?.message && <small>{result.message}</small>}</td>
-              <td><span role="img" title={alertLabel} aria-label={alertLabel} className={alertsEnabled ? 'device-alert-bell' : 'device-alert-off'}>
-                {alertsEnabled ? <Icon name="bell"/> : <BellOff size={14} aria-hidden="true"/>}</span></td>
-              <td><DeviceTime at={result?.checkedAt ?? null}/>
-                {result?.lastSuccessAt != null && result.state !== 'ok' && <small>{tr("마지막 성공")} <DeviceTime at={result.lastSuccessAt}/></small>}</td>
-            </tr>
-          })}</tbody>
-        </table>}
-      </section>
-    </div>
+    </section>
     <DeviceMacros device={device} rail={rail} addButtonRef={addMacroButton} edit={macro => setAction({ kind: 'edit', macro })}
       remove={macro => setAction({ kind: 'delete', macro })}/>
     {action?.kind === 'edit' && <MacroEditor device={device} macro={action.macro} save={rail.save} close={close}/>}

@@ -1,6 +1,7 @@
 import {useEffect, useId, useRef, useState, type KeyboardEvent} from 'react'
-import {ChevronDown} from 'lucide-react'
+import {Check, ChevronDown} from 'lucide-react'
 import {tr} from '../../shared/locale'
+import {Popover, PopoverAnchor, PopoverContent} from '../components/ui/popover'
 import {breadcrumbs} from './FolderTree'
 import type {Explorer} from './useExplorer'
 import './address-bar.css'
@@ -55,26 +56,38 @@ export function AddressBar({explorer, busy}: {explorer: Explorer; busy: boolean}
     event.stopPropagation()
   }
 
-  return <div className="fr-address" onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) reset()
-  }}>
-    <input ref={input} role="combobox" aria-label={tr("폴더 주소")} aria-autocomplete="none"
-      aria-expanded={shown} aria-controls={shown ? listId : undefined} aria-activedescendant={active ? listId + '-' + highlight : undefined}
-      autoComplete="off" spellCheck={false} value={value} readOnly={loading} disabled={busy}
-      onFocus={event => event.currentTarget.select()}
-      onChange={event => {setDraft(event.target.value); setExpanded(false); setHighlight(-1)}}
-      onKeyDown={keyboard}/>
-    <button type="button" className="fr-address-toggle" aria-label={tr("폴더 경로 목록")} aria-haspopup="listbox"
-      aria-expanded={shown} disabled={busy || loading || !locations.length} tabIndex={-1}
-      onMouseDown={event => event.preventDefault()} onClick={() => {
-        input.current?.focus()
-        setExpanded(!shown)
-        setHighlight(-1)
-      }}><ChevronDown aria-hidden="true"/></button>
-    {shown && <div role="listbox" id={listId} className="fr-address-menu" aria-label={tr("폴더 경로 목록")}>
+  return <Popover open={shown} onOpenChange={setExpanded}>
+    <PopoverAnchor asChild>
+      <div className="fr-address select-trigger" data-compact="" onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) reset()
+      }}>
+        <input ref={input} role="combobox" aria-label={tr("폴더 주소")} aria-autocomplete="none"
+          aria-expanded={shown} aria-controls={shown ? listId : undefined} aria-activedescendant={active ? listId + '-' + highlight : undefined}
+          autoComplete="off" spellCheck={false} value={value} readOnly={loading} disabled={busy}
+          onFocus={event => event.currentTarget.select()}
+          onChange={event => {setDraft(event.target.value); setExpanded(false); setHighlight(-1)}}
+          onKeyDown={keyboard}/>
+        <button type="button" className="fr-address-toggle" aria-label={tr("폴더 경로 목록")} aria-haspopup="listbox"
+          aria-expanded={shown} disabled={busy || loading || !locations.length} tabIndex={-1}
+          onMouseDown={event => event.preventDefault()} onClick={() => {
+            input.current?.focus()
+            setExpanded(!shown)
+            setHighlight(-1)
+          }}><ChevronDown aria-hidden="true"/></button>
+      </div>
+    </PopoverAnchor>
+    {shown && <PopoverContent role="listbox" id={listId} className="select-popover fr-address-menu" data-compact=""
+      aria-label={tr("폴더 경로 목록")} align="start" sideOffset={3} collisionPadding={8}
+      onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
+      onInteractOutside={event => {
+        if (input.current?.parentElement?.contains(event.target as Node)) event.preventDefault()
+      }}>
       {locations.map((path, index) => <div key={path} id={listId + '-' + index} role="option"
-        aria-selected={highlight === index} onMouseDown={event => event.preventDefault()}
-        onClick={() => navigate(path, true)}>{path}</div>)}
-    </div>}
-  </div>
+        aria-selected={highlight === index} data-highlighted={highlight === index || undefined}
+        data-state={path === listing?.path ? 'checked' : undefined} onMouseDown={event => event.preventDefault()}
+        onClick={() => navigate(path, true)}><span>{path}</span>
+        {path === listing?.path && <span data-slot="select-item-indicator"><Check aria-hidden="true"/></span>}
+      </div>)}
+    </PopoverContent>}
+  </Popover>
 }

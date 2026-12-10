@@ -19,7 +19,7 @@ interface ShellEvents {
   authorized: () => boolean
   publishable: (chunk:Buffer, stderr:boolean) => Buffer
   errorText: (error:Error) => string
-  output: (run:DeviceMacroRun, text:string, error:boolean) => void
+  output: (run:DeviceMacroRun, stream:'stdout'|'stderr', text:string, error:boolean) => void
   finish: (phase:'uncertain'|'failed'|'cancelled', message:string, error?:boolean) => void
   invalidated: () => void
 }
@@ -38,7 +38,7 @@ export class InteractiveMacroShell {
   private previousLine?:string
   private previousPrompt = ''
   private prompt = new StartupPrompt()
-  private readonly decoder = new StringDecoder('utf8')
+  private readonly outputDecoders = {stdout:new StringDecoder('utf8'), stderr:new StringDecoder('utf8')}
   private safeTail = ''
   private protocolTail = ''
   private readonly protocolDecoder = new StringDecoder('utf8')
@@ -48,8 +48,8 @@ export class InteractiveMacroShell {
 
   constructor(readonly fileId:string, readonly macroId:string, private readonly channel:ClientChannel,
     private readonly events:ShellEvents) {
-    channel.on('data', (chunk:Buffer) => this.receive(chunk,false))
-    channel.stderr.on('data', (chunk:Buffer) => this.receive(chunk,true))
+    channel.on('data', (chunk:Buffer) => this.receive(chunk,'stdout'))
+    channel.stderr.on('data', (chunk:Buffer) => this.receive(chunk,'stderr'))
     channel.once('exit', (code:number|null) => {
       const run = this.run ?? this.sentRun
       if (run && typeof code === 'number') run.exitCode = code
@@ -151,17 +151,18 @@ export class InteractiveMacroShell {
 
   private lastLine() {return plain(this.protocolTail).trimEnd().split(/[\r\n]/u).at(-1)?.trim() ?? ''}
 
-  private receive(chunk:Buffer, error:boolean) {
+  private receive(chunk:Buffer, stream:'stdout'|'stderr') {
     if (this.closed || !chunk.length) return
     const run = this.run ?? this.sentRun
     if (!run) return this.dispose()
-    const secretSafe = this.secret?.push(chunk,error) ?? chunk
-    const safe = this.protectFileEcho(secretSafe, error)
+    const stderr = stream === 'stderr'
+    const secretSafe = this.secret?.push(chunk,stderr) ?? chunk
+    const safe = this.protectFileEcho(secretSafe, stderr)
     this.protocolTail = (this.protocolTail + this.protocolDecoder.write(secretSafe)).slice(-4096)
     const denied = this.afterPassword && rejected.test(plain(this.protocolTail))
-    const output = this.decoder.write(this.events.publishable(safe,error))
+    const output = this.outputDecoders[stream].write(this.events.publishable(safe,stderr))
     if (output) {
-      this.events.output(run,output,error || denied)
+      this.events.output(run,stream,output,stderr || denied)
       this.safeTail = (this.safeTail + output).slice(-4096)
     }
     const last = this.lastLine()
@@ -169,7 +170,7 @@ export class InteractiveMacroShell {
       return this.complete('failed',tr("디버그 인증이 거부되었습니다."))
     }
     const signal = this.prompt.push(chunk)
-    const promptReady = signal === 'prompt' && !error && !this.channel.readableLength && !this.channel.stderr.readableLength
+    const promptReady = signal === 'prompt' && !stderr && !this.channel.readableLength && !this.channel.stderr.readableLength
     if (this.filePlayback) {
       this.readyAfterFile = promptReady && !this.prompt.bareShell ? last : undefined
       return

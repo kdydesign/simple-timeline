@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom'
 import { tr } from '../../shared/locale'
 import {useEffect, useRef, useState} from 'react'
 import {termRailSessionLimit} from '../../shared/termrail-ssh'
@@ -94,7 +95,10 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
     update({tabs: [...state.tabs, entry.tab], selected: entry.tab.id, windows: state.windows.filter(w => w !== entry)})
   }
   function watch(entry: Floating) {
-    entry.win.addEventListener('pagehide', () => reattach(entry.win), {once: true})
+    entry.win.addEventListener('pagehide', () => {
+      // Adopt xterm's DOM while its document still owns its keyboard listeners.
+      if (current.current.windows.some(window => window.win === entry.win)) flushSync(() => reattach(entry.win))
+    }, {once: true})
   }
   useEffect(() => {
     if (!workspace.windows.length) return
@@ -166,9 +170,29 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
     const tab = find(id)
     if (!tab || !hasCapacity()) return
     const pane = {id: crypto.randomUUID(), profile}
-    const tree = editBranch(tab.tree, path, n => splitPane(n, pane, side))!
+    const tree = editBranch(tab.tree, path, n => splitPane(n, {kind:'pane', pane}, side))!
     start(pane)
     change({...tab, tree, focused: pane.id})
+  }
+  function moveTab(sourceId: string, targetId: string, path: Branch, targetSession: string, side: Side) {
+    const source = find(sourceId)
+    const target = find(targetId)
+    if (!source || !target || source === target) return
+    const tree = editBranch(target.tree, path, node => node.kind === 'pane' && node.pane.id === targetSession
+      ? splitPane(node, source.tree, side) : node)
+    if (!tree || tree === target.tree) return
+    const merged = {...target, tree, focused: source.focused}
+    const state = current.current
+    const tabs = state.tabs.filter(tab => tab !== source).map(tab => tab === target ? merged : tab)
+    const windows = state.windows.filter(entry => entry.tab !== source)
+      .map(entry => entry.tab === target ? {...entry, tab:merged} : entry)
+    const selected = tabs.includes(merged) ? targetId : state.selected === sourceId ? tabs[0]?.id ?? null : state.selected
+    const floating = state.windows.find(entry => entry.tab === source)
+    const next = {tabs, windows, selected}
+    if (floating) {
+      flushSync(() => update(next))
+      floating.win.close()
+    } else update(next)
   }
   function sessionEnded(id: string) {
     if (live.current.has(id)) ended.current.add(id)
@@ -287,6 +311,6 @@ export function useWorkspace(profiles: Profile[], report: (error: string) => voi
   useEffect(() => {
     for (const entry of workspace.windows) entry.mount.ownerDocument.title = 'TermRail · ' + title(entry.tab)
   }, [profiles, workspace.windows])
-  return {workspace, errors, selected, title, focus, connect, detach, resize, drop, closePane, closeTab, liveCount, sessionEnded, rename,
+  return {workspace, errors, selected, title, focus, connect, detach, resize, drop, moveTab, closePane, closeTab, liveCount, sessionEnded, rename,
     temporaryProfiles, bindProfiles, snapshot, replace}
 }

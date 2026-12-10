@@ -3,6 +3,7 @@ import {useState, type DragEvent} from 'react'
 import {TerminalPane} from './TerminalPane'
 import type {Branch, Profile, Session, Side, Tree} from './layout'
 
+export const tabDragType = 'application/x-termrail-tab'
 export const profileDragType = 'application/x-termrail-server'
 
 type StageProps = {
@@ -14,15 +15,17 @@ type StageProps = {
   onEnded: (id: string) => void
   onClose: (path: Branch, id: string) => void
   onDrop: (path: Branch, profileId: string, side: Side) => void
+  acceptsTab: () => boolean
+  onTabDrop: (path: Branch, source: string, session: string, side: Side) => void
   onResize: (path: Branch, ratio: number) => void
 }
 
-function dropSide(event: DragEvent<HTMLElement>): Side {
+function nearestEdge(event: DragEvent<HTMLElement>) {
   const r = event.currentTarget.getBoundingClientRect()
   const x = (event.clientX - r.left) / r.width
   const y = (event.clientY - r.top) / r.height
   const edges: [Side, number][] = [['left', x], ['right', 1 - x], ['top', y], ['bottom', 1 - y]]
-  return edges.reduce((best, edge) => edge[1] < best[1] ? edge : best)[0]
+  return edges.reduce((best, edge) => edge[1] < best[1] ? edge : best)
 }
 
 function Pane({node, path, stage}: {node: Session | null; path: Branch; stage: StageProps}) {
@@ -36,20 +39,33 @@ function Pane({node, path, stage}: {node: Session | null; path: Branch; stage: S
     onFocusCapture={() => node && stage.onFocus(node.id)}
     onPointerDownCapture={() => node && stage.onFocus(node.id)}
     onDragOver={event => {
-      if (!event.dataTransfer.types.includes(profileDragType)) return
+      const moving = event.dataTransfer.types.includes(tabDragType)
+      const [side, distance] = nearestEdge(event)
+      if (moving ? !node || !stage.acceptsTab() || distance > .25 : !event.dataTransfer.types.includes(profileDragType)) {
+        setHint(null)
+        return
+      }
       event.preventDefault()
-      event.dataTransfer.dropEffect = 'copy'
-      setHint(node ? dropSide(event) : 'all')
+      event.dataTransfer.dropEffect = moving ? 'move' : 'copy'
+      setHint(node ? side : 'all')
     }}
     onDragLeave={event => {
       if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget as Node)) setHint(null)
     }}
     onDrop={event => {
       setHint(null)
+      const [side, distance] = nearestEdge(event)
+      if (event.dataTransfer.types.includes(tabDragType)) {
+        if (node && stage.acceptsTab() && distance <= .25) {
+          event.preventDefault()
+          stage.onTabDrop(path, event.dataTransfer.getData(tabDragType), node.id, side)
+        }
+        return
+      }
       const id = event.dataTransfer.getData(profileDragType)
       if (!stage.profiles.some(p => p.id === id)) return
       event.preventDefault()
-      stage.onDrop(path, id, dropSide(event))
+      stage.onDrop(path, id, side)
     }}>
     {node ? <>
       <div className="termrail-caption" title={node.profile.host + ':' + node.profile.port}>

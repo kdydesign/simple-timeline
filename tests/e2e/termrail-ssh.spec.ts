@@ -225,6 +225,26 @@ test('copies Korean scrollback and pastes it once into the clicked local or deta
     await child.keyboard.press('Control+v')
     await expect.poll(() => input('right')).toBe(bracketed.repeat(2))
     expect(input('left')).toBe('\x03' + bracketed)
+
+    await child.close()
+    const destination = page.getByRole('tabpanel', {name:'right'})
+    await expect(destination.locator('.xterm-rows')).toContainText('READY')
+    await page.bringToFront()
+    const edge = destination.locator('.termrail-leaf')
+    const height = (await edge.boundingBox())!.height
+    await page.getByRole('tab', {name:'left'}).dragTo(edge, {targetPosition:{x:5, y:height / 2}})
+    await expect(page.getByRole('tab')).toHaveCount(1)
+    const leaves = page.getByRole('tabpanel').locator('.termrail-leaf')
+    await expect(leaves).toHaveCount(2)
+    for (const [index, user] of ['left','right'].entries()) {
+      await leaves.nth(index).locator('.xterm-helper-textarea').focus()
+      await page.keyboard.insertText('after-' + user)
+      await expect.poll(() => input(user)).toMatch(new RegExp('after-' + user + '$'))
+    }
+    expect(connections.size).toBe(2)
+    await leaves.first().locator('.xterm-helper-textarea').focus()
+    for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+PageUp')
+    await expect(leaves.first().locator('.xterm-rows')).toContainText(firstLine)
   } finally {
     for (const client of connections) client.end()
     await new Promise<void>(resolve => server.close(() => resolve()))

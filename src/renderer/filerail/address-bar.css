@@ -1,14 +1,11 @@
-.fr-address {
+.fr-address.select-trigger[data-compact] {
   display: flex;
   align-items: center;
   flex: 1 1 90px;
   min-width: 0;
-  position: relative;
-  border: 1px solid var(--control-border);
-  border-radius: 3px;
-  background: var(--surface);
+  width: auto; height: auto; gap: 0; padding: 0;
 }
-.fr-address:focus-within { border-color: var(--accent); }
+.fr-address.select-trigger:focus-within { border-color: var(--accent); }
 .fr-address input {
   flex: 1; width: 0; min-width: 0; height: 23px; padding: 0 5px;
   border: 0; outline: 0; color: var(--text); background: transparent;
@@ -19,14 +16,12 @@
   display: grid; place-items: center; width: 21px; height: 23px; min-height: 0; padding: 0;
   border: 0; box-shadow: none; color: var(--muted); background: transparent;
 }
-.fr-address-menu {
-  position: absolute; z-index: 3; top: calc(100% + 2px); left: 0;
-  min-width: 100%; width: max-content; max-width: min(50cqw, 480px); max-height: 225px;
-  overflow: auto; padding: 2px; border: 1px solid var(--control-border); border-radius: 3px;
-  color: var(--text); background: var(--surface); box-shadow: 0 4px 12px #0003;
+.fr-address-menu.select-popover[data-compact] {
+  width: max-content; min-width: var(--radix-popover-trigger-width);
+  max-width: min(max(var(--radix-popover-trigger-width), 480px), var(--radix-popover-content-available-width));
+  max-height: min(225px, var(--radix-popover-content-available-height));
+  color: var(--text); overflow: auto;
 }
-.fr-address-menu [role="option"] {
-  padding: 4px 6px; font: 12px ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap;
-  cursor: pointer;
-}
-.fr-address-menu [aria-selected="true"], .fr-address-menu [role="option"]:hover { background: var(--selected-control); }
+.fr-address-menu [role="option"] { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fr-address-menu [role="option"]:hover { background: var(--hover); }
+.fr-address-menu [data-slot="select-item-indicator"] { position: absolute; display: flex; }

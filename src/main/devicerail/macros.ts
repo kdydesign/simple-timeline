@@ -207,17 +207,7 @@ class MacroConnection {
           return safe
         },
         errorText:error => this.errorText(error),
-        output:(current,text,isError) => {
-          // A PTY merges the streams. Keep the same ordering in the result and console.
-          const room = 32 * 1024 - current.stdout.length
-          current.stdout += text.slice(0,room)
-          if (text.length > room) current.truncated = true
-          this.console.write(current,text,isError)
-          if (!this.outputUpdate) {
-            this.outputUpdate = setTimeout(() => {this.outputUpdate = undefined; this.changed()},150)
-            this.outputUpdate.unref()
-          }
-        },
+        output:(current,stream,text,isError) => this.recordOutput(current,stream,text,isError),
         finish:(phase,message,isError) => {
           if (this.shell !== shell) return
           this.shell = undefined
@@ -234,6 +224,27 @@ class MacroConnection {
       shell.start(run,commands,startup)
       this.changed()
     })
+  }
+
+  private recordOutput(run:DeviceMacroRun, stream:'stdout'|'stderr', text:string, error:boolean) {
+    if (!text) return
+    const limit = 32 * 1024
+    const combined = run[stream] + text
+    if (Buffer.byteLength(combined) <= limit) {
+      run[stream] = combined
+    } else {
+      const bytes = Buffer.from(combined)
+      let start = bytes.length - limit
+      // Start on a complete UTF-8 character when the oldest output falls out of the window.
+      while ((bytes[start] & 0xc0) === 0x80) start++
+      run[stream] = bytes.toString('utf8',start)
+      run.truncated = true
+    }
+    this.console.write(run,text,error)
+    if (!this.outputUpdate) {
+      this.outputUpdate = setTimeout(() => {this.outputUpdate = undefined; this.changed()},150)
+      this.outputUpdate.unref()
+    }
   }
 
   private execute() {
@@ -259,30 +270,12 @@ class MacroConnection {
         for (const stream of ['stdout','stderr'] as const) {
           const readable = stream === 'stdout' ? channel : channel.stderr
           const decoder = new StringDecoder('utf8')
-          const consoleDecoder = new StringDecoder('utf8')
-          let remaining = 32 * 1024
           readable.on('data', (chunk:Buffer) => {
             if (this.pending !== pending) return
-            const safe = this.publishable(stream,chunk)
-            const output = consoleDecoder.write(safe)
-            if (output) this.console.write(run,output,stream === 'stderr')
-            const size = Math.min(remaining, safe.length)
-            const firstTruncation = !run.truncated && safe.length > size
-            if (safe.length > size) run.truncated = true
-            if (size) {
-              remaining -= size
-              run[stream] += decoder.write(safe.subarray(0,size))
-            }
-            if ((output || firstTruncation) && !this.outputUpdate) {
-              this.outputUpdate = setTimeout(() => {this.outputUpdate = undefined; this.changed()}, 150)
-              this.outputUpdate.unref()
-            }
+            const text = decoder.write(this.publishable(stream,chunk))
+            this.recordOutput(run,stream,text,stream === 'stderr')
           })
-          readable.once('end', () => {
-            run[stream] += decoder.end()
-            const tail = consoleDecoder.end()
-            if (tail) this.console.write(run,tail,stream === 'stderr')
-          })
+          readable.once('end', () => this.recordOutput(run,stream,decoder.end(),stream === 'stderr'))
           readable.on('error', error => {if (this.pending === pending) this.close(this.errorText(error))})
         }
         channel.once('exit', (code:number|null, signal?:string) => {

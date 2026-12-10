@@ -2,7 +2,7 @@ import { formatLocaleDate, tr } from '../../shared/locale'
 import { missingMacNodeManager } from '../../shared/node-management'
 import { CalendarDays, FolderOpen } from 'lucide-react'
 import { toOrdinal } from '../../domain/date'
-import { useLayoutEffect, useMemo, useRef, type Ref, type ReactNode } from 'react'
+import { useMemo, type Ref, type ReactNode } from 'react'
 import type { ApiError, TimelineSnapshot } from '../../shared/types'
 import type { SharingState } from '../../shared/sharing'
 import type { TimelinePhase } from '../state/useTimeline'
@@ -14,6 +14,7 @@ import { NodeOperationOverlay, NodeOperationStatus, NodeTooltip, NodeVersionActi
 import { HomeWidgetHeading, HomeWidgetFooter } from './HomeWidget'
 import { SharingWidget } from './SharingWidget'
 import { PostRailWidget, type HomePostRail, type PostRailResultTarget } from './PostRailWidget'
+import {HomeGrid} from './HomeGrid'
 import './home.css'
 
 const maxSchedules = 10
@@ -47,21 +48,6 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
   onSettings?: () => void
   version?: string
 }) {
-  const sharingWidget = useRef<HTMLElement>(null)
-  const fileRow = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const status = sharingWidget.current
-    const row = fileRow.current
-    if (!status || !row) return
-    const matchHeight = () => row.style.setProperty('--home-status-height', `${status.getBoundingClientRect().height}px`)
-    matchHeight()
-    const observer = new ResizeObserver(matchHeight)
-    observer.observe(status, {box:'border-box'})
-    return () => {
-      observer.disconnect()
-      row.style.removeProperty('--home-status-height')
-    }
-  }, [showPlan, fileWidgetRef])
   const revoked = sharing?.status === 'revoked'
   const projects = useMemo(() => new Map(snapshot?.projects.map(project => [project.id, project])), [snapshot])
   const today = useMemo(() => (snapshot?.schedules ?? [])
@@ -84,11 +70,8 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
   const envError = state?.environments?.error
   return (
     <main className="workrail-screen workrail-home" aria-label="Home">
-      <div className="workrail-page-heading">
-        <time dateTime={date}>{homeDate(date, headingDate)}</time>
-      </div>
-      <div className="workrail-home-grid">
-        {showPlan && <section className="workrail-surface workrail-today" aria-labelledby="workrail-today-heading">
+      <HomeGrid date={<time dateTime={date}>{homeDate(date, headingDate)}</time>} widgets={{
+        today:showPlan && <section className="workrail-surface workrail-today" aria-labelledby="workrail-today-heading">
           <header className="workrail-card-heading">
             <h3 id="workrail-today-heading"><CalendarDays aria-hidden="true" size={18} />{tr("오늘의 일정")}</h3>
           </header>
@@ -127,8 +110,8 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
           {phase === 'ready' && today.length === 0 && <p className="workrail-muted">{tr("오늘의 일정이 없습니다.")}</p>}
           {today.length > maxSchedules && <p className="workrail-muted">{tr("오늘 일정 {0}개 중 처음 {1}개를 표시합니다.", today.length, maxSchedules)}</p>}
           <button type="button" className="workrail-control workrail-primary workrail-home-plan-link" onClick={onPlanrail}>{tr("PlanRail에서 전체 일정 보기")}</button>
-        </section>}
-        {showNode && <section className="workrail-surface workrail-home-node" aria-labelledby="workrail-home-node-heading">
+        </section>,
+        environment:showNode && <section className="workrail-surface workrail-home-node" aria-labelledby="workrail-home-node-heading">
           <header className="workrail-card-heading">
             <h3 id="workrail-home-node-heading">{tr("내 개발 환경")}</h3>
             <ManagerFolderButton node={node} />
@@ -158,15 +141,13 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
             </>
           )}
           <button type="button" className="workrail-control workrail-primary workrail-home-node-link" onClick={() => onNode('overview')}>{tr("NodeRail 열기")}</button>
-        </section>}
-        <div className="workrail-home-summaries">
-          {showPlan && <SharingWidget ref={sharingWidget} onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version} />}
-          {showNode && <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode} />}
-          {postrail && onPostRail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult} />}
-          {deviceWidget}
-        </div>
-      </div>
-      {fileWidgetRef && <div className="workrail-home-file-row" ref={fileRow}><div ref={fileWidgetRef} className="workrail-home-file-slot"/></div>}
+        </section>,
+        sharing:showPlan && <SharingWidget onOpen={onPlanrail} sharing={sharing} error={sharingError} onSettings={onSettings} version={version}/>,
+        node:showNode && <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode}/>,
+        post:postrail && onPostRail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult}/>,
+        device:deviceWidget,
+        file:fileWidgetRef && <div ref={fileWidgetRef} className="workrail-home-file-slot"/>,
+      }}/>
     </main>
   )
 }

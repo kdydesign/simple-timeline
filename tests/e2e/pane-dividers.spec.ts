@@ -4,7 +4,7 @@ import {once} from 'node:events'
 import {expect, test} from './fixture'
 
 async function gripColors(page: Page, vertical: boolean, hitSize: number) {
-  const grip = page.getByRole('separator').and(page.locator('[aria-orientation="' + (vertical ? 'vertical' : 'horizontal') + '"]'))
+  const grip = page.getByRole('separator', {name:/터미널 크기 조절|요청과 응답 영역 크기/}).and(page.locator('[aria-orientation="' + (vertical ? 'vertical' : 'horizontal') + '"]'))
   await expect(grip).toBeVisible()
   await page.mouse.move(0, 0)
   const read = () => grip.evaluate(el => {
@@ -43,7 +43,7 @@ test('shares the PostRail grip across terminal split axes and detached windows',
     }, (server.address() as AddressInfo).port)
     const dock = page.getByRole('navigation', {name:'WorkRail 도구'})
     await dock.getByRole('button', {name:'TermRail'}).click()
-    await page.getByRole('button', {name:'분할 확인'}).click()
+    await page.getByRole('button', {name:'분할 확인', exact:true}).dblclick()
     const expected = await gripColors(page, true, 5)
     expect(await gripColors(page, false, 5)).toEqual(expected)
     await page.getByRole('tablist', {name:'작업 탭'}).getByRole('tab').click({button:'right'})

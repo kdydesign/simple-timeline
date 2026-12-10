@@ -123,11 +123,11 @@ test('registers a device, observes independent services, opens a favorite and an
     await dock.getByRole('button',{name:'Home',exact:true}).click()
     const widget=page.getByRole('region',{name:'DeviceRail 즐겨찾기',exact:true})
     await expect(widget.getByRole('button',{name,exact:true})).toBeVisible()
-    const summaries = page.locator('.workrail-home-summaries')
+    const summaries = page.locator('.workrail-home-grid')
     for (const [width, columns] of [[1440,4],[1160,4],[1159,2],[620,2],[619,1],[1280,4]]) {
       await page.setViewportSize({width,height:800})
       const bounds = await summaries.evaluate(grid => {
-        const children = Array.from(grid.children, item=>item.getBoundingClientRect())
+        const children = Array.from(grid.querySelectorAll('[data-kind="summary"]'), item=>item.getBoundingClientRect())
         const box = grid.getBoundingClientRect()
         return {columns:children.filter(c=>c.y===children[0].y).length,
           end:box.right-children[children.length-1].right,

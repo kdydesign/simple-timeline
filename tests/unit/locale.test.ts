@@ -71,3 +71,16 @@ it('localizes a composed PostRail error while leaving server output and user lab
     expect(lines[1].text).toBe('서버 오류 원문')
   } finally { setLocale('ko') }
 })
+
+it('localizes tab replacement counts and remote deletion progress in every supported language', () => {
+  const replace = '작업 탭 {0}개와 별도 창 {1}개를 닫고 ‘{2}’ 레이아웃을 열까요? 연결 중이거나 연결된 터미널 {3}개가 종료됩니다.'
+  try {
+    for (const language of ['en', 'ja', 'zh-CN'] as const) {
+      setLocale(language)
+      const message = tr(replace, 2, 1, 'QA', 3)
+      for (const value of ['2', '1', 'QA', '3']) expect(message).toContain(value)
+      expect(message).not.toMatch(/[가-힣]/)
+      expect(tr('삭제 완료 {0}/{1}개', 2, 5)).not.toMatch(/[가-힣]/)
+    }
+  } finally { setLocale('ko') }
+})

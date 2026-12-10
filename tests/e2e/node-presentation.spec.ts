@@ -324,6 +324,11 @@ test('matches Home card heights while keeping PlanRail status fit to its content
   const [gridBounds, statusBounds, devBounds, buttonBounds] = await Promise.all([
     box(main.locator('.workrail-home-grid')), box(status), box(development), box(development.getByRole('button', { name: 'NodeRail 열기' })),
   ])
+  const [scheduleBounds, postBounds] = await Promise.all([
+    box(today), box(main.getByRole('region', {name:'PostRail 즐겨찾기'})),
+  ])
+  expect(Math.abs(scheduleBounds.x - statusBounds.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(scheduleBounds.x + scheduleBounds.width - postBounds.x - postBounds.width)).toBeLessThanOrEqual(1)
   expect(statusBounds.width).toBeLessThanOrEqual(400)
   expect(statusBounds.width).toBeLessThan(gridBounds.width / 2)
   expect(statusBounds.height).toBeLessThan(devBounds.height)
@@ -337,6 +342,64 @@ test('matches Home card heights while keeping PlanRail status fit to its content
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect(await main.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('home-presentation-narrow.png') })
+})
+
+test('resizes and reorders Home widgets by dragging, retains the dimensions on restart, and resets them', async ({desktop}) => {
+  const {page} = desktop
+  await page.setViewportSize({width:1440, height:900})
+  const today = page.getByRole('region', {name:'오늘의 일정'})
+  const initial = await box(today)
+  const heading = await box(page.locator('.home-grid-heading'))
+  const edit = page.getByRole('button', {name:'위젯 편집', exact:true})
+  const pencil = await box(edit)
+  expect(Math.abs(heading.x + heading.width - pencil.x - pencil.width)).toBeLessThanOrEqual(1)
+  await edit.click()
+  const finish = await box(page.getByRole('button', {name:'편집 완료'}))
+  expect(Math.abs(heading.x + heading.width - finish.x - finish.width)).toBeLessThanOrEqual(1)
+  const handle = page.getByRole('button', {name:'오늘의 일정 크기 조절'})
+  const grip = await box(handle)
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x - 175, grip.y + 75, {steps:5})
+  await page.mouse.up()
+  await page.getByRole('button', {name:'내 개발 환경 이동'}).dragTo(page.getByRole('button', {name:'오늘의 일정 이동'}))
+  await page.getByRole('button', {name:'편집 완료'}).click()
+  const resized = await box(today)
+  expect(resized.width).toBeLessThan(initial.width - 100)
+  expect(resized.height).toBeGreaterThan(initial.height + 40)
+  await desktop.restart()
+  await desktop.page.setViewportSize({width:1440, height:900})
+  const reloaded = desktop.page.getByRole('region', {name:'오늘의 일정'})
+  const environment = desktop.page.getByRole('region', {name:'내 개발 환경'})
+  const after = await box(reloaded)
+  expect(after.width).toBeCloseTo(resized.width, 0)
+  expect(after.height).toBeCloseTo(resized.height, 0)
+  expect((await box(environment)).x).toBeLessThan(after.x)
+  await desktop.page.getByRole('button', {name:'위젯 편집', exact:true}).click()
+  await desktop.page.getByRole('button', {name:'기본 배치 복원'}).click()
+  await desktop.page.getByRole('button', {name:'편집 완료'}).click()
+  expect((await box(reloaded)).width).toBeCloseTo(initial.width, 0)
+})
+
+test('preserves the responsive widths of summary widgets when only their order changes', async ({desktop:{page}}) => {
+  const status = page.getByRole('region', {name:'PlanRail 상태'})
+  const post = page.getByRole('region', {name:'PostRail 즐겨찾기'})
+  const widths = [1440, 1160, 1159, 850, 620, 619]
+  const initial = []
+  for (const width of widths) {
+    await page.setViewportSize({width, height:800})
+    initial.push({width, status:await box(status), post:await box(post)})
+  }
+  await page.getByRole('button', {name:'위젯 편집', exact:true}).click()
+  await page.getByRole('button', {name:'PostRail 즐겨찾기 이동'}).press('ArrowLeft')
+  for (const before of initial) {
+    await page.setViewportSize({width:before.width, height:800})
+    const [plan, favorite] = await Promise.all([box(status), box(post)])
+    expect(plan.width).toBeCloseTo(before.status.width, 0)
+    expect(favorite.width).toBeCloseTo(before.post.width, 0)
+    if (before.width >= 620) expect(plan.y).toBeCloseTo(favorite.y, 0)
+    else expect(favorite.y).toBeGreaterThan(plan.y)
+  }
 })
 
 async function publishSharing(desktop: Desktop, state: SharingState) {

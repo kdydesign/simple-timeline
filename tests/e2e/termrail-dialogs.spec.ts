@@ -5,6 +5,13 @@ test('server and layout editors use full-size controls beside a compact terminal
   const { page } = desktop
   await page.getByRole('navigation', { name: 'WorkRail 도구' }).getByRole('button', { name: 'TermRail' }).click()
   const sidebar = page.locator('.termrail-sidebar')
+  const grip = sidebar.getByRole('separator', {name:'서버와 레이아웃 목록 높이'})
+  const geometry = (await grip.boundingBox())!
+  await page.mouse.move(geometry.x + geometry.width / 2, geometry.y + geometry.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(geometry.x + geometry.width / 2, geometry.y - 60, {steps:6})
+  await page.mouse.up()
+  expect((await grip.boundingBox())!.y).toBeLessThan(geometry.y - 40)
   for (const [name, field] of [['서버 추가', '서버 이름'], ['레이아웃 저장', '레이아웃 이름']]) {
     const trigger = sidebar.getByRole('button', { name })
     await trigger.focus()

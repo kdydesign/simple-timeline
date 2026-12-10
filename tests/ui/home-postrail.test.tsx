@@ -167,3 +167,19 @@ it('directs a blocked favorite to the request body and the affected attachment f
   fireEvent.click(widget().getByRole('button',{name:'PostRail 열기'}))
   expect(onOpen).toHaveBeenCalledOnce()
 })
+
+it('keeps the Home result when a request finishes while its widget is removed in the editor', async () => {
+  const openResult = vi.fn()
+  const view = render(<Dashboard openResult={openResult}/>)
+  await act(async () => {fireEvent.click(widget().getByRole('button', {name:'등록 즉시 실행'}))})
+  const active = {...run, requestId:post.id, requestName:post.name}
+  view.rerender(<Dashboard currentRun={active} openResult={openResult}/>)
+  fireEvent.click(screen.getByRole('button', {name:'위젯 편집'}))
+  fireEvent.click(screen.getByRole('button', {name:'PostRail 즐겨찾기 제거'}))
+  expect(screen.queryByRole('region', {name:'PostRail 즐겨찾기'})).toBeNull()
+  view.rerender(<Dashboard currentRun={{...active, phase:'completed'}} openResult={openResult}/>)
+  fireEvent.click(screen.getByRole('combobox', {name:'위젯 추가'}))
+  fireEvent.click(screen.getByRole('option', {name:'PostRail 즐겨찾기'}))
+  fireEvent.click(widget().getByRole('button', {name:'결과 보기'}))
+  expect(openResult).toHaveBeenCalledWith({requestId:post.id, runId:'run1', iteration:'3'})
+})

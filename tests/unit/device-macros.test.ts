@@ -148,6 +148,40 @@ it.skipIf(process.platform !== 'linux')('keeps cwd within one Linux shell, stops
   } finally {await f.close()}
 })
 
+it.each(['exec', 'shell'] as const)('retains the latest complete stdout characters after long %s output', async mode => {
+  const f = await fixture()
+  const text = '최초 줄\n' + '장비'.repeat(8500) + '\n최신 결과'
+  const startup = {username:'operator', password:'fixture-password', body:'show'}
+  const attached = {...f.macro, startup:{id:'file',name:'setup.txt'}, commands:''}
+  try {
+    f.onExec((_command, channel) => {
+      channel.write(text)
+      channel.stderr.write('확인 실패')
+      channel.exit(1)
+      channel.end()
+    })
+    f.onShell(channel => {
+      channel.write('Device>')
+      channel.once('data', () => { channel.write(text); channel.end() })
+    })
+    const id = mode === 'exec' ? f.macros.start(f.device, f.macro) : f.macros.start(f.device, attached, startup)
+    f.macros.trust(f.device.id, id, (await f.phase('host-key')).fingerprint!)
+    if (mode === 'exec') {
+      await f.phase('login')
+      f.macros.login(f.device.id, id, 'operator', 'fixture-password')
+    }
+    await vi.waitFor(() => expect(f.run().finishedAt).toBeDefined())
+    const result = f.run()
+    expect(result.stdout).toContain('최신 결과')
+    expect(result.stdout).not.toMatch(/최초 줄|�/)
+    expect(Buffer.byteLength(result.stdout)).toBeLessThanOrEqual(32 * 1024)
+    expect(result.truncated).toBe(true)
+    if (mode === 'exec') {
+      expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({text:'확인 실패',error:true}))
+    }
+  } finally { await f.close() }
+})
+
 it('keeps bounded output and reports an interrupted command without retrying or reusing credentials', async () => {
   const f = await fixture()
   try {
@@ -336,8 +370,11 @@ it.each(['denied','cancel','disconnect'] as const)('stops input after a %s respo
     await f.phase(outcome === 'denied' ? 'failed' : outcome === 'cancel' ? 'cancelled' : 'uncertain')
     expect(inputs).toEqual(outcome === 'denied' ? ['enter-mode','user-input'] : ['enter-mode'])
     expect(() => f.macros.macroInput(f.device.id,id,challenge.inputToken!,'password','again')).toThrow()
-    if (outcome === 'denied')
+    if (outcome === 'denied') {
+      expect(f.run().stdout).toContain('Access denied\r\nDevice> ')
+      expect(f.run().stderr).toBe('')
       expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({text:'Access denied\r\nDevice> ',error:true}))
+    }
   } finally {await f.close()}
 })
 
@@ -418,14 +455,17 @@ it('invalidates a shell when a body returns to a different prompt and reauthenti
   } finally {await f.close()}
 })
 
-it('preserves remote shell status without treating PTY exit as a macro result', async () => {
+it('keeps interleaved SSH extended data out of PTY stdout and preserves remote shell status', async () => {
   const f = await fixture()
   const startup = {username:'operator',password:'fixture-password',body:'show'}
   const attached = {...f.macro,startup:{id:'file',name:'setup.txt'},commands:''}
   f.onShell(channel => {
     channel.write('Device>')
     channel.on('data',() => {
+      const value = Buffer.from('결과\r\n')
+      channel.write(value.subarray(0,1))
       channel.stderr.write('remote failure\r\nsecond line\r\n')
+      channel.write(value.subarray(1))
       channel.exit(17)
       channel.end()
     })
@@ -433,10 +473,12 @@ it('preserves remote shell status without treating PTY exit as a macro result', 
   try {
     const id = f.macros.start(f.device,attached,startup)
     f.macros.trust(f.device.id,id,(await f.phase('host-key')).fingerprint!)
-    expect(await f.phase('uncertain')).toMatchObject({exitCode:17})
-    expect(f.macros.console.since(0).entries).toContainEqual(expect.objectContaining({
-      text:'remote failure\r\nsecond line\r\n', error:true,
-    }))
+    const result = await f.phase('uncertain')
+    expect(result).toMatchObject({exitCode:17, stdout:'Device>결과\r\n', stderr:'remote failure\r\nsecond line\r\n'})
+    const remote = f.macros.console.since(0).entries.filter(e => e.text.includes('remote failure') || e.text.includes('결과\r\n'))
+    expect(remote.map(({text,error}) => [text,error])).toEqual([
+      ['remote failure\r\nsecond line\r\n',true], ['결과\r\n',false],
+    ])
   } finally {await f.close()}
 })
 

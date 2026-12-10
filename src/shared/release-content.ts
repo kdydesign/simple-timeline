@@ -13,6 +13,26 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.1.0',
+    summary: 'Home 위젯 편집, 터미널 탭 합치기, 매크로 출력과 서버 파일 삭제 진행 상황',
+    menus: {
+      home: [
+        {type:'Feat',text:'날짜 옆 위젯 편집을 눌러 위젯을 추가하거나 빼고 위치와 크기를 바꿀 수 있습니다. 배치는 이 PC에 저장되며 기본 배치로 복원할 수 있습니다.'},
+      ],
+      termrail: [
+        {type:'Feat',text:'작업 탭을 다른 탭의 터미널 가장자리로 끌어 두 작업을 합칠 수 있습니다. 옮기는 탭의 세션과 내부 분할 비율이 유지됩니다.'},
+        {type:'Usage',text:'서버와 레이아웃 목록 사이의 경계를 끌어 높이를 조절하세요. 각 제목 옆에서 서버를 추가하거나 레이아웃을 저장합니다. 저장한 레이아웃은 목록에서 삭제하거나 더블클릭해 열 수 있습니다. 현재 작업이 열려 있으면 교체 전에 확인합니다.'},
+      ],
+      devicerail: [
+        {type:'Feat',text:'서버 정보와 매크로가 별도 영역에 표시됩니다. 실행한 매크로의 결과가 펼쳐지고 새 표준 출력이 들어오면 마지막 줄로 이동합니다. 표준 오류 상세는 하단 console에서 확인하세요.'},
+      ],
+      filerail: [
+        {type:'Feat',text:'서버 파일·폴더의 삭제를 확인한 뒤 FileRail과 Home에서 선택 항목 중 몇 개가 완료됐는지 확인할 수 있습니다. 중단되면 남은 항목을 확인해 다시 시도하세요.'},
+        {type:'Usage',text:'폴더 주소에서 경로 목록을 펼치거나 직접 입력한 뒤 Enter로 이동하세요. Home의 FileRail 위젯에서도 목록을 펼쳐 서버를 선택합니다.'},
+      ],
+    },
+  },
+  {
     version: '2.0.2',
     summary: 'PostRail 요청 공유와 서버 신원 확인',
     menus: {

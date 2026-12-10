@@ -1,6 +1,6 @@
 import { tr } from '../../shared/locale'
 import { ChevronRight, KeyRound, Pencil, Play, Plus, Trash2, Unplug } from 'lucide-react'
-import { useState, type FormEvent, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react'
 import type { DeviceMacro, DeviceMacroRun, RailDevice } from '../../shared/device-rail'
 import { DeviceTime } from './DeviceStatus'
 import { deviceError, type DeviceRailController } from './useDeviceRail'
@@ -99,14 +99,36 @@ function ShellInput({ rail, run }: { rail: DeviceRailController; run: DeviceMacr
   </form>
 }
 
-function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyExpanded: boolean }) {
+function RunResult({ run, initiallyExpanded, follow, inspect }: {
+  run: DeviceMacroRun; initiallyExpanded: boolean; follow: boolean; inspect: () => void
+}) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
+  const stdout = useRef<HTMLPreElement>(null)
+  const previous = useRef({running: initiallyExpanded, stdout: run.stdout})
+  const running = active(run)
+  useLayoutEffect(() => {
+    const liveUpdate = running || previous.current.running || (initiallyExpanded && previous.current.stdout !== run.stdout)
+    previous.current = {running, stdout: run.stdout}
+    const output = stdout.current
+    if (!liveUpdate || !expanded || !follow || !output) return
+    output.scrollTop = output.scrollHeight
+    // Keep authentication and interactive input controls reachable while they await a response.
+    if (running && run.phase !== 'running' && run.phase !== 'connecting') return
+    const panel = output.closest<HTMLElement>('.device-macros')
+    if (!panel) return
+    const panelBounds = panel.getBoundingClientRect()
+    const outputBottom = output.getBoundingClientRect().bottom
+    if (outputBottom > panelBounds.bottom || outputBottom < panelBounds.top) {
+      panel.scrollTop += outputBottom - panelBounds.bottom + panel.clientTop
+    }
+  }, [expanded, follow, initiallyExpanded, running, run.phase, run.stdout])
   const phase = phaseLabels[run.phase]
   const code = run.exitCode != null ? tr("종료 코드 ") + run.exitCode : undefined
   const messageIncludesPhase = run.message === phase || run.message?.endsWith(' · ' + phase)
   const outcome = [messageIncludesPhase ? undefined : phase, code, run.message !== code ? run.message : undefined]
     .filter(Boolean).join(' · ')
-  return <details className="device-macro-result" open={expanded}>
+  return <details className="device-macro-result" open={expanded}
+    onFocusCapture={inspect} onPointerDown={inspect} onWheel={inspect}>
     <summary onClick={event => { event.preventDefault(); setExpanded(open => !open) }}>
       <ChevronRight size={14} aria-hidden="true"/>
       <span className="device-result-name" title={run.macroName}>{run.macroName}</span>
@@ -124,8 +146,7 @@ function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyE
         {run.finishedAt != null && <div><dt>{tr("종료")}</dt><dd><DeviceTime at={run.finishedAt}/></dd></div>}
         <div className="device-result-outcome"><dt>{tr("실행 결과")}</dt><dd>{outcome}</dd></div>
       </dl>
-      <h5>{tr("표준 출력")}</h5><pre className="device-code" data-empty={!run.stdout}>{run.stdout || tr("출력 없음")}</pre>
-      <h5>{tr("표준 오류")}</h5><pre className="device-code" data-empty={!run.stderr}>{run.stderr || tr("출력 없음")}</pre>
+      <h5>{tr("표준 출력")}</h5><pre ref={stdout} className="device-code" data-empty={!run.stdout}>{run.stdout || tr("출력 없음")}</pre>
       {run.truncated && <p>{tr("출력이 길어 일부만 표시합니다.")}</p>}
     </div>}
   </details>
@@ -133,9 +154,14 @@ function RunResult({ run, initiallyExpanded }: { run: DeviceMacroRun; initiallyE
 
 function RunHistory({ runs }: { runs: DeviceMacroRun[] }) {
   const [previousResults] = useState(() => new Set(runs.filter(run => !active(run)).map(run => run.id)))
-  if (!runs.length) return null
+  const [pausedRunId, setPausedRunId] = useState<string>()
+  const latest = runs[0]
+  if (!latest) return null
   return <section className="device-run-history" aria-label={tr("매크로 실행 기록")}>
-    {runs.map(run => <RunResult key={run.id} run={run} initiallyExpanded={!previousResults.has(run.id)}/>)}
+    <h4>{tr("결과")}</h4>
+    {runs.map(run => <RunResult key={run.id} run={run} initiallyExpanded={!previousResults.has(run.id)}
+      follow={run.id === latest.id && pausedRunId !== latest.id}
+      inspect={() => setPausedRunId(run.id === latest.id ? undefined : latest.id)}/>)}
   </section>
 }
 
@@ -162,7 +188,7 @@ export function DeviceMacros({ device, rail, addButtonRef, edit, remove }: {
     try { await rail.perform(api => api.disconnect(device.id)) }
     catch (cause) { setError(deviceError(cause)) }
   }
-  return <section aria-label={tr("장비 매크로")}>
+  return <section className="workrail-surface device-macros planrail-scroll" aria-label={tr("장비 매크로")}>
     <header className="device-section-head"><h4>{tr("매크로")}</h4>
       <button ref={addButtonRef} className="workrail-link" type="button" disabled={savingFavorite} onClick={() => edit()}>
         <Plus size={13} aria-hidden="true"/>{tr("매크로 추가")}</button>

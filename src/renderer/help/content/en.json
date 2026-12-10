@@ -19,7 +19,7 @@
   },
   "workrail-home": {
     "title": "Home and tool navigation",
-    "intro": "Home brings together today’s work, the local Node environment, sharing status, favorite requests and favorite devices.",
+    "intro": "Home brings together today’s work, the local Node environment, sharing status, favorite requests and favorite devices. In a wide window with the default layout, today’s schedule spans the width of three summary widgets.",
     "steps": [
       {
         "title": "Today’s schedules",
@@ -44,6 +44,10 @@
       {
         "title": "Favorite devices",
         "text": "Check SSH and service status. Click a name for details, or SSH to connect with TermRail."
+      },
+      {
+        "title": "Edit the widget layout",
+        "text": "Choose Edit widgets beside the date. Drag a widget’s move handle onto another card to reorder them. Drag its bottom-right handle to adjust width and height. You can also focus either handle and use the arrow keys. Use × to remove a widget or Add widget to bring it back. Changes are saved on this computer as you make them. Restore the default layout to start over, or choose Done editing to leave edit mode."
       }
     ],
     "image": {
@@ -223,7 +227,7 @@
   },
   "device-macros": {
     "title": "Run Linux macros and read their results",
-    "intro": "A macro belongs to one device. Check the target and the complete command each time you run it.",
+    "intro": "Select a device to see server information above its macros. Each macro belongs to that device. Check the target and command before running it.",
     "steps": [
       {
         "title": "Review the command",
@@ -238,12 +242,12 @@
         "text": "Attach the device’s startup file when needed. Complete additional authentication in the masked input before executing the body in the ready shell."
       },
       {
-        "title": "Read the result",
-        "text": "Check exit status, standard output and standard error. A command failure and an unreachable device are different results."
+        "title": "Follow a running macro",
+        "text": "The result expands when you run a macro and scrolls to the latest line of standard output. For long output, the result keeps the most recent text. Check the status and exit code in the result. Read detailed standard error in the console below."
       },
       {
         "title": "Reopen recent output",
-        "text": "Device details keep the latest result per macro. Expand a row and scroll within the detail pane."
+        "text": "Expand a result to read the latest run for that macro on the selected server. While you read a past result or view another server, new output from the running macro leaves your reading position alone."
       },
       {
         "title": "Check after disconnecting",
@@ -525,12 +529,16 @@
         "text": "Drag a server onto the left, right, top or bottom edge of an open pane. Drag the divider or focus it and use the arrow keys to resize."
       },
       {
-        "title": "Name and save",
-        "text": "Use the tab menu to rename the work tab. Save the layout under a name. Register any temporary servers before saving."
+        "title": "Name and save the layout",
+        "text": "Use the tab menu to rename a work tab. Choose Save next to Layouts and enter a name. Register temporary servers before saving. To adjust the heights of the server and layout lists, drag their divider or focus it and use the arrow keys."
       },
       {
-        "title": "Restore the layout",
-        "text": "Finish current sessions before opening a saved layout. It reconnects each pane. Use startup-file login in restored panes if needed. Recreate layouts that reference a removed server."
+        "title": "Restore or delete a saved layout",
+        "text": "Double-click a layout or select it and press Enter. If any work tabs are open, review the confirmation before opening the layout. Each restored pane starts a new connection. Use startup-file login in restored panes if needed. Recreate layouts that reference a removed server. To delete a saved layout, click the trash icon beside its name and confirm."
+      },
+      {
+        "title": "Combine open work tabs",
+        "text": "Drag the work tab you want to move over the destination tab to reveal its terminals. Drop it on the left, right, top or bottom edge of a terminal. All panes from the source tab move together, keeping their sessions and internal split ratios."
       }
     ]
   },
@@ -1348,13 +1356,13 @@
       },
       {
         "title": "Disconnect from Home",
-        "text": "On Home, the FileRail server widget uses its own SSH connection. When you move through the file list with the keyboard, the current row is highlighted. The Disconnect link closes the connection immediately when idle. During a transfer, it waits for the current batch, including any file conflicts. While waiting, the widget stops accepting new drops and pastes. Your FileRail tabs keep their connections."
+        "text": "Open the server list in the Home FileRail widget and choose the server to connect to. On Home, the FileRail server widget uses its own SSH connection. When you move through the file list with the keyboard, the current row is highlighted. The Disconnect link closes the connection immediately when idle. During a transfer, it waits for the current batch, including any file conflicts. While waiting, the widget stops accepting new drops and pastes. Your FileRail tabs keep their connections."
       }
     ]
   },
   "file-transfers": {
     "title": "Transfer files and merge folders",
-    "intro": "Icon shapes and colors distinguish folders and file types. Enter a folder path and press Enter to open it. Drag the divider between the tree and the file list to adjust their widths.",
+    "intro": "Icon shapes and colors distinguish folders and file types. Enter a folder path and press Enter to open it, or use the arrow keys to select a path from the list. Press Enter to open the selection or Esc to dismiss it. Drag the divider between the tree and the file list to adjust their widths.",
     "steps": [
       {
         "title": "Copy and paste",
@@ -1367,6 +1375,10 @@
       {
         "title": "Create, rename and delete",
         "text": "Choose New folder or New file in the destination pane’s toolbar, or choose Rename in the file list. The dialog focuses the name field. Check the target path above it, then enter the name. New files start empty. Check the path in the deletion dialog. Local items move to the trash and remote items are permanently deleted."
+      },
+      {
+        "title": "Track a remote deletion",
+        "text": "After you confirm a deletion in FileRail or Home, the dialog shows the item being processed. The count increases when a selected item has been deleted. A selected folder counts as one item when its contents and the folder itself are gone. If deletion stops, review the error and the remaining items, then choose Retry to continue from the failed item."
       }
     ]
   },

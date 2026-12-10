@@ -168,7 +168,7 @@ it('waits for the new destination listing before enabling an upload', async () =
   await screen.findByText('SFTP 연결됨 · QA')
   const right = within(screen.getByRole('region',{name:'QA'}))
   const folder = await right.findByRole('option',{name:/docs/})
-  const listing = await api.browse.mock.results.at(-1)!.value
+  const listing: Awaited<ReturnType<typeof api.browse>> = await api.browse.mock.results.at(-1)!.value
   let finish!: (result: typeof listing) => void
   api.browse.mockImplementationOnce(() => new Promise(resolve => {finish = resolve}))
   fireEvent.doubleClick(folder)
@@ -362,4 +362,50 @@ it('confirms the saved server, preserves a failed deletion and removes only its 
   act(() => api.onDisconnected.mock.calls[0][0](tabId))
   expect(screen.queryByRole('button',{name:'다시 연결'})).toBeNull()
   expect(screen.getByText('서버가 목록에서 삭제되었습니다.')).toBeVisible()
+})
+
+it('counts only confirmed remote deletions and retries from the failed item', async () => {
+  const {api,remote} = await connectedPanes()
+  const folder = remote.getByRole('option', {name:/docs/})
+  fireEvent.click(folder)
+  fireEvent.click(remote.getByRole('option', {name:/notes.txt/}), {ctrlKey:true})
+  fireEvent.keyDown(folder, {key:'Delete'})
+  const dialog = within(screen.getByRole('dialog', {name:'서버에서 영구 삭제'}))
+  let finishFirst!: () => void
+  let failSecond!: (error: Error) => void
+  let finishRetry!: () => void
+  api.remove
+    .mockImplementationOnce(() => new Promise(resolve => {finishFirst = resolve}))
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => {failSecond = reject}))
+    .mockImplementationOnce(() => new Promise(resolve => {finishRetry = resolve}))
+  fireEvent.click(dialog.getByRole('button', {name:'서버에서 영구 삭제'}))
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 완료 0/2개')
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 중 · docs')
+  expect(dialog.getByRole('progressbar')).not.toHaveAttribute('value')
+  expect(dialog.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow')
+  await act(async () => finishFirst())
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 완료 1/2개')
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 중 · notes.txt')
+  const listing: Awaited<ReturnType<typeof api.browse>> = await api.browse.mock.results.at(-1)!.value
+  api.browse.mockResolvedValueOnce({...listing, entries:listing.entries.filter(entry => entry.name === 'notes.txt')})
+  await act(async () => failSecond(new Error('access denied')))
+  expect(dialog.getByRole('alert')).toHaveTextContent('access denied')
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 완료 1/2개')
+  expect(dialog.queryByRole('progressbar')).toBeNull()
+  expect(dialog.queryByText('/remote/docs')).toBeNull()
+  expect(remote.queryByRole('option', {name:/docs/})).toBeNull()
+  fireEvent.click(dialog.getByRole('button', {name:'다시 시도'}))
+  expect(dialog.queryByRole('alert')).toBeNull()
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 완료 1/2개')
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 중 · notes.txt')
+  let finishRefresh!: () => void
+  api.browse.mockImplementationOnce(() => new Promise(resolve => {finishRefresh = () => resolve({...listing, entries:[]})}))
+  await act(async () => finishRetry())
+  expect(dialog.getByRole('status')).toHaveTextContent('삭제 완료 2/2개')
+  expect(dialog.queryByRole('progressbar')).toBeNull()
+  await act(async () => finishRefresh())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(remote.queryByRole('option', {name:/notes.txt/})).toBeNull()
+  const location = {side:'remote', path:'/remote', tabId:api.connect.mock.calls[0][0]}
+  expect(api.remove.mock.calls).toEqual([[location,'docs',true],[location,'notes.txt',true],[location,'notes.txt',true]])
 })

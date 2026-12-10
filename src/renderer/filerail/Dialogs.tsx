@@ -17,7 +17,9 @@ export function FileDialog({title, close, children, busy = false}: {
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
-    const anchor = document.activeElement
+    const focused = document.activeElement
+    const selectOwner = focused?.closest<HTMLElement>('[data-select-owner]')?.dataset.selectOwner
+    const anchor = selectOwner ? document.getElementById(selectOwner) : focused
     const dialog = ref.current!
     dialog.showModal()
     const focus = dialog.querySelector<HTMLElement>('[data-focus], input, select') ?? dialog.querySelector<HTMLElement>('.glass-popup-footer button')

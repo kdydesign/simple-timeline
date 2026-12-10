@@ -47,7 +47,7 @@ it('keeps all results collapsed when the system clock moves backwards', () => {
   expect(summary('버전 확인').closest('details')).not.toHaveAttribute('open')
 })
 
-it('shows the captured endpoint, finish time, exit code and both output streams when opened', async () => {
+it('shows the captured endpoint, finish time, exit code and standard output under the results heading when opened', async () => {
   render(<Panel qaRuns={[health, version]}/>)
   const line = summary('버전 확인')
   const result = line.closest('details')!
@@ -66,7 +66,8 @@ it('shows the captured endpoint, finish time, exit code and both output streams 
   expect(body.getByText('종료').nextElementSibling?.querySelector('time')).toHaveAttribute('datetime', '2026-11-28T06:42:10.000Z')
   expect(body.getByText('실행 결과').nextElementSibling).toHaveTextContent(/^성공 · 종료 코드 0$/)
   expect(output('표준 출력', result)).toBe('v24.22.3\nsecond line\n')
-  expect(output('표준 오류', result)).toBe('출력 없음')
+  expect(screen.getByRole('heading', { name: '결과' })).toBeVisible()
+  expect(within(result).queryByRole('heading', {name:'표준 오류'})).toBeNull()
 })
 
 it.each([
@@ -88,7 +89,8 @@ it.each([
   const detail = within(result).getByText('실행 결과').nextElementSibling
   expect(detail?.textContent).toBe(saved.phase === 'uncertain' ? saved.message : label + ' · ' + saved.message)
   expect(output('표준 출력', result)).toBe(saved.stdout || '출력 없음')
-  expect(output('표준 오류', result)).toBe(saved.stderr || '출력 없음')
+  expect(within(result).queryByRole('heading', {name:'표준 오류'})).toBeNull()
+  if (saved.stderr) expect(result.textContent).not.toContain(saved.stderr)
   expect(Boolean(within(result).queryByText('출력이 길어 일부만 표시합니다.'))).toBe(run.truncated)
 })
 
@@ -162,4 +164,27 @@ it('keeps the run control visible and disabled until an imported attachment is s
   expect(run).toBeDisabled()
   expect(run.closest('li')).toHaveTextContent('시작 파일 다시 선택')
   expect(screen.getByRole('button', {name:'상태 확인 수정'})).toBeEnabled()
+})
+
+it('follows the current run through its last chunk and keeps history at the reading position', async () => {
+  const running: DeviceMacroRun = { ...version, phase: 'running', finishedAt: undefined, stdout: '' }
+  const {rerender} = render(<Panel qaRuns={[health, running]}/>)
+  const live = summary('버전 확인').closest('details')!.querySelector('pre')!
+  Object.defineProperty(live, 'scrollHeight', {value: 420})
+  const streamed = { ...running, stdout: 'next line' }
+  rerender(<Panel qaRuns={[health, streamed]}/>)
+  expect(live.scrollTop).toBe(420)
+  live.scrollTop = 0
+  rerender(<Panel qaRuns={[health, version]}/>)
+  expect(live.scrollTop).toBe(420)
+  live.scrollTop = 0
+  const delayedOutput = {...version, stdout: version.stdout + 'PTY tail'}
+  rerender(<Panel qaRuns={[health, delayedOutput]}/>)
+  expect(live.scrollTop).toBe(420)
+  await userEvent.click(summary('상태 확인'))
+  const previous = summary('상태 확인').closest('details')!.querySelector('pre')!
+  Object.defineProperty(previous, 'scrollHeight', {value: 730})
+  previous.scrollTop = 50
+  rerender(<Panel qaRuns={[health, version]} devRuns={[{...running, deviceId:'dev'}]}/>)
+  expect(previous.scrollTop).toBe(50)
 })

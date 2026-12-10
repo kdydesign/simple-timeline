@@ -21,6 +21,10 @@ Windows 명령은 [배포 정책](../release/policy.md)과 [Windows 검증 기�
 설치본 생성은 dirty checkout·기존 출력물을 거부한다. 출력은 보존·이동한 뒤 실행하며 강제로 덮어쓰지 않는다.
 검증용 다음 버전은 같은 코드·같은 DB 스키마의 fixture이며 새 기능이나 스키마 업그레이드의 검증이 아니다.
 
+## Home과 작업 패널 편집 (2.1.0)
+
+Home 위젯의 기본 폭, 작은 창에서의 배치와 키보드·마우스 편집은 [Home 화면 검사](../../tests/e2e/node-presentation.spec.ts)에서 확인한다. [터미널 세션 검사](../../tests/e2e/termrail-ssh.spec.ts)는 탭을 합친 뒤 기존 SSH 연결과 스크롤 기록, 양쪽 세션의 입력을 확인한다. [장비 매크로 검사](../../tests/e2e/devicerail-detail-scroll.spec.ts)는 출력이 계속될 때 매크로 패널 안에서만 스크롤되는지 검증한다. [FileRail 화면 검사](../../tests/ui/filerail.test.tsx)와 [Home의 파일 서버 검사](../../tests/ui/home-filerail.test.tsx)는 서버 삭제 중 표시, 부분 실패 이후 남은 항목과 재시도를 확인한다.
+
 ## FileRail 전송과 메뉴 설정
 
 - `npm run test:unit -- filerail`은 일회성 로컬 폴더와 SFTP 서버에서 호스트 키 확인, 전송 중단, 파일 충돌과 폴더 병합을 검사한다. `npm run test:ui -- filerail menu-preferences`는 서버 등록, 경로 이동, 메뉴 순서 저장과 숨긴 경로 처리를 검사한다.

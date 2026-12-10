@@ -48,14 +48,20 @@ afterEach(() => {
 })
 const button = (name: string) => screen.getByRole('button', {name})
 const openDev = () => fireEvent.doubleClick(button('개발'))
-function drop(server: string, target: HTMLElement, x: number, y: number) {
+function openLayout(name: string) {
+  fireEvent.doubleClick(button(name))
+  const confirmation = screen.queryByRole('dialog', {name:'레이아웃 열기'})
+  if (confirmation) fireEvent.click(within(confirmation).getByRole('button', {name:'열기'}))
+}
+function drop(server: string | HTMLElement, target: HTMLElement, x: number, y: number, hover?: HTMLElement) {
   const data = new Map<string, string>()
   const dataTransfer = {
-    types: ['application/x-termrail-server'], setData: (key: string, value: string) => data.set(key, value),
+    get types() {return [...data.keys()]}, setData: (key: string, value: string) => data.set(key, value),
     getData: (key: string) => data.get(key) ?? '',
   }
   vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
-  fireEvent.dragStart(button(server), {dataTransfer})
+  fireEvent.dragStart(typeof server === 'string' ? button(server) : server, {dataTransfer})
+  if (hover) fireEvent.dragOver(hover, {dataTransfer})
   // JSDOM's synthetic DragEvent omits client coordinates. Supply the browser values.
   const event = new Event('drop', {bubbles:true,cancelable:true})
   Object.assign(event, {dataTransfer, clientX:x, clientY:y})
@@ -94,7 +100,7 @@ it('saves restored split ratios and restores a fresh connection for each occurre
   render(<TermRail active/>)
   openDev()
   const original = screen.getByTestId('session').textContent
-  fireEvent.click(button('점검'))
+  openLayout('점검')
   expect(ssh.close).toHaveBeenCalledExactlyOnceWith(original)
   const split = screen.getByRole('separator', {name:'터미널 크기 조절'})
   expect(split).toHaveAttribute('aria-valuenow','60')
@@ -111,9 +117,9 @@ it('saves restored split ratios and restores a fresh connection for each occurre
   fireEvent.click(screen.getAllByRole('button',{name:'개발 터미널 닫기'})[0])
   expect(ssh.close.mock.calls[1][0]).toBe(ids[0])
   expect(screen.getByTestId('session')).toHaveTextContent(ids[1]!)
-  expect(screen.queryByRole('separator')).toBeNull()
-  fireEvent.click(button('조정'))
-  expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow','62')
+  expect(screen.queryByRole('separator', {name:'터미널 크기 조절'})).toBeNull()
+  openLayout('조정')
+  expect(screen.getByRole('separator', {name:'터미널 크기 조절'})).toHaveAttribute('aria-valuenow','62')
   expect(ssh.open).toHaveBeenCalledTimes(5)
   expect(new Set(ssh.open.mock.calls.map(([id]) => id)).size).toBe(5)
 })
@@ -130,10 +136,10 @@ it('prevalidates a missing profile and window creation before replacing a detach
   openDev()
   detachDev()
   const id = within(first.document.body).getByTestId('session').textContent!
-  fireEvent.click(button('삭제된 서버'))
+  openLayout('삭제된 서버')
   expect(screen.getByRole('alert')).toHaveTextContent('서버를 찾을 수 없습니다')
   expect(openTermWindow).toHaveBeenCalledTimes(1)
-  fireEvent.click(button('두 창'))
+  openLayout('두 창')
   expect(screen.getByRole('alert')).toHaveTextContent('별도 창을 열 수 없습니다')
   expect(staged.close).toHaveBeenCalledOnce()
   expect(first.close).not.toHaveBeenCalled()
@@ -192,7 +198,7 @@ it('drops a saved server onto the empty workspace and a pane edge while keeping 
   const dev = screen.getByTestId('session')
   const id = dev.textContent!
   drop('검증', dev.closest('.termrail-leaf')!, 100, 90)
-  expect(screen.getByRole('separator')).toHaveAttribute('aria-orientation','horizontal')
+  expect(screen.getByRole('separator', {name:'터미널 크기 조절'})).toHaveAttribute('aria-orientation','horizontal')
   expect(screen.getAllByTestId('session')[0]).toHaveTextContent(id)
   expect(ssh.open).toHaveBeenCalledTimes(2)
   expect(ssh.close).not.toHaveBeenCalled()
@@ -206,10 +212,10 @@ it('replaces all windows even when reopening the selected layout and isolates a 
   vi.mocked(openTermWindow).mockReturnValueOnce(w1).mockReturnValueOnce(w2)
   ssh.open.mockRejectedValueOnce(Error('실패'))
   render(<TermRail active/>)
-  fireEvent.click(button('배치'))
+  openLayout('배치')
   expect(await screen.findByRole('alert')).toHaveTextContent('SSH 연결을 시작할 수 없습니다.')
   const firstSession = within(w1.document.body).getByTestId('session').textContent
-  fireEvent.click(button('배치'))
+  openLayout('배치')
   expect(w1.close).toHaveBeenCalledOnce()
   expect(ssh.close).toHaveBeenCalledTimes(2)
   expect(ssh.open).toHaveBeenCalledTimes(4)
@@ -238,7 +244,7 @@ it('keeps the work name through collapse, save, restore, split, and window moves
   tabCommand('검증', '전체 작업 배치 저장…')
   fireEvent.change(screen.getByRole('textbox', {name:'레이아웃 이름'}), {target:{value:'점검 배치'}})
   fireEvent.click(button('저장'))
-  fireEvent.click(button('점검 배치'))
+  openLayout('점검 배치')
   drop('개발', screen.getByTestId('session').closest('.termrail-leaf')!, 195, 50)
   tabCommand('개발 점검 · 2', '별도 창으로 열기')
   expect(win.document.title).toContain('개발 점검 · 2')
@@ -310,14 +316,14 @@ it('counts only live connections when closing a split and preserves the saved la
   seed([{name:'배치',layout:{tabs:[tab],selected:0,windows:[]}}])
   ssh.open.mockRejectedValueOnce(Error('실패'))
   render(<TermRail active/>)
-  fireEvent.click(button('배치'))
+  openLayout('배치')
   expect(await screen.findByRole('alert')).toHaveTextContent('SSH 연결을 시작할 수 없습니다.')
   tabCommand('작업 1 · 2', '작업 탭 닫기')
   expect(screen.getByRole('dialog')).toHaveTextContent('연결 중이거나 연결된 터미널 1개')
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'닫기'}))
   expect(screen.queryByRole('tab')).toBeNull()
   expect(ssh.close).toHaveBeenCalledTimes(2)
-  fireEvent.click(button('배치'))
+  openLayout('배치')
   expect(screen.getByRole('tab', {name:'작업 1 · 2'})).toBeVisible()
 })
 
@@ -352,7 +358,7 @@ it('opens every saved transport with manual authentication and gives each script
     {name:'전체',layout:{tabs:[tab('a'),tab('b'),tab('a')],selected:0,windows:[]}},
   ]}))
   render(<TermRail active/>)
-  fireEvent.click(button('전체'))
+  openLayout('전체')
   expect(ssh.open.mock.calls.map(([, endpoint]) => endpoint)).toEqual([
     {host:'dev.test',port:22}, {host:'qa.test',port:2222}, {host:'dev.test',port:22},
   ])
@@ -436,7 +442,7 @@ it('registers temporary servers from every window only on explicit save and pres
   expect(screen.getByRole('tab', {name:'등록한 장비'})).toBeVisible()
   const restored = popup()
   vi.mocked(openTermWindow).mockReturnValue(restored)
-  fireEvent.click(button('기존 배치'))
+  openLayout('기존 배치')
   expect(ssh.open.mock.calls.slice(2).map(([,endpoint]) => endpoint)).toEqual([
     {host:'127.0.0.2',port:22022}, {host:'127.0.0.1',port:22022},
   ])
@@ -476,4 +482,108 @@ it('binds an open temporary connection to a server explicitly added at the same 
   expect(library.profiles).toHaveLength(3)
   expect(ssh.open).toHaveBeenCalledTimes(1)
   expect(ssh.close).not.toHaveBeenCalled()
+})
+
+it('requires deliberate layout activation and previews all work that would close', () => {
+  const tab = {titleProfileId:'b', title:'검증', tree:{kind:'pane', pane:'b'}}
+  seed([{name:'복원',layout:{tabs:[tab],selected:0,windows:[]}}])
+  const win = popup()
+  vi.mocked(openTermWindow).mockReturnValue(win)
+  render(<TermRail active/>)
+  openDev()
+  detachDev()
+  openDev()
+  drop('검증', screen.getByTestId('session').closest('.termrail-leaf')!, 0, 50)
+  const ids = screen.getAllByTestId('session').map(el => el.textContent)
+  fireEvent.click(button('복원'))
+  expect(ssh.close).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.keyDown(button('복원'), {key:'Enter'})
+  const confirm = screen.getByRole('dialog', {name:'레이아웃 열기'})
+  expect(confirm).toHaveTextContent('작업 탭 1개와 별도 창 1개')
+  expect(confirm).toHaveTextContent('터미널 3개')
+  fireEvent.click(within(confirm).getByRole('button', {name:'취소'}))
+  expect(button('복원')).toHaveFocus()
+  expect(screen.getAllByTestId('session').map(el => el.textContent)).toEqual(ids)
+  expect(win.close).not.toHaveBeenCalled()
+  openLayout('복원')
+  expect(screen.getByRole('tab', {name:'검증'})).toBeVisible()
+  expect(win.close).toHaveBeenCalledOnce()
+  expect(ssh.close).toHaveBeenCalledTimes(3)
+})
+
+it('deletes a saved layout only after confirmation, without closing its open terminals', () => {
+  const tab = {titleProfileId:'a', title:'개발', tree:{kind:'pane', pane:'a'}}
+  seed(['첫째', '둘째'].map(name => ({name, layout:{tabs:[tab],selected:0,windows:[]}})))
+  render(<TermRail active/>)
+  openLayout('첫째')
+  const id = screen.getByTestId('session').textContent
+  fireEvent.click(button('‘첫째’ 레이아웃 삭제'))
+  fireEvent.click(within(screen.getByRole('dialog', {name:'레이아웃 삭제'})).getByRole('button', {name:'취소'}))
+  expect(button('첫째')).toBeVisible()
+  fireEvent.keyDown(button('첫째'), {key:'F10', shiftKey:true})
+  fireEvent.click(screen.getByRole('menuitem', {name:'레이아웃 삭제…'}))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name:'삭제'}))
+  const saved = JSON.parse(localStorage.getItem(libraryKey)!)
+  expect(saved.layouts.map((entry: {name: string}) => entry.name)).toEqual(['둘째'])
+  expect(saved.profiles).toEqual(profiles)
+  expect(screen.queryByRole('button', {name:'첫째'})).toBeNull()
+  expect(screen.getByTestId('session')).toHaveTextContent(id!)
+  expect(ssh.close).not.toHaveBeenCalled()
+})
+
+it('merges an open split tab into another pane edge and preserves its panes and proportions', () => {
+  render(<TermRail active/>)
+  openDev()
+  const destination = screen.getByRole('tab', {name:'개발'})
+  const target = screen.getByTestId('session').closest<HTMLElement>('.termrail-leaf')!
+  const firstId = target.textContent
+  fireEvent.doubleClick(button('검증'))
+  drop('개발', within(screen.getByRole('tabpanel')).getByTestId('session').closest('.termrail-leaf')!, 0, 50)
+  fireEvent.keyDown(screen.getByRole('separator', {name:'터미널 크기 조절'}), {key:'ArrowLeft'})
+  const source = screen.getByRole('tab', {name:'작업 2 · 2'})
+  const original = within(screen.getByRole('tabpanel')).getAllByTestId('session').map(el => el.textContent)
+  const ownPane = within(screen.getByRole('tabpanel')).getAllByTestId('session')[0].closest<HTMLElement>('.termrail-leaf')!
+  drop(source, ownPane, 0, 50)
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  drop(source, target, 100, 50, destination)
+  expect(destination).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  drop(source, target, 100, 0)
+  expect(screen.getAllByRole('tab')).toHaveLength(1)
+  expect(screen.getByRole('tab', {name:'작업 1 · 3'})).toBeVisible()
+  const sessions = within(screen.getByRole('tabpanel')).getAllByTestId('session')
+  expect(sessions.slice(0,2).map(el => el.textContent)).toEqual(original)
+  expect(firstId).toContain(sessions[2].textContent!)
+  expect(screen.getAllByRole('separator', {name:'터미널 크기 조절'}).map(el => [
+    el.getAttribute('aria-orientation'), el.getAttribute('aria-valuenow')])).toEqual([['vertical','48'],['horizontal','50']])
+  expect(ssh.open).toHaveBeenCalledTimes(3)
+  expect(ssh.close).not.toHaveBeenCalled()
+})
+
+it('moves a floating tab into the main pane without reattaching a duplicate on pagehide', () => {
+  const win = popup()
+  vi.mocked(openTermWindow).mockReturnValue(win)
+  render(<TermRail active/>)
+  openDev()
+  detachDev()
+  fireEvent.doubleClick(button('검증'))
+  const floating = within(win.document.body)
+  const id = floating.getByTestId('session').textContent!
+  drop(floating.getByRole('tab', {name:'개발'}), screen.getByTestId('session').closest('.termrail-leaf')!, 199, 50)
+  expect(win.close).toHaveBeenCalledOnce()
+  expect(screen.getAllByRole('tab')).toHaveLength(1)
+  expect(screen.getAllByTestId('session')[1]).toHaveTextContent(id)
+  expect(ssh.open).toHaveBeenCalledTimes(2)
+  expect(ssh.close).not.toHaveBeenCalled()
+})
+
+it('adjusts the split between the server and layout lists with the keyboard', () => {
+  render(<TermRail active/>)
+  const grip = screen.getByRole('separator', {name:'서버와 레이아웃 목록 높이'})
+  const before = Number(grip.getAttribute('aria-valuenow'))
+  fireEvent.keyDown(grip, {key:'ArrowDown'})
+  expect(Number(grip.getAttribute('aria-valuenow'))).toBeGreaterThan(before)
+  fireEvent.keyDown(grip, {key:'Home'})
+  expect(grip.getAttribute('aria-valuenow')).toBe(grip.getAttribute('aria-valuemin'))
 })

@@ -9,10 +9,11 @@ import {FileDropDialog, useFileDrop, type FileDrop} from './FileDrop'
 import {FileTransferProgress, useFileTransferProgress} from './FileTransferProgress'
 import {ExplorerPane, fileSize, type Operation} from './ExplorerPane'
 import {useExplorer, type Explorer} from './useExplorer'
+import {deleteEntries, type FileDeletion} from './deleteEntries'
 import {serverLoginAddress} from './server-address'
 
 export type ServerTab = {id:string; profile:FileRailProfile; state:'connecting'|'connected'|'disconnected'; error?:string}
-type Edit = {kind:Operation; location:FileRailLocation; entries:FileRailEntry[]}
+type Edit = FileDeletion | {kind:Exclude<Operation,'delete'>; location:FileRailLocation; entries:FileRailEntry[]}
 
 export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolean; close(): void; apply(name:string): Promise<void>}) {
   const {kind, location, entries} = edit
@@ -20,6 +21,12 @@ export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolea
   const [name, setName] = useState(kind === 'rename' ? entries[0].name : '')
   const [error, setError] = useState('')
   const server = location.side === 'remote'
+  const progress = kind === 'delete' ? edit.progress : undefined
+  const remaining = progress ? entries.slice(progress.completed) : entries
+  const serverProgress = server ? progress : undefined
+  const current = busy && serverProgress && serverProgress.error === undefined ? remaining[0] : undefined
+  const currentLabel = current && tr("삭제 중 · {0}", current.name)
+  const errorText = progress?.error ?? error
   const device = server ? tr("원격 서버") : tr("내 컴퓨터")
   const deletion = server ? tr("서버에서 영구 삭제") : tr("휴지통으로 이동")
   const {title, label, action} = {
@@ -35,17 +42,21 @@ export function NameDialog({edit, busy, close, apply}: {edit: Edit; busy: boolea
   return <FileDialog title={title} close={close} busy={busy}>
     <form className="glass-popup-form" onSubmit={submit}>
       <div className="glass-popup-body">
-        {kind === 'delete' && <p>{server ? tr("다음 항목을 서버에서 영구 삭제할까요?") : tr("다음 항목을 휴지통으로 이동할까요?")}</p>}
+        {serverProgress && <div className="fr-delete-progress" role="status" aria-atomic="true">
+          <span>{tr("삭제 완료 {0}/{1}개", serverProgress.completed, entries.length)}</span>
+          {currentLabel && <><span>{currentLabel}</span><progress aria-label={currentLabel}/></>}
+        </div>}
+        {kind === 'delete' && !serverProgress && <p>{server ? tr("다음 항목을 서버에서 영구 삭제할까요?") : tr("다음 항목을 휴지통으로 이동할까요?")}</p>}
         {kind === 'rename' || kind === 'delete'
-          ? <DialogTarget id={targetId} server={server} label={kind === 'rename' ? tr("원본 · {0}", device) : device} entries={entries}/>
+          ? <DialogTarget id={targetId} server={server} label={kind === 'rename' ? tr("원본 · {0}", device) : device} entries={remaining}/>
           : <DialogTarget id={targetId} server={server} label={server ? tr("원격 폴더") : tr("로컬 폴더")} path={location.path}/>}
         {kind !== 'delete' && <label>{label}<input value={name} aria-describedby={targetId} onChange={event => setName(event.target.value)} required/></label>}
-        {error && <p role="alert">{error}</p>}
+        {errorText && <p role="alert">{errorText}</p>}
       </div>
       <footer className="glass-popup-footer">
         <button type="button" className="workrail-control" disabled={busy} onClick={close}>{tr("취소")}</button>
         <button className="workrail-control workrail-primary" aria-describedby={kind === 'delete' ? targetId : undefined} disabled={busy || (kind !== 'delete' && !name)}>
-          {action}
+          {serverProgress?.error !== undefined ? tr("다시 시도") : action}
         </button>
       </footer>
     </form>
@@ -88,25 +99,17 @@ export function FileWorkspace({api, tab, visible, active, connect, serverPane, s
     const {kind, location, entries} = edit
     const explorer = location.side === 'local' ? local : remote
     const refresh = explorer.afterWrite()
-    let removed = 0
     working.current = true
     setBusy(true)
     try {
       if (kind === 'delete') {
-        for (const entry of entries) {
-          await api.remove(location,entry.name,true)
-          removed++
-        }
-      } else if (kind === 'rename') await api.rename(location, entries[0].name, name)
+        if (await deleteEntries(api, edit, setEdit, refresh)) setEdit(undefined)
+        return
+      }
+      if (kind === 'rename') await api.rename(location, entries[0].name, name)
       else await api.create(location, name, kind)
       setEdit(undefined)
       await refresh()
-    } catch (reason) {
-      if (removed) {
-        setEdit({...edit, entries:entries.slice(removed)})
-        await refresh()
-      }
-      throw reason
     } finally {working.current = false; setBusy(false)}
   }
   async function transfer(from?: Explorer, to?: Explorer, confirmed?: FileDrop) {

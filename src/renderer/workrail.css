@@ -153,14 +153,7 @@
   color: var(--muted);
 }
 
-.workrail-home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 8fr) minmax(245px, 5fr);
-  align-items: stretch;
-  gap: 14px;
-}
-
-.workrail-home-grid > .workrail-surface,
+.home-tile[data-kind="primary"] > .workrail-surface,
 .workrail-node-current, .workrail-node-empty {
   padding: 15px 17px;
 }
@@ -276,13 +269,6 @@
   text-align: center;
 }
 .workrail-today > :nth-last-child(2) { margin-bottom: 12px; }
-
-.workrail-home-summaries {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 2fr)) minmax(0, 2.5fr) minmax(0, 3.5fr);
-  gap: 12px;
-}
 
 .workrail-screen .workrail-note, .workrail-screen .workrail-message {
   padding: 8px 10px;
@@ -517,7 +503,7 @@
 /* A verified version can move to the first row in either list. Keep the
    viewport's offset instead of following Chromium's anchor to its new row. */
 .workrail-installed-scroll, .workrail-node-table-scroll { overflow-anchor: none; }
-.workrail-home-grid > .workrail-surface { min-height: 286px; }
+.home-tile[data-kind="primary"]:not([data-height]) { min-height: 286px; }
 .workrail-today { display: flex; flex-direction: column; }
 .workrail-schedule-list { min-height: 0; overflow: auto; max-height: 240px; }
 .workrail-home-node .workrail-active { margin-top: 13px; margin-bottom: 7px; }
@@ -534,21 +520,14 @@
   overflow-wrap: anywhere;
   border-radius: 10px;
 }
-.workrail-home-summaries > .workrail-widget {
+.home-tile[data-kind="summary"] > .workrail-widget {
   display: flex;
   flex-direction: column;
-  width: auto;
 }
-.workrail-home-summaries .workrail-widget-meta { margin-top: auto; }
-.workrail-home-summaries .workrail-node-widget-body { flex: 1; display: flex; flex-direction: column; }
+.home-tile .workrail-widget-meta { margin-top: auto; }
+.home-tile .workrail-node-widget-body { flex: 1; display: flex; flex-direction: column; }
 @media (min-width: 1160px) {
-  .workrail-home-summaries .workrail-node-widget { padding-inline: 8px; }
-}
-@media (max-width: 1159px) {
-  .workrail-home-summaries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 619px) {
-  .workrail-home-summaries { grid-template-columns: minmax(0, 1fr); }
+  .home-tile .workrail-node-widget { padding-inline: 8px; }
 }
 .workrail-widget-heading {
   display: flex;
@@ -768,7 +747,6 @@
 }
 
 @media (max-width: 820px) {
-  .workrail-home-grid { grid-template-columns: minmax(0, 3fr) minmax(215px, 2fr); }
   .workrail-node-grid { grid-template-columns: minmax(0, 1fr) minmax(165px, 24%); }
 }
 
@@ -786,8 +764,7 @@
 }
 
 @media (max-width: 620px) {
-  .workrail-home-grid { grid-template-columns: minmax(0, 1fr); }
-  .workrail-home-grid > .workrail-surface { min-height: 0; }
+  .home-tile[data-kind="primary"]:not([data-height]) { min-height: 0; }
   .workrail-dock .workrail-control { min-width: 0; padding-inline: 9px; }
 }
 
@@ -814,13 +791,3 @@
 .workrail-file-seat > main { flex: 1; min-height: 0; }
 .workrail-dock-seat { overflow-x: auto; }
 .workrail-dock .workrail-control { flex: none; }
-.workrail-home-grid:not(:has(.workrail-home-node)):has(.workrail-today) > .workrail-today,
-.workrail-home-grid:not(:has(.workrail-today)):has(.workrail-home-node) > .workrail-home-node { grid-column: 1 / -1; }
-@media (min-width: 1160px) {
-  .workrail-home-summaries:not(:has(> :nth-child(4))) {
-    grid-template-columns: none;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-  }
-}
-.workrail-home-summaries:empty { display: none; }
