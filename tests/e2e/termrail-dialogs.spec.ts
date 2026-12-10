@@ -1,5 +1,6 @@
 import { expect, test } from './fixture'
 import type { Locator } from 'playwright'
+import { startFileRailServer } from '../fixtures/filerail-sftp'
 
 test('server and layout editors use full-size controls beside a compact terminal sidebar', async ({ desktop }, info) => {
   const { page } = desktop
@@ -95,5 +96,67 @@ test('server edit matches the add form in both themes and window sizes and resto
       await edit.press('Escape')
       await expect(server).toBeFocused()
     }
+  }
+})
+
+test('layout and work-tab prompts match the workspace dialog across viewport sizes', async ({ desktop }, info) => {
+  const { page } = desktop
+  const layoutName = '교대 근무 중 서버 상태를 확인하는 작업 배치'
+  const server = await startFileRailServer(desktop.profile)
+  try {
+    await page.evaluate(({name, host, port}) => {
+      localStorage.setItem('workrail.termrail.v1', JSON.stringify({
+        profiles: [{id: 'loopback', name: '연결 확인', host, port}],
+        layouts: [{name, layout: {tabs: [], selected: -1, windows: []}}],
+      }))
+    }, {name: layoutName, host: server.host, port: server.port})
+    await page.getByRole('navigation', {name: 'WorkRail 도구'}).getByRole('button', {name: 'TermRail'}).click()
+    await page.getByRole('button', {name: '연결 확인', exact: true}).press('Enter')
+    const saved = page.getByRole('button', {name: layoutName, exact: true})
+    const add = page.getByRole('button', {name: '서버 추가'})
+    const editor = page.getByRole('dialog', {name: '서버 추가'})
+    for (const [width, theme] of [[1100, 'dark'], [390, 'light']] as const) {
+      await page.setViewportSize({width, height: 360})
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, theme)
+      await add.press('Enter')
+      const reference = (await editor.boundingBox())!
+      await editor.press('Escape')
+      await saved.press('Enter')
+      const prompt = page.getByRole('dialog', {name: '레이아웃 열기'})
+      await expect(prompt.getByRole('heading')).toBeVisible()
+      expect((await prompt.boundingBox())!.width).toBe(reference.width)
+      await expect(prompt.getByText(layoutName, {exact: false})).toBeInViewport({ratio: 1})
+      await expect(prompt.getByRole('button', {name: '취소'})).toBeFocused()
+      await expect(prompt.getByRole('button', {name: '열기', exact: true})).toBeInViewport({ratio: 1})
+      await prompt.screenshot({path: info.outputPath('termrail-layout-open-' + theme + '.png')})
+      await prompt.press('Escape')
+      await expect(saved).toBeFocused()
+    }
+    const workTab = page.getByRole('tab', {name: '연결 확인'})
+    await workTab.press('Shift+F10')
+    await page.getByRole('menuitem', {name: '작업 이름 변경…'}).press('Enter')
+    const rename = page.getByRole('dialog', {name: '작업 이름 변경'})
+    await expect(rename.getByRole('textbox')).toBeFocused()
+    await expect(rename.getByRole('textbox')).toHaveCSS('height', '36px')
+    await rename.press('Escape')
+    await page.setViewportSize({width: 420, height: 360})
+    await add.press('Enter')
+    const standardWidth = (await editor.boundingBox())!.width
+    await editor.press('Escape')
+    await page.getByRole('tab', {name: '연결 확인'}).press('Shift+F10')
+    const floating = page.waitForEvent('popup')
+    await page.getByRole('menuitem', {name: '별도 창으로 열기'}).press('Enter')
+    const child = await floating
+    await child.setViewportSize({width: 420, height: 360})
+    const closeTab = child.getByRole('button', {name: '연결 확인 작업 탭 닫기'})
+    await closeTab.click()
+    const close = child.getByRole('dialog', {name: '작업 탭 닫기'})
+    expect((await close.boundingBox())!.width).toBe(standardWidth)
+    await expect(close).toHaveCSS('font-size', '13px')
+    await expect(close.getByRole('button', {name: '취소'})).toBeFocused()
+    await close.press('Escape')
+    await expect(closeTab).toBeFocused()
+  } finally {
+    await server.stop()
   }
 })

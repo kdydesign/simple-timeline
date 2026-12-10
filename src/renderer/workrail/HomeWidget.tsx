@@ -1,6 +1,7 @@
 import { tr } from '../../shared/locale'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { HomeWidgetHeader } from './HomeWidgetHeader'
 import { ToolIcon } from './ToolIcon'
 
 const widgets = {
@@ -13,10 +14,9 @@ const widgets = {
 type WidgetTool = keyof typeof widgets
 
 export function HomeWidgetHeading({ tool, id, children }: { tool: WidgetTool; id: string; children?: ReactNode }) {
-  return <header className="workrail-widget-heading">
-    <h3 id={id}><ToolIcon tool={tool} size={17}/>{widgets[tool].title}</h3>
+  return <HomeWidgetHeader className="workrail-widget-heading" heading={<h3 id={id}><ToolIcon tool={tool} size={17}/>{widgets[tool].title}</h3>}>
     {children}
-  </header>
+  </HomeWidgetHeader>
 }
 
 export function HomeWidgetFooter({ tool, onOpen, children }: { tool: WidgetTool; onOpen: () => void; children?: ReactNode }) {

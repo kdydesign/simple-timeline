@@ -1,4 +1,8 @@
-import {fireEvent, render, screen} from '@testing-library/react'
+import {useState, useCallback} from 'react'
+import {createPortal} from 'react-dom'
+import {HomeWidgetEditContext, type HomeWidgetEdit} from '../../src/renderer/workrail/HomeWidgetHeader'
+import {HomeWidgetHeading} from '../../src/renderer/workrail/HomeWidget'
+import {fireEvent, render, screen, within} from '@testing-library/react'
 import {afterEach, expect, it, vi} from 'vitest'
 import {Home} from '../../src/renderer/workrail/Home'
 import {useNodeManagement} from '../../src/renderer/workrail/useNodeManagement'
@@ -7,13 +11,41 @@ import {TooltipProvider} from '../../src/renderer/components/ui/tooltip'
 const noop = () => {}
 function Dashboard({showPlan = true, host}: {showPlan?: boolean; host?: (element: HTMLDivElement | null) => void}) {
   const node = useNodeManagement(false)
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
+  const [edit, setEdit] = useState<HomeWidgetEdit | null>(null)
+  const attach = useCallback((element:HTMLDivElement | null) => {setSlot(element); host?.(element)}, [host])
   return <TooltipProvider><Home date="2026-12-10" snapshot={null} phase="ready" timelineError={null}
-    sharing={null} sharingError={null} node={node} showPlan={showPlan} fileWidgetRef={host}
-    onRefresh={noop} onPlanrail={noop} onEnvironment={noop} onNode={noop}/></TooltipProvider>
+    sharing={null} sharingError={null} node={node} showPlan={showPlan} fileWidgetRef={host ? attach : undefined} onFileEditChange={setEdit}
+    onRefresh={noop} onPlanrail={noop} onEnvironment={noop} onNode={noop}/>
+    {slot && createPortal(<HomeWidgetEditContext value={edit}>
+      <HomeWidgetHeading tool="filerail" id="file-title"/>
+    </HomeWidgetEditContext>, slot)}
+  </TooltipProvider>
 }
 const button = (name: string) => screen.getByRole('button', {name})
 const titles = () => screen.getAllByRole('region').map(region => region.querySelector('h3')?.textContent)
 afterEach(() => localStorage.clear())
+
+it('places the move and remove controls on the title row and keeps header actions outside the drag target', () => {
+  render(<Dashboard/>)
+  const header = screen.getByRole('heading', {name:'내 개발 환경'}).closest('header')!
+  expect(header.querySelector('[draggable="true"]')).toBeNull()
+  expect(screen.queryByRole('button', {name:'내 개발 환경 이동'})).toBeNull()
+  fireEvent.click(button('위젯 편집'))
+  const move = within(header).getByRole('button', {name:'내 개발 환경 이동'})
+  const remove = within(header).getByRole('button', {name:'내 개발 환경 제거'})
+  const title = within(header).getByRole('heading', {name:'내 개발 환경'})
+  const dragTarget = title.closest('[draggable="true"]')
+  expect(dragTarget).toContainElement(move)
+  expect(move.nextElementSibling).toBe(title)
+  expect(header.lastElementChild).toBe(remove)
+  expect(dragTarget).not.toContainElement(within(header).getByRole('button', {name:/버전 저장 폴더 열기/}))
+  expect(dragTarget).not.toContainElement(remove)
+  fireEvent.click(button('편집 완료'))
+  expect(header.querySelector('[draggable="true"]')).toBeNull()
+  expect(move).not.toBeInTheDocument()
+  expect(remove).not.toBeInTheDocument()
+})
 
 it('keeps edited order and hidden widgets across Home visits and restores the default', () => {
   const view = render(<Dashboard/>)

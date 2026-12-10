@@ -50,6 +50,7 @@ import {useDeviceRail} from './devicerail/useDeviceRail'
 import type {RailDevice} from '../shared/device-rail'
 import {usePostRail} from './postrail/usePostRail'
 import { Home } from "./workrail/Home";
+import {HomeWidgetEditContext, type HomeWidgetEdit} from "./workrail/HomeWidgetHeader";
 import { NodeScreen } from "./workrail/NodeScreen";
 import { useEnvironmentPicker } from "./workrail/NodeEnvironment";
 import {readMenu, writeMenu, type MenuPreferences, type WorkRailTool} from "./workrail/menuPreferences";
@@ -103,6 +104,7 @@ export function App({
   const [postRailResult,setPostRailResult]=useState<PostRailResultTarget|null>(null);
   const [openedPostRail, setOpenedPostRail] = useState(tool === 'postrail');
   const postrail = usePostRail((tool === 'home' && postVisible) || openedPostRail);
+  const [fileWidgetEdit, setFileWidgetEdit] = useState<HomeWidgetEdit | null>(null);
   const [fileWidgetHost, setFileWidgetHost] = useState<HTMLDivElement | null>();
   const [openedFileRail, setOpenedFileRail] = useState(tool === 'filerail');
   const [openedTermRail, setOpenedTermRail] = useState(tool === 'termrail');
@@ -847,7 +849,7 @@ export function App({
       {warning&&<div className="toast warning-toast" role="alert">{warning.message}</div>}
       <div className="toast" hidden={!!warning} role="status" aria-live="polite">{timeline.phase === "ready" && !timeline.error && !formError ? notice : ""}</div>
       </div>
-      {tool === "home" && <Home fileWidgetRef={window.fileRail && visible('filerail') ? setFileWidgetHost : undefined} showPlan={planVisible} showNode={visible('node')}
+      {tool === "home" && <Home onFileEditChange={setFileWidgetEdit} fileWidgetRef={window.fileRail && visible('filerail') ? setFileWidgetHost : undefined} showPlan={planVisible} showNode={visible('node')}
         deviceWidget={deviceVisible && <DeviceWidget rail={deviceRail} onOpenSsh={sshVisible ? openDeviceSsh : undefined}
           onOpen={()=>selectTool('devicerail')}/>}
         postrail={postVisible ? postrail : undefined} onPostRail={()=>selectTool("postrail")}
@@ -870,7 +872,7 @@ export function App({
           });
         }}/>}
       {window.fileRail && (openedFileRail || fileWidgetHost !== undefined) && <Suspense fallback={null}>
-        {fileWidgetHost !== undefined && <HomeFileRail host={fileWidgetHost}/>}
+        {fileWidgetHost !== undefined && <HomeWidgetEditContext value={fileWidgetEdit}><HomeFileRail host={fileWidgetHost}/></HomeWidgetEditContext>}
         <FileRailConflicts/>
       </Suspense>}
       {openedPostRail && <Suspense fallback={tool === "postrail" ? <div role="status">{tr("PostRail 여는 중…")}</div> : null}>

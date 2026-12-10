@@ -15,6 +15,7 @@ import { HomeWidgetHeading, HomeWidgetFooter } from './HomeWidget'
 import { SharingWidget } from './SharingWidget'
 import { PostRailWidget, type HomePostRail, type PostRailResultTarget } from './PostRailWidget'
 import {HomeGrid} from './HomeGrid'
+import {HomeWidgetHeader, type HomeWidgetEdit} from './HomeWidgetHeader'
 import './home.css'
 
 const maxSchedules = 10
@@ -26,8 +27,9 @@ function homeDate(date: string, options: Intl.DateTimeFormatOptions) {
 const headingDate = {year:'numeric', month:'long', day:'numeric', weekday:'long'} as const
 const scheduleDate = {month:'short', day:'numeric'} as const
 
-export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
+export function Home({ fileWidgetRef, onFileEditChange, showPlan = true, showNode = true, date, snapshot, phase, timelineError, sharing, sharingError, node, onRefresh, onPlanrail, onNode, onEnvironment, onSettings, postrail, onPostRail, onPostRailResult, deviceWidget, version }: {
   fileWidgetRef?: Ref<HTMLDivElement>
+  onFileEditChange?: (edit:HomeWidgetEdit | null) => void
   showPlan?: boolean
   showNode?: boolean
   date: string
@@ -70,11 +72,10 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
   const envError = state?.environments?.error
   return (
     <main className="workrail-screen workrail-home" aria-label="Home">
-      <HomeGrid date={<time dateTime={date}>{homeDate(date, headingDate)}</time>} widgets={{
+      <HomeGrid onFileEditChange={onFileEditChange} date={<time dateTime={date}>{homeDate(date, headingDate)}</time>} widgets={{
         today:showPlan && <section className="workrail-surface workrail-today" aria-labelledby="workrail-today-heading">
-          <header className="workrail-card-heading">
-            <h3 id="workrail-today-heading"><CalendarDays aria-hidden="true" size={18} />{tr("오늘의 일정")}</h3>
-          </header>
+          <HomeWidgetHeader className="workrail-card-heading" heading={
+            <h3 id="workrail-today-heading"><CalendarDays aria-hidden="true" size={18} />{tr("오늘의 일정")}</h3>}/>
           {phase === 'loading' && <p className="workrail-muted" aria-live="polite">{tr("일정을 조회하고 있습니다…")}</p>}
           {scheduleStale && (
             <div className="workrail-message">
@@ -112,10 +113,9 @@ export function Home({ fileWidgetRef, showPlan = true, showNode = true, date, sn
           <button type="button" className="workrail-control workrail-primary workrail-home-plan-link" onClick={onPlanrail}>{tr("PlanRail에서 전체 일정 보기")}</button>
         </section>,
         environment:showNode && <section className="workrail-surface workrail-home-node" aria-labelledby="workrail-home-node-heading">
-          <header className="workrail-card-heading">
-            <h3 id="workrail-home-node-heading">{tr("내 개발 환경")}</h3>
+          <HomeWidgetHeader className="workrail-card-heading" heading={<h3 id="workrail-home-node-heading">{tr("내 개발 환경")}</h3>}>
             <ManagerFolderButton node={node} />
-          </header>
+          </HomeWidgetHeader>
           {node.folderError && <p className="workrail-note" role="alert">{node.folderError}</p>}
           {state?.supported === false ? <p className="workrail-muted">{tr(platformScope)}</p> : (
             <>
@@ -178,10 +178,10 @@ function HomeNodeWidget({ node, inventory, working, onNode }: { node: NodeManage
   const hasMessages = nodeOperationMessages(node).length > 0
   const showStatus = !!nodeProgress(node) || hasMessages
   return <section className="workrail-surface workrail-widget workrail-node-widget" aria-labelledby="workrail-node-widget-heading">
+    <HomeWidgetHeading tool="node" id="workrail-node-widget-heading">
+      {inventory.state?.supported && <span className="workrail-muted">{nodeEnvironmentLabel(inventory)}</span>}
+    </HomeWidgetHeading>
     <div className="workrail-node-widget-body" inert={working} aria-busy={working || undefined}>
-      <HomeWidgetHeading tool="node" id="workrail-node-widget-heading">
-        {inventory.state?.supported && <span className="workrail-muted">{nodeEnvironmentLabel(inventory)}</span>}
-      </HomeWidgetHeading>
       {(working || !showStatus) && <HomeVersionList node={inventory} />}
       {!working && <NodeOperationStatus node={node} showLogs />}
       {!working && hasMessages && <div className="workrail-widget-recovery">

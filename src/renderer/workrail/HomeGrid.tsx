@@ -1,5 +1,6 @@
-import {Activity, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {GripVertical, Pencil, Scaling, X} from 'lucide-react'
+import {Activity, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
+import {Pencil, Scaling} from 'lucide-react'
+import {HomeWidgetEditContext, type HomeWidgetEdit} from './HomeWidgetHeader'
 import {tr} from '../../shared/locale'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '../components/ui/select'
 import {defaultLayout, layoutKey, limitHeight, limitWidth, readLayout, widgetOrder, widgetTitles,
@@ -14,7 +15,9 @@ function fileRows(preceding: number) {
   return [...Array<string>(preceding).fill('max-content'), 'minmax(var(--home-status-height, 160px), 1fr)'].join(' ')
 }
 
-export function HomeGrid({date, widgets}: {date:ReactNode; widgets:Record<WidgetId, ReactNode>}) {
+export function HomeGrid({date, widgets, onFileEditChange}: {
+  date:ReactNode; widgets:Record<WidgetId, ReactNode>; onFileEditChange?:(edit:HomeWidgetEdit | null) => void
+}) {
   const [layout, setLayout] = useState(readLayout)
   const [editing, setEditing] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -42,19 +45,52 @@ export function HomeGrid({date, widgets}: {date:ReactNode; widgets:Record<Widget
     return () => {observer.disconnect(); element.style.removeProperty('--home-status-height')}
   }, [hasFile, hasStatus])
 
-  function save(next:HomeLayout) {
+  const save = useCallback((next:HomeLayout) => {
     try {
       localStorage.setItem(layoutKey, JSON.stringify(next))
       setLayout(next)
       setSaveError(false)
     } catch { setSaveError(true) }
-  }
-  function move(id:WidgetId, target:WidgetId | undefined) {
+  }, [])
+  const move = useCallback((id:WidgetId, target:WidgetId | undefined) => {
     if (!target || id === target) return
     const order = layout.order.filter(other => other !== id)
     order.splice(layout.order.indexOf(target), 0, id)
     save({...layout, order})
-  }
+  }, [layout, save])
+  const remove = useCallback((id:WidgetId) => save({...layout, hidden:[...layout.hidden, id]}), [layout, save])
+  const startDrag = useCallback((id:WidgetId, data:DataTransfer) => {
+    dragged.current = id
+    data.setData('application/x-workrail-widget', id)
+    data.effectAllowed = 'move'
+  }, [])
+  const endDrag = useCallback(() => {dragged.current = null; setDragOver(null)}, [])
+  useLayoutEffect(() => {
+    const element = grid.current
+    if (!editing || !element) return
+    // Capture on the DOM grid so FileRail's portal and file-drop handler share
+    // the same widget drop targets as the other tiles.
+    function handleDrag(event:DragEvent) {
+      if (!dragged.current || !(event.target instanceof Element)) return
+      const target = event.target.closest<HTMLElement>('.home-tile')?.dataset.widget as WidgetId | undefined
+      if (!target || !event.dataTransfer) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.type === 'drop') {
+        move(dragged.current, target)
+        endDrag()
+      } else {
+        event.dataTransfer.dropEffect = 'move'
+        setDragOver(target === dragged.current ? null : target)
+      }
+    }
+    element.addEventListener('dragover', handleDrag, true)
+    element.addEventListener('drop', handleDrag, true)
+    return () => {
+      element.removeEventListener('dragover', handleDrag, true)
+      element.removeEventListener('drop', handleDrag, true)
+    }
+  }, [editing, move, endDrag])
   const style = {
     '--summary-count':Math.max(1, summaryCount),
     '--wide-rows':fileRows(Number(topCount > 0) + Number(summaryCount > 0)),
@@ -86,48 +122,38 @@ export function HomeGrid({date, widgets}: {date:ReactNode; widgets:Record<Widget
         const title = tr(widgetTitles[id])
         return <Activity key={id} mode={index < 0 ? 'hidden' : 'visible'}><div className="home-tile" data-widget={id} data-kind={primary(id) ? 'primary' : summary(id) ? 'summary' : 'file'}
           data-width={size?.width !== undefined || undefined} data-height={size?.height !== undefined || undefined} data-drag-over={dragOver === id || undefined}
-          style={{'--tile-width':(size?.width ?? defaultShares[id]) / 100, height:size?.height} as CSSProperties}
-          onDragOverCapture={event => {
-            if (!dragged.current || dragged.current === id) return
-            event.preventDefault()
-            event.stopPropagation()
-            event.dataTransfer.dropEffect = 'move'
-            setDragOver(id)
-          }}
-          onDropCapture={event => {
-            if (!dragged.current) return
-            event.preventDefault()
-            event.stopPropagation()
-            move(dragged.current, id)
-            dragged.current = null
-            setDragOver(null)
-          }}>
-          {widgets[id]}
-          {editing && <>
-            <div className="home-tile-controls">
-              <button type="button" className="workrail-control" draggable aria-label={tr('{0} 이동', title)}
-                title={tr('방향키로 위젯을 이동합니다.')} aria-description={tr('방향키로 위젯을 이동합니다.')}
-                onDragStart={event => {
-                  dragged.current = id
-                  event.dataTransfer.setData('application/x-workrail-widget', id)
-                  event.dataTransfer.effectAllowed = 'move'
-                }} onDragEnd={() => {dragged.current = null; setDragOver(null)}}
-                onKeyDown={event => {
-                  if (!step[event.key]) return
-                  event.preventDefault()
-                  move(id, visible[index + step[event.key]])
-                }}><GripVertical size={15}/></button>
-              <button type="button" className="workrail-control" aria-label={tr('{0} 제거', title)} title={tr('{0} 제거', title)}
-                onClick={() => save({...layout, hidden:[...layout.hidden, id]})}><X size={14}/></button>
-            </div>
-            <ResizeHandle title={title} size={size} defaultWidth={defaultShares[id]}
+          style={{'--tile-width':(size?.width ?? defaultShares[id]) / 100, height:size?.height} as CSSProperties}>
+          <TileEdit id={id} title={title} editing={editing} previous={visible[index - 1]} next={visible[index + 1]}
+            move={move} remove={remove} startDrag={startDrag} endDrag={endDrag}
+            onFileEditChange={id === 'file' ? onFileEditChange : undefined}>
+            {widgets[id]}
+          </TileEdit>
+          {editing && <ResizeHandle title={title} size={size} defaultWidth={defaultShares[id]}
               onPreview={value => setPreview(value ? {id, size:value} : null)}
-              onSave={value => save({...layout, sizes:{...layout.sizes, [id]:value}})}/>
-          </>}
+              onSave={value => save({...layout, sizes:{...layout.sizes, [id]:value}})}/>}
         </div></Activity>
       })}
     </div>
   </>
+}
+
+function TileEdit({id, title, editing, previous, next, move, remove, startDrag, endDrag, onFileEditChange, children}: {
+  id:WidgetId; title:string; editing:boolean; previous?:WidgetId; next?:WidgetId; children:ReactNode
+  move:(id:WidgetId, target?:WidgetId) => void; remove:(id:WidgetId) => void
+  startDrag:(id:WidgetId, data:DataTransfer) => void; endDrag:() => void
+  onFileEditChange?:(edit:HomeWidgetEdit | null) => void
+}) {
+  const edit = useMemo<HomeWidgetEdit | null>(() => editing ? {
+    title, startDrag:event => startDrag(id, event.dataTransfer), endDrag,
+    move:direction => move(id, direction < 0 ? previous : next), remove:() => remove(id),
+  } : null, [editing, id, title, previous, next, move, remove, startDrag, endDrag])
+  // FileRail's session owns its portal from outside the grid.
+  useLayoutEffect(() => {
+    if (!onFileEditChange) return
+    onFileEditChange(edit)
+    return () => onFileEditChange(null)
+  }, [edit, onFileEditChange])
+  return <HomeWidgetEditContext value={edit}>{children}</HomeWidgetEditContext>
 }
 
 function ResizeHandle({title, size, defaultWidth, onPreview, onSave}: {

@@ -3,7 +3,7 @@
     "summary": "Arrange Home widgets, merge terminal tabs, follow macro output and track server deletions",
     "menus": {
       "home": [
-        "Choose Edit widgets beside the date to add, remove, move or resize widgets. Home saves the layout on this computer. You can restore the default layout."
+        "Choose Edit widgets beside the date to add, remove, move or resize widgets. Drag a widget by its title or hover over it and choose × at the right to hide it. Home saves the layout on this computer. You can restore the default layout."
       ],
       "termrail": [
         "Drag a work tab onto the edge of a terminal in another tab to combine them. The sessions and split ratios inside the tab you move are preserved.",

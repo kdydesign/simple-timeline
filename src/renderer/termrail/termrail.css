@@ -1,5 +1,6 @@
 @import '../components/pane-divider.css';
 
+.termrail, .termrail-floating { font-size: 13px; }
 .termrail {
   grid-area: 1 / 1;
   position: relative;
@@ -10,7 +11,6 @@
   min-width: 0;
   min-height: 0;
   color: var(--text);
-  font-size: 13px;
 }
 .termrail[inert] { display: none; }
 .termrail-sidebar, .termrail-work {

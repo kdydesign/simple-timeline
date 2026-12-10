@@ -47,7 +47,7 @@
       },
       {
         "title": "Edit the widget layout",
-        "text": "Choose Edit widgets beside the date. Drag a widget’s move handle onto another card to reorder them. Drag its bottom-right handle to adjust width and height. You can also focus either handle and use the arrow keys. Use × to remove a widget or Add widget to bring it back. Changes are saved on this computer as you make them. Restore the default layout to start over, or choose Done editing to leave edit mode."
+        "text": "Choose Edit widgets beside the date. Hover over a widget to see a move handle on the left of its title and × on the far right. Drag the title bar onto another card to reorder the widgets. Drag its bottom-right handle to adjust width and height. You can also focus either handle and use the arrow keys. Use × to remove a widget or Add widget to bring it back. Changes are saved on this computer as you make them. Restore the default layout to start over, or choose Done editing to leave edit mode."
       }
     ],
     "image": {

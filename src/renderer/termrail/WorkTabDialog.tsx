@@ -34,7 +34,7 @@ export function WorkTabDialog({action, dismiss, apply, counts}: {
     dismiss()
     action.anchor.focus()
   }
-  return <dialog ref={dialog} className="glass-popup termrail-dialog" aria-label={heading}
+  return <dialog ref={dialog} className="glass-popup termrail-dialog termrail-workspace-dialog" data-standard-dialog aria-label={heading}
     onCancel={event => {event.preventDefault(); cancel()}}>
     <div className="glass-popup-heading">
       <h2 className="glass-popup-title">{heading}</h2>
