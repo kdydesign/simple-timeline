@@ -14,23 +14,23 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.0.1"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
 <p align="center"><a href="#install-windows"><strong>Install on Windows</strong></a>　·　<a href="#install-mac"><strong>Install on Mac</strong></a>　·　<a href="docs/release/user-guide.md"><strong>User guide (Korean)</strong></a>　·　<a href="#archify"><strong>Architecture</strong></a></p>
 
-On release day, check what is due, switch to the project's Node.js version, send a saved API request and see whether the test device is reachable. Home puts today's schedule and your favorite requests and devices within reach. Start using WorkRail on your own PC, then connect over your team's LAN when you want to share schedules.
+Check today’s deadlines, open a terminal on a test server, send a saved API request and transfer a build over SFTP from one desktop app. Start on your own computer and connect to your team’s LAN when you want to share schedules.
 
 ## Choose a tool
 
 | Menu | What you can do |
 | --- | --- |
-| **Home** | See deadlines in order, switch Node.js versions, run a favorite request or open SSH for a favorite device. |
+| **Home** | Choose **Edit widgets** beside the date to keep your schedules, requests and servers in view. Drag a title to move a widget or its lower-right corner to resize it. |
 | **PlanRail** | Plan design, development and QA on a Gantt chart or calendar. Share selected projects with approved teammates. |
 | **NodeRail** | Manage Node.js with nvm-windows, nodenv in WSL2, or nvm and nodenv on Apple Silicon. |
-| **TermRail** | Open SSH sessions side by side. Save a layout to reopen a set of servers together. |
+| **TermRail** | Drag an open SSH tab to the edge of another terminal to view both sessions side by side. Save the layout to reopen that group of servers. |
 | **PostRail** | Save REST requests, choose an environment and inspect responses. Repeat a POST with a different value on each run. |
 | **DeviceRail** | Check SSH and each device's HTTP(S) or TCP services separately. Open an SSH terminal or run a saved device macro. |
 | **FileRail** | Copy files and folders between your computer and an SFTP server. Keep each connection in its own tab. |
@@ -39,14 +39,14 @@ On release day, check what is due, switch to the project's Node.js version, send
 
 ## Install on Windows
 
-1. Download [WorkRail 2.0.1 for Windows 11 x64](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe).
+1. Open the [latest WorkRail release](https://github.com/kdydesign/work-rail/releases/latest). Under **Assets**, download the Windows 11 x64 installer ending in `.exe`.
 2. Run the installer (.exe). It installs WorkRail for your Windows account. Windows may show an unknown-publisher warning for this unsigned installer.
 
 <a id="install-mac"></a>
 
 ## Install on Mac
 
-1. On an Apple Silicon Mac running macOS 13 Ventura or later, download the [WorkRail 2.0.1 Mac development build](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg).
+1. On an Apple Silicon Mac running macOS 13 Ventura or later, open the [latest WorkRail release](https://github.com/kdydesign/work-rail/releases/latest). Under **Assets**, download the `mac-arm64` file ending in `-development.dmg`.
 2. Open the disk image (.dmg), drag WorkRail into **Applications**, then launch it from there.
 
 This Mac build has not been notarized by Apple. On first launch, macOS may say it cannot check WorkRail for malicious software. If you downloaded the DMG from the official WorkRail release and trust it, try opening the app once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple’s guide to opening trusted apps](https://support.apple.com/en-us/102445)

@@ -14,23 +14,23 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.0.1"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
 <p align="center"><a href="#install-windows"><strong>Windows에 설치하기</strong></a>　·　<a href="#install-mac"><strong>Mac에 설치하기</strong></a>　·　<a href="docs/release/user-guide.md"><strong>사용 안내</strong></a>　·　<a href="#archify"><strong>구조도</strong></a></p>
 
-릴리즈를 준비할 때는 남은 일정을 확인하고, 프로젝트에 맞는 Node.js 버전을 고르고, API를 호출해 테스트 장비의 응답을 살펴봅니다. WorkRail에서는 Home에서 오늘의 일정과 즐겨찾는 요청·장비를 열어 이 작업을 이어갈 수 있습니다. 개인 PC에서 먼저 사용하고, 일정을 팀과 나눌 때 사내 LAN 공유를 연결하세요.
+오늘 마감할 일정을 확인하고, 테스트 서버에 SSH로 접속하고, 저장한 API 요청을 보내거나 SFTP로 빌드 파일을 전송할 수 있습니다. 개인 PC에서 바로 시작하고, 일정을 팀과 나누고 싶을 때 LAN 공유를 연결하세요.
 
 ## 어떤 일을 할 수 있나요?
 
 | 메뉴 | 할 수 있는 일 |
 | --- | --- |
-| **Home** | 마감이 가까운 오늘의 일정 확인, Node.js 버전 전환, 즐겨찾는 요청 실행과 장비 SSH 접속 |
+| **Home** | 날짜 옆 **위젯 편집**에서 자주 보는 일정·요청·서버를 고르세요. 제목을 끌어 위치를 바꾸고 오른쪽 아래 모서리를 끌어 크기를 조절할 수 있습니다. |
 | **PlanRail** | 설계·개발·QA 일정을 간트와 달력으로 보고, 선택한 프로젝트를 승인된 팀원과 공유 |
 | **NodeRail** | Windows의 nvm-windows, WSL2의 nodenv, Apple Silicon의 nvm·nodenv로 Node.js 버전을 관리 |
-| **TermRail** | 여러 SSH 세션을 나란히 열고 자주 쓰는 서버 조합과 화면 배치를 저장 |
+| **TermRail** | 열린 SSH 탭을 다른 터미널 가장자리로 끌어 두 세션을 나란히 보세요. 레이아웃을 저장하면 같은 서버 조합을 다시 열 수 있습니다. |
 | **PostRail** | REST 요청을 저장하고 환경별로 응답을 확인하거나, 회차별로 값을 바꿔 POST 반복 전송 |
 | **DeviceRail** | 장비의 SSH와 각 HTTP(S)·TCP 서비스를 따로 확인하고, 터미널을 열거나 저장한 매크로 실행 |
 | **FileRail** | 내 컴퓨터와 SFTP 서버 사이에서 파일·폴더를 복사하고 여러 서버 연결을 각각의 탭에서 관리 |
@@ -39,14 +39,14 @@
 
 ## Windows에 설치하기
 
-1. [Windows 11 x64용 WorkRail 2.0.1](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe)을 받으세요.
+1. [WorkRail 최신 릴리즈](https://github.com/kdydesign/work-rail/releases/latest)의 **Assets**에서 Windows 11 x64용 설치 파일(`.exe`)을 받으세요.
 2. 설치 파일(.exe)을 실행하세요. 현재 Windows 계정에 설치됩니다. 서명되지 않은 설치 파일이라 Windows에 게시자를 확인할 수 없다는 안내가 표시될 수 있습니다.
 
 <a id="install-mac"></a>
 
 ## Mac에 설치하기
 
-1. macOS 13 Ventura 이상을 사용하는 Apple Silicon Mac에서 [Mac용 WorkRail 2.0.1 개발 빌드](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg)를 받으세요.
+1. macOS 13 Ventura 이상을 사용하는 Apple Silicon Mac에서는 [WorkRail 최신 릴리즈](https://github.com/kdydesign/work-rail/releases/latest)의 **Assets**에서 이름에 `mac-arm64`가 포함된 `-development.dmg` 파일을 받으세요.
 2. 디스크 이미지(.dmg)를 열고 WorkRail을 **응용 프로그램** 폴더로 드래그한 뒤 실행하세요.
 
 이 Mac 빌드는 Apple 공증을 받지 않아 처음 실행할 때 macOS가 악성 소프트웨어 유무를 확인할 수 없다는 메시지를 표시할 수 있습니다. 공식 WorkRail 릴리즈에서 받은 파일이고 신뢰한다면, 앱 실행을 한 번 시도한 뒤 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 선택하세요. [Apple의 앱 실행 안내](https://support.apple.com/ko-kr/102445)

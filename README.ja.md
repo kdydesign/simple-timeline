@@ -14,23 +14,23 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.0.1"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
 
 <p align="center"><a href="#install-windows"><strong>Windows にインストールする</strong></a>　·　<a href="#install-mac"><strong>Mac にインストールする</strong></a>　·　<a href="docs/release/user-guide.md"><strong>利用ガイド（韓国語）</strong></a>　·　<a href="#archify"><strong>構成図</strong></a></p>
 
-リリース前に日程を確認し、プロジェクトに合わせて Node.js を切り替え、保存済みの API リクエストでテスト機器の応答を確かめる。WorkRail では、今日の予定やよく使うリクエスト、機器を Home から開いて作業を進められます。まずは自分の PC で使い、日程を共有するときにチームの LAN に接続してください。
+今日の締め切りを確認し、テストサーバーに SSH で接続したり、保存した API リクエストを送信したり、SFTP でビルドを転送したりできます。自分の PC で始めて、予定をチームと共有するときに LAN に接続してください。
 
 ## 用途から選ぶ
 
 | メニュー | できること |
 | --- | --- |
-| **Home** | 今日の予定を締め切り順に確認し、Node.js の切り替え、お気に入りのリクエストの実行、機器への SSH 接続を行えます。 |
+| **Home** | 日付の横の「ウィジェットを編集」で、よく使う予定やリクエスト、サーバーを選びます。タイトルをドラッグすると移動し、右下の角をドラッグするとサイズを変更できます。 |
 | **PlanRail** | 設計・開発・QA の日程をガントチャートやカレンダーで管理し、選んだプロジェクトを承認済みのメンバーと共有できます。 |
 | **NodeRail** | Windows の nvm-windows、WSL2 の nodenv、Apple Silicon の nvm・nodenv で Node.js を管理できます。 |
-| **TermRail** | SSH セッションを並べて表示できます。レイアウトを保存すれば、同じサーバーの組み合わせをまとめて開けます。 |
+| **TermRail** | 開いている SSH タブを別のターミナルの端にドラッグすると、2 つのセッションを並べて表示できます。レイアウトを保存すれば、同じサーバーの組み合わせを再び開けます。 |
 | **PostRail** | REST リクエストを保存し、環境を選んで応答を確認できます。POST を繰り返すときは送信ごとに値を変えられます。 |
 | **DeviceRail** | SSH と個々の HTTP(S)・TCP サービスを別々に確認し、ターミナルを開いたり、保存した機器用マクロを実行したりできます。 |
 | **FileRail** | パソコンと SFTP サーバーの間でファイルやフォルダーをコピーし、サーバーごとの接続をタブで管理します。 |
@@ -39,14 +39,14 @@
 
 ## Windows にインストールする
 
-1. [Windows 11 x64 用 WorkRail 2.0.1](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-win-x64-a2a36678f8c480c9ce8a7463f842f10895453276.exe) をダウンロードします。
+1. [WorkRail の最新リリース](https://github.com/kdydesign/work-rail/releases/latest)の **Assets** から、Windows 11 x64 用のインストーラー（`.exe`）をダウンロードします。
 2. インストーラー（.exe）を実行します。現在の Windows ユーザーのみにインストールされます。署名されていないため、発行元を確認できないという警告が表示される場合があります。
 
 <a id="install-mac"></a>
 
 ## Mac にインストールする
 
-1. macOS 13 Ventura 以降を搭載した Apple Silicon Mac で [Mac 用 WorkRail 2.0.1 開発ビルド](https://github.com/kdydesign/work-rail/releases/download/v2.0.1/WorkRail-2.0.1-mac-arm64-a2a36678f8c480c9ce8a7463f842f10895453276-development.dmg)をダウンロードします。
+1. macOS 13 Ventura 以降の Apple Silicon Mac では、[WorkRail の最新リリース](https://github.com/kdydesign/work-rail/releases/latest)の **Assets** から、名前に `mac-arm64` を含み `-development.dmg` で終わるファイルをダウンロードします。
 2. ディスクイメージ（.dmg）を開き、WorkRail を「アプリケーション」フォルダにドラッグして起動します。
 
 この Mac 版は Apple の公証を受けていません。初回起動時に、悪意のあるソフトウェアが含まれていないことを確認できないと表示される場合があります。WorkRail の公式リリースから入手し、信頼できるファイルであることを確認したら、一度起動を試した後で「システム設定」→「プライバシーとセキュリティ」→「このまま開く」を選択してください。[Apple の案内](https://support.apple.com/ja-jp/102445)
