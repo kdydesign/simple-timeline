@@ -51,6 +51,14 @@
 
 この Mac 版は Apple の公証を受けていません。初回起動時に、悪意のあるソフトウェアが含まれていないことを確認できないと表示される場合があります。WorkRail の公式リリースから入手し、信頼できるファイルであることを確認したら、一度起動を試した後で「システム設定」→「プライバシーとセキュリティ」→「このまま開く」を選択してください。[Apple の案内](https://support.apple.com/ja-jp/102445)
 
+## デモを録画する・スクリーンショットを撮る
+
+**Home → 範囲キャプチャ**で **範囲録画**を選び、共有したい範囲をドラッグして **録画開始**を押します。タイマーの横で録画を停止し、ウィジェットの **保存フォルダーを開く** から録画ファイルを確認できます。
+
+静止画を撮るには **スクリーンショット** を選んで範囲をドラッグします。初期設定では画像がクリップボードにコピーされ、そのまま貼り付けられます。**キャプチャ設定**では録画形式を MP4 または GIF に変更できます。スクリーンショットは PNG 保存、クリップボードへのコピー、またはその両方を選べます。初期ショートカットは録画の開始・停止が **Ctrl+Shift+G**、スクリーンショットが **Ctrl+Shift+S** です。
+
+Mac で画面収録の許可を求められた場合は、**システム設定 → プライバシーとセキュリティ** で WorkRail の画面収録を許可し、アプリを開き直してください。
+
 ## ローカルでのテストとビルド
 
 ソースから WorkRail を起動するには、Git と **Node.js 24.22.1** をインストールし、次のコマンドを実行します。
@@ -86,7 +94,7 @@ npm run dev
 
 ## WorkRail の構成図
 
-7 つのメニューの構成と、FileRail で接続して同名ファイルを処理するまでの流れを確認できます。図は韓国語です。 [Electron の実行構成](docs/architecture/2.0.0/runtime.svg) · [メニュー構成図](docs/architecture/2.0.0/workrail.svg) · [FileRail の転送フロー](docs/architecture/2.0.0/filerail.svg) · [対話型の構成図（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
+範囲を選んでキャプチャを保存するまでの流れと、FileRail でサーバーに接続して同名ファイルを処理するまでの流れを確認できます。図は韓国語です。 [Electron の実行構成](docs/architecture/2.2.1/runtime.svg) · [メニュー構成図](docs/architecture/2.2.1/workrail.svg) · [範囲キャプチャの流れ](docs/architecture/2.2.1/capture.svg) · [FileRail の転送フロー](docs/architecture/2.2.1/filerail.svg) · [対話型の構成図（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.2.1/WorkRail-architecture.zip)
 
 ## ライセンス
 

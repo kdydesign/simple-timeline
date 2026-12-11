@@ -6,6 +6,21 @@
 업무 API·저장 권한은 유지하며 검증 근거와 미구현 차이는 별도로 표시한다.
 [도메인 규칙](domain-rules.md)을 유지하며 저장 상세는 [저장 설계](storage.md)에 둔다.
 
+## 2.2.1 구조도와 영역 캡처
+
+Home의 영역 캡처 위젯, 전역 단축키, Windows 작업 표시줄 작업은 같은 캡처 세션을 사용한다. 작업 표시줄에서 두 번째 프로세스가 시작되면 먼저 단일 인스턴스 잠금을 확인하고 이미 실행 중인 프로세스로 동작을 전달한다. 최초 실행이면 주 프로세스가 초기화를 마친 뒤 보류한 캡처를 시작한다. [실행 진입점](../../src/main/index.ts) · [인스턴스 간 전달](../../src/main/desktop-launch.ts) · [초기화 및 명령 전달](../../src/main/bootstrap.ts)
+
+선택 창은 미리 준비할 수 있다. 캡처 엔진은 사용자가 영역을 확정한 뒤 해당 디스플레이를 읽을 권한을 전용 작업 창에 부여하고, 세션이 끝나면 권한을 회수한다. 녹화 테두리는 선택 영역 바깥의 네이티브 창으로 구성한다. 시간 표시는 인코더가 시작된 뒤에 켜지며, 캡처 영역 바깥에 놓을 공간이 있을 때 표시한다. [선택 창](../../src/main/area-capture/selectors.ts) · [권한 부여와 회수](../../src/main/area-capture/engine.ts) · [녹화 테두리와 시간 표시](../../src/main/area-capture/recording-indicators.ts)
+
+| 확인할 흐름 | 구조도 |
+| --- | --- |
+| 앱 시작, 화면과 메인 프로세스 사이의 권한 경계 | [Electron 실행 구조](../architecture/2.2.1/runtime.svg) |
+| Home과 여섯 도구의 역할 | [메뉴 구조도](../architecture/2.2.1/workrail.svg) |
+| 영역 선택부터 MP4·GIF 녹화 및 PNG 저장·복사까지 | [영역 캡처](../architecture/2.2.1/capture.svg) |
+| SFTP 서버 연결과 파일 전송 | [FileRail 전송](../architecture/2.2.1/filerail.svg) |
+
+[대화형 구조도 ZIP](../architecture/2.2.1/WorkRail-architecture.zip)을 풀면 HTML 구조도를 오프라인에서 열 수 있다.
+
 ## FileRail과 메뉴 설정 (2.0.0)
 
 [Electron 실행 구조](../architecture/2.0.0/runtime.svg)는 화면과 권한 경계를, [메뉴 구조도](../architecture/2.0.0/workrail.svg)는 일곱 메뉴의 표시와 진입 경로를, [FileRail 흐름도](../architecture/2.0.0/filerail.svg)는 서버 등록부터 파일 이름 충돌 처리까지를 보여 준다. Archify 도식은 기존 Electron 계약과 [FileRail 승인 설계](../superpowers/specs/2026-12-08-filerail.md)와 [메뉴 설계](workrail-menu-preferences-200.md)를 기준으로 작성했다. [대화형 구조도 ZIP](../architecture/2.0.0/WorkRail-architecture.zip)을 풀고 `runtime.html`을 열면 React 화면에서 메뉴 구조로, FileRail에서 전송 흐름으로 이동할 수 있다.

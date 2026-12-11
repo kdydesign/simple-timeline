@@ -51,6 +51,14 @@ Check today’s deadlines, open a terminal on a test server, send a saved API re
 
 This Mac build has not been notarized by Apple. On first launch, macOS may say it cannot check WorkRail for malicious software. If you downloaded the DMG from the official WorkRail release and trust it, try opening the app once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple’s guide to opening trusted apps](https://support.apple.com/en-us/102445)
 
+## Record a demo or capture a screenshot
+
+In **Home → Area capture**, choose **Record area**, drag around the part of the screen you want to share, then select **Start recording**. Stop from the recording timer. Choose **Open save folder** in the widget to find the recording.
+
+For a still image, choose **Screenshot** and drag over the area. The image is copied to the clipboard by default. **Capture settings** lets you choose MP4 or GIF for recordings and save screenshots as PNG, copy them to the clipboard, or do both. The default shortcuts are **Ctrl+Shift+G** to start or stop recording and **Ctrl+Shift+S** for a screenshot.
+
+On Mac, if WorkRail asks for permission to record the screen, allow it under **System Settings → Privacy & Security** and reopen WorkRail.
+
 ## Local testing and builds
 
 To run WorkRail from source, install Git and Node.js **24.22.1**, then run the following commands.
@@ -86,7 +94,7 @@ Search for a term such as `SFTP` to find topics across all menus. Click a screen
 
 ## Inside WorkRail
 
-Explore the seven menus and follow a FileRail transfer from connection to conflict resolution. The diagrams are in Korean. [Electron architecture](docs/architecture/2.0.0/runtime.svg) · [Menu overview](docs/architecture/2.0.0/workrail.svg) · [FileRail transfer](docs/architecture/2.0.0/filerail.svg) · [Interactive diagrams (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
+Follow a screen capture from selection to saving, or a file transfer from connection to conflict resolution. The diagrams are in Korean. [Electron architecture](docs/architecture/2.2.1/runtime.svg) · [Menu overview](docs/architecture/2.2.1/workrail.svg) · [Area capture](docs/architecture/2.2.1/capture.svg) · [FileRail transfer](docs/architecture/2.2.1/filerail.svg) · [Interactive diagrams (ZIP)](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.2.1/WorkRail-architecture.zip)
 
 ## License
 

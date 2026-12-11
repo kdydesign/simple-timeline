@@ -51,6 +51,14 @@
 
 이 Mac 빌드는 Apple 공증을 받지 않아 처음 실행할 때 macOS가 악성 소프트웨어 유무를 확인할 수 없다는 메시지를 표시할 수 있습니다. 공식 WorkRail 릴리즈에서 받은 파일이고 신뢰한다면, 앱 실행을 한 번 시도한 뒤 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 선택하세요. [Apple의 앱 실행 안내](https://support.apple.com/ko-kr/102445)
 
+## 시연 녹화와 스크린샷
+
+**Home → 영역 캡처**에서 **영역 녹화**를 누르고 공유할 부분을 드래그한 뒤 **녹화 시작**을 선택하세요. 타이머 옆에서 녹화를 종료하고 위젯의 **저장 폴더 열기**를 누르면 녹화 파일을 찾을 수 있습니다.
+
+한 장만 필요할 때는 **스크린샷**을 누르고 영역을 드래그하세요. 기본 설정에서는 바로 붙여넣을 수 있도록 이미지를 클립보드에 복사합니다. **캡처 설정**에서 녹화 형식은 MP4와 GIF 중에서 고르고, 스크린샷은 PNG 저장, 클립보드 복사 또는 둘 다 선택할 수 있습니다. 기본 단축키는 녹화 시작·종료 **Ctrl+Shift+G**, 스크린샷 **Ctrl+Shift+S**입니다.
+
+Mac에서 화면 기록 권한을 요청하면 **시스템 설정 → 개인정보 보호 및 보안**에서 WorkRail의 화면 기록을 허용한 뒤 앱을 다시 여세요.
+
 ## 로컬 테스트 및 빌드 방법
 
 WorkRail을 소스에서 직접 실행하려면 Git과 **Node.js 24.22.1**을 설치한 뒤 다음 명령을 실행하세요.
@@ -86,7 +94,7 @@ npm run dev
 
 ## WorkRail 구조도
 
-일곱 메뉴의 구성과 FileRail에서 서버에 연결해 이름 충돌을 처리하는 과정을 볼 수 있습니다. [Electron 실행 구조](docs/architecture/2.0.0/runtime.svg) · [메뉴 구조도](docs/architecture/2.0.0/workrail.svg) · [FileRail 전송 흐름](docs/architecture/2.0.0/filerail.svg) · [대화형 구조도 ZIP](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
+화면을 선택해 캡처 파일을 저장하는 과정과 FileRail에서 서버에 연결해 같은 이름의 파일을 처리하는 과정을 살펴볼 수 있습니다. [Electron 실행 구조](docs/architecture/2.2.1/runtime.svg) · [메뉴 구조도](docs/architecture/2.2.1/workrail.svg) · [영역 캡처 흐름](docs/architecture/2.2.1/capture.svg) · [FileRail 전송 흐름](docs/architecture/2.2.1/filerail.svg) · [대화형 구조도 ZIP](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.2.1/WorkRail-architecture.zip)
 
 ## 라이선스
 

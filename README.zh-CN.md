@@ -51,6 +51,14 @@
 
 此 Mac 版本尚未通过 Apple 公证。首次打开时，macOS 可能会提示无法检查 WorkRail 是否含有恶意软件。如果确认 DMG 来自 WorkRail 官方发布页且值得信任，请先尝试打开一次，然后前往**系统设置 → 隐私与安全性 → 仍要打开**。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 
+## 录制演示或截取屏幕
+
+在 **Home → 区域捕获** 中选择 **区域录制**，拖动鼠标框出要分享的部分，然后选择 **开始录制**。点击计时器旁的按钮停止录制，再从小组件中选择 **打开保存文件夹** 即可找到录制文件。
+
+需要静态图片时，选择 **截图** 并拖动鼠标框选区域。图片默认复制到剪贴板，可以直接粘贴。在 **捕获设置** 中，可以选择 MP4 或 GIF 作为录制格式。截图可以保存为 PNG、复制到剪贴板，或同时保存并复制。默认快捷键为 **Ctrl+Shift+G**（开始或停止录制）和 **Ctrl+Shift+S**（截图）。
+
+如果 Mac 提示需要录屏权限，请在 **系统设置 → 隐私与安全性** 中允许 WorkRail 录制屏幕，然后重新打开应用。
+
 ## 本地测试与构建
 
 要从源码运行 WorkRail，请先安装 Git 和 **Node.js 24.22.1**，然后执行以下命令。
@@ -86,7 +94,7 @@ npm run dev
 
 ## WorkRail 架构图
 
-查看七个菜单的结构，以及 FileRail 从连接服务器到处理同名文件的流程。图中使用韩文。 [Electron 运行架构](docs/architecture/2.0.0/runtime.svg) · [菜单结构图](docs/architecture/2.0.0/workrail.svg) · [FileRail 传输流程](docs/architecture/2.0.0/filerail.svg) · [交互式结构图（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.0.0/WorkRail-architecture.zip)
+查看从选择屏幕区域到保存文件的过程，以及 FileRail 从连接服务器到处理同名文件的流程。图中使用韩文。 [Electron 运行架构](docs/architecture/2.2.1/runtime.svg) · [菜单结构图](docs/architecture/2.2.1/workrail.svg) · [区域捕获流程](docs/architecture/2.2.1/capture.svg) · [FileRail 传输流程](docs/architecture/2.2.1/filerail.svg) · [交互式结构图（ZIP）](https://github.com/kdydesign/work-rail/raw/refs/heads/main/docs/architecture/2.2.1/WorkRail-architecture.zip)
 
 ## 许可证
 
