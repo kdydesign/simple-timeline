@@ -101,7 +101,7 @@ button.primary, button.primary:hover:enabled, .toolbar button.primary, .project-
   background-image: linear-gradient(180deg,#ffffff88,#ffffff55 45%,#ffffff66);
   box-shadow: inset 0 1px 0 #ffffff45, 0 2px 3px #153f3020;
 }
-[data-theme="dark"] .gantt-bar, [data-theme="dark"] .calendar-bar { border-top-color:#dce4ed4d; background-image:linear-gradient(180deg,#171a2044,#171a2055 55%,#171a2066); }
+[data-theme="dark"] .gantt-bar, [data-theme="dark"] .calendar-bar { border-top-color:#dce4ed4d; background-image:linear-gradient(180deg,#171a2088,#171a2096 55%,#171a20a6); }
 .gantt-bar:hover:enabled, .calendar-bar:hover:enabled { filter: brightness(1.04); }
 .calendar-top { border-radius: 0; }
 .calendar-top { background: transparent; backdrop-filter: blur(var(--glass-blur)); }

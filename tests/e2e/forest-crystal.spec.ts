@@ -118,6 +118,12 @@ test('invalid fields retain a visible error border in dark mode',async({desktop:
 test('schedule text remains legible for extreme project colors in both views',async({desktop:d})=>{
  const p=d.page;
  await p.setViewportSize({width:1440,height:900});
+ // The sample falls on the schedule's last day. Keep the underlying today highlight
+ // present on every runner and use a light desktop beneath the transparent window.
+ await p.clock.setFixedTime(new Date(2026, 11, 11, 12));
+ await p.addInitScript(() => {
+  document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.backgroundColor = '#fff' });
+ });
  for(const color of ['#000000','#FFFFFF']){
   await p.evaluate(async color=>{
    const api=window.simpleTimeline,s=await api.getSnapshot();if(!s.ok)throw Error(s.error.message);
@@ -140,7 +146,7 @@ test('schedule text remains legible for extreme project colors in both views',as
      const luminance=(c:number[])=>[.2126,.7152,.0722].reduce((sum,w,i)=>{const v=c[i]/255;return sum+w*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)},0);
      const [low,high]=[luminance(fg),luminance(bg)].sort((a,b)=>a-b);
      return (high+.05)/(low+.05);
-    }).toBeGreaterThanOrEqual(4.5);
+    }, {message: `Schedule contrast in ${mode} with ${color} in ${theme} mode`}).toBeGreaterThanOrEqual(4.5);
    }
   }
  }
