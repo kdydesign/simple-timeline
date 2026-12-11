@@ -142,6 +142,37 @@ it('updates only the favorite field and preserves storage order, edited settings
   expect(store.read()).toEqual([{...edited, favorite:false},second])
 })
 
+it('keeps v3 registration order until moved and persists both move directions across restart', () => {
+  store.close()
+  const file = join(profile, 'devicerail.sqlite')
+  rmSync(file)
+  const db = new DatabaseSync(file)
+  db.exec(`CREATE TABLE devices (id TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT;
+    CREATE TABLE device_alerts (device_id TEXT REFERENCES devices(id) ON DELETE CASCADE,
+      axis TEXT, failures INTEGER, claim_id TEXT, PRIMARY KEY (device_id, axis));
+    PRAGMA user_version = 3`)
+  const insert = db.prepare('INSERT INTO devices (id, definition) VALUES (?, ?)')
+  for (const id of ['z', 'm', 'a']) insert.run(id, JSON.stringify({...device, id, alertsEnabled:true}))
+  db.close()
+
+  store = new DeviceStore(profile)
+  const [z, m, a] = store.read()
+  expect([z.id, m.id, a.id]).toEqual(['z', 'm', 'a'])
+  expect(store.recordObservations(z.id, bothFailed, true)).toEqual([])
+  store.moveDevice(z.id, a.id)
+  expect(store.read()).toEqual([m, a, z])
+  expect(store.recordObservations(z.id, bothFailed, true)).toEqual(['ssh','service:legacy'])
+  store.moveDevice(a.id, m.id)
+  store.moveDevice(m.id, m.id)
+  expect(() => store.moveDevice('missing', a.id)).toThrow()
+  expect(() => store.moveDevice(a.id, 'missing')).toThrow()
+  const [edited, appended] = store.saveBatch([{...m, name:'수정'}, device])
+  store.close()
+  store = new DeviceStore(profile)
+  expect(store.read()).toEqual([a, edited, z, appended])
+  expect(store.recordObservations(z.id, bothFailed, true)).toEqual([])
+})
+
 it('resets the TCP service on a host change but preserves it on an SSH port change', () => {
   const saved = store.save({...device, alertsEnabled:true})
   const check = () => store.recordObservations(saved.id, bothFailed, true)

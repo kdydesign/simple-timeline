@@ -43,6 +43,13 @@ export function deviceBridge(value = snapshot()) {
       value.devices = next.id ? value.devices.map(item => item.id === next.id ? committed : item) : [...value.devices, committed]
       return entry(committed)
     }),
+    moveDevice: vi.fn(async (id: string, targetId: string) => {
+      const from = value.devices.findIndex(device => device.id === id)
+      const to = value.devices.findIndex(device => device.id === targetId)
+      if (from < 0 || to < 0) throw new Error('등록된 장비를 찾을 수 없습니다.')
+      const [moved] = value.devices.splice(from, 1)
+      value.devices.splice(to, 0, moved)
+    }),
     setFavorite: vi.fn(async (id: string, favorite: boolean) => {
       const current = value.devices.find(device => device.id === id)
       if (!current) throw new Error('등록된 장비를 찾을 수 없습니다.')

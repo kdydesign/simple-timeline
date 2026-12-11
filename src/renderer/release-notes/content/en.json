@@ -1,4 +1,13 @@
 {
+  "2.3.0": {
+    "summary": "Reorder servers and copy their settings in DeviceRail",
+    "menus": {
+      "devicerail": [
+        "Drag the handle to the left of the star to reorder servers, or focus the handle and press the Up or Down arrow key. DeviceRail remembers the order when you reopen the app.",
+        "Choose Duplicate on a server row to open a registration form with its SSH settings, service checks and alerts filled in. Favorite starts off. Review the target and save to copy its macros and commands to the new device. Reselect any startup files those macros need."
+      ]
+    }
+  },
   "2.2.1": {
     "summary": "Faster area selection and recording startup",
     "menus": {

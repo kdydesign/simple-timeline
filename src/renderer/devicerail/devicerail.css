@@ -32,7 +32,7 @@
 .device-detail > .workrail-surface { min-height: 0; overflow: auto; overscroll-behavior-y: contain; }
 .device-info { flex: 0 1 auto; max-height: 48%; }
 .device-list { display: flex; flex-direction: column; padding: 8px 12px 0; }
-.device-table-scroll { overflow: auto; }
+.device-table-scroll { position: relative; overflow: auto; }
 .device-table {
   width: 100%;
   border-spacing: 0;
@@ -44,6 +44,13 @@
 .device-table th:first-child { width: 46%; }
 .device-table th:last-child { width: 1%; }
 .device-table tbody tr { cursor: pointer; }
+.device-table tr[data-drop] td {
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+}
+.device-table tr[data-drop="after"] td { background-position: bottom; }
+.device-table tr[data-drop="before"] td { background-position: top; }
 .device-table tbody tr:hover { background: var(--hover); }
 .device-table tbody tr[data-selected="true"] { background: var(--selected-date); }
 .device-table tbody tr[data-selected="true"] td:first-child { box-shadow: inset 2px 0 var(--selected-border); }
@@ -114,6 +121,9 @@
   border-radius: 6px;
   background: transparent;
 }
+.device-icon-button.device-grip { width: 22px; cursor: grab; }
+.device-icon-button.device-grip:active { cursor: grabbing; }
+.device-icon-button.device-grip[aria-disabled="true"] { cursor: default; opacity: .5; }
 .device-icon-button:hover:enabled { background: var(--hover); color: var(--text); }
 .device-icon-button.workrail-favorite[aria-pressed="true"] { background: transparent; border-color: transparent; }
 .device-icon-button.workrail-favorite[aria-pressed="true"]:hover:enabled { background: var(--hover); }

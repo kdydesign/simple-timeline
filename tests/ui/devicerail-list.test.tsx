@@ -19,8 +19,9 @@ it('toggles a row favorite by keyboard without changing the selected server and 
   expect(other.queryByRole('img', { name: 'SSH 이상 알림 켜짐' })).toBeNull()
   const add = other.getByRole('button', { name: '대기 장비 즐겨찾기 추가', pressed: false })
   expect(other.getAllByRole('button')).toEqual([
-    add, other.getByRole('button', { name: '대기 장비' }),
-    other.getByRole('button', { name: '대기 장비 수정' }), other.getByRole('button', { name: '대기 장비 삭제' }),
+    other.getByRole('button', { name: '대기 장비 순서 변경' }), add, other.getByRole('button', { name: '대기 장비' }),
+    other.getByRole('button', { name: '대기 장비 수정' }), other.getByRole('button', { name: '대기 장비 복사' }),
+    other.getByRole('button', { name: '대기 장비 삭제' }),
   ])
   expect(add).toHaveAttribute('title', '대기 장비 즐겨찾기 추가')
   add.focus()

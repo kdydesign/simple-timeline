@@ -27,6 +27,7 @@ export function useDeviceRail(enabled = true) {
       const next = await api.snapshot()
       if (sequence === version.current) {
         setSnapshot(next)
+        selectDevice(current => next.devices.some(device => device.id === current) ? current : next.devices[0]?.id ?? null)
         setReady(true)
         setError('')
       }

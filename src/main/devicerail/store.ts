@@ -114,10 +114,17 @@ export class DeviceStore {
     try {
       this.db.exec('PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000; BEGIN IMMEDIATE')
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version
+      if (typeof version !== 'number' || version < 0 || version > 4) throw Error(tr("지원하지 않는 DeviceRail 저장 형식입니다."))
       if (version === 0) {
         this.db.exec('CREATE TABLE devices (id TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT')
       }
-      if (version === 0 || version === 1 || version === 2) {
+      if (version < 4) {
+        this.db.exec(`ALTER TABLE devices ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+          UPDATE devices SET position = rowid;
+          CREATE INDEX devices_position ON devices(position);
+          PRAGMA user_version = 4`)
+      }
+      if (version < 3) {
         if (version === 2) this.db.exec('ALTER TABLE device_alerts RENAME TO old_device_alerts')
         this.db.exec(`CREATE TABLE device_alerts (
           device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
@@ -133,8 +140,7 @@ export class DeviceStore {
             FROM old_device_alerts;
             DROP TABLE old_device_alerts`)
         }
-        this.db.exec('PRAGMA user_version = 3')
-      } else if (version !== 3) throw Error(tr("지원하지 않는 DeviceRail 저장 형식입니다."))
+      }
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.close()
@@ -143,7 +149,7 @@ export class DeviceStore {
   }
 
   read(): RailDevice[] {
-    return this.db.prepare('SELECT id, definition FROM devices ORDER BY rowid').all().map(row => {
+    return this.db.prepare('SELECT id, definition FROM devices ORDER BY position').all().map(row => {
       if (typeof row.definition !== 'string') throw Error(tr("저장한 장비를 읽을 수 없습니다."))
       const device = definition(JSON.parse(row.definition), false)
       if (!device.id || device.id !== row.id) throw Error(tr("저장한 장비 ID를 확인할 수 없습니다."))
@@ -170,7 +176,8 @@ export class DeviceStore {
       }
     } else {
       device.id = randomUUID()
-      this.db.prepare('INSERT INTO devices (id, definition) VALUES (?, ?)').run(device.id, JSON.stringify(device))
+      this.db.prepare('INSERT INTO devices (id, definition, position) SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM devices')
+        .run(device.id, JSON.stringify(device))
     }
     return device
   }
@@ -179,6 +186,23 @@ export class DeviceStore {
     const result = this.db.prepare("UPDATE devices SET definition = json_set(definition, '$.favorite', json(?)) WHERE id = ?")
       .run(JSON.stringify(favorite), id)
     if (!result.changes) throw new DeviceInputError(tr("수정할 장비를 찾을 수 없습니다."))
+  }
+
+  moveDevice(id: string, targetId: string): string[] {
+    return this.transaction(() => {
+      const rows = this.db.prepare('SELECT id, position FROM devices ORDER BY position').all()
+      const ids = rows.map(row => String(row.id))
+      const from = ids.indexOf(id)
+      const to = ids.indexOf(targetId)
+      if (from < 0 || to < 0) throw new DeviceInputError(tr("등록된 장비를 찾을 수 없습니다."))
+      if (from === to) return ids
+
+      ids.splice(from, 1)
+      ids.splice(to, 0, id)
+      const update = this.db.prepare('UPDATE devices SET position = ? WHERE id = ?')
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) update.run(rows[i].position, ids[i])
+      return ids
+    })
   }
 
   recordObservations(deviceId: string, results: Partial<Record<Axis, ProbeResult>>, canNotify: boolean, claimId: string = randomUUID()): Axis[] {

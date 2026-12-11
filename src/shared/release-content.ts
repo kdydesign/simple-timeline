@@ -13,6 +13,16 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.3.0',
+    summary: 'DeviceRail 서버 순서 변경과 등록 설정 복사',
+    menus: {
+      devicerail: [
+        {type:'Feat',text:'서버 목록에서 별 왼쪽 손잡이를 끌어 순서를 바꿀 수 있습니다. 손잡이에 포커스를 두고 위·아래 방향키로도 옮길 수 있습니다. 앱을 다시 열면 저장한 순서로 표시됩니다.'},
+        {type:'Feat',text:'서버 행의 복사를 누르면 SSH·서비스 설정과 알림을 채운 장비 등록 창이 열립니다. 즐겨찾기는 꺼져 있습니다. 대상을 확인하고 저장하면 매크로와 명령도 새 장비에 복사됩니다. 시작 파일이 필요한 매크로는 파일을 다시 선택하세요.'},
+      ],
+    },
+  },
+  {
     version: '2.2.1',
     summary: '영역 녹화 선택과 녹화 시작 응답 개선',
     menus: {

@@ -257,3 +257,26 @@ test('confirms a macro only from the focused layer inside the main window',async
     await expect(run).toBeFocused()
   }finally{target.closeAllConnections();target.close()}
 })
+
+test('duplicates a server and preserves its dragged position after restart', async ({desktop}) => {
+  async function openList() {
+    await desktop.page.getByRole('navigation', {name:'WorkRail 도구'}).getByRole('button', {name:'DeviceRail', exact:true}).click()
+    return desktop.page.getByRole('table', {name:'등록 장비'})
+  }
+  const table = await openList()
+  await desktop.page.getByRole('button', {name:'장비 등록', exact:true}).click()
+  const editor = desktop.page.getByRole('dialog', {name:'장비 등록'})
+  await editor.getByLabel('장비 이름', {exact:true}).fill('Server A')
+  await editor.getByLabel('SSH 주소', {exact:true}).fill('127.0.0.1')
+  await editor.getByRole('button', {name:'저장', exact:true}).click()
+  const original = table.getByRole('row').filter({has:desktop.page.getByRole('button', {name:'Server A', exact:true})})
+  await original.getByRole('button', {name:'Server A 복사', exact:true}).click()
+  await expect(editor.getByLabel('SSH 주소', {exact:true})).toHaveValue('127.0.0.1')
+  await editor.getByLabel('장비 이름', {exact:true}).fill('Server B')
+  await editor.getByRole('button', {name:'저장', exact:true}).click()
+  await table.getByRole('button', {name:'Server B 순서 변경'}).dragTo(original)
+  await expect(table.locator('.device-name')).toHaveText(['Server B', 'Server A'])
+  await desktop.restart()
+  const savedTable = await openList()
+  await expect(savedTable.locator('.device-name')).toHaveText(['Server B', 'Server A'])
+})

@@ -22,6 +22,7 @@ const device: RailDevice = {id:'d1', name:'실험 장비', host:'127.0.0.1', por
   service:{kind:'none'}, description:'', location:'', favorite:true,
   macros:[{id:'m1',name:'작업 위치',commands:'pwd\ndate'}]}
 const service = {
+  moveDevice:vi.fn(),
   snapshot:vi.fn(), refresh:vi.fn(), suspend:vi.fn(), resume:vi.fn(), save:vi.fn(), remove:vi.fn(), runMacro:vi.fn(),
   macroInput:vi.fn(), consoleSince:vi.fn(), clearConsole:vi.fn(), setFavorite:vi.fn(), trust:vi.fn(), login:vi.fn(), disconnect:vi.fn(), close:vi.fn(), clearStartupDrafts:vi.fn(),
 }
@@ -76,6 +77,18 @@ describe('DeviceRail IPC', () => {
     blocked = false
     await invoke('clearConsole')
     expect(service.clearConsole).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('allows moving a server only as a write with two IDs', async () => {
+    for (const args of [[device.id], [device.id, ''], [device, 'd2'], [device.id, 'd2', 'extra']]) {
+      await expect(invoke('moveDevice', ...args)).rejects.toThrow()
+    }
+    blocked = true
+    await expect(invoke('moveDevice', device.id, 'd2')).rejects.toThrow()
+    expect(service.moveDevice).not.toHaveBeenCalled()
+    blocked = false
+    await invoke('moveDevice', device.id, 'd2')
+    expect(service.moveDevice).toHaveBeenCalledExactlyOnceWith(device.id, 'd2')
   })
 
   it('dispatches prompt-bound input and rejects multiline, long and malformed payloads', async () => {

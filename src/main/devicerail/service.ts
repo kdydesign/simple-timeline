@@ -179,6 +179,12 @@ export function createDeviceService(profile: string, onChange: ()=>void, notific
       changed()
       return entry(device)
     },
+    moveDevice(id: string, targetId: string) {
+      ensureOpen()
+      const order = store.moveDevice(id, targetId)
+      devices = new Map(order.map(key => [key, registered(key)]))
+      changed()
+    },
     remove(id: string) {
       const previous = registered(id)
       store.remove(id)

@@ -14,6 +14,22 @@ import { deviceError } from './useDeviceRail'
 import './device-editor.css'
 
 const blank: RailDevice = { id:'', name:'', host:'', port:22, location:'', description:'', favorite:false, service:{kind:'none'}, macros:[] }
+
+export function copyDeviceDraft(source: RailDevice): RailDevice {
+  const suffix = tr(" 복사본")
+  return {
+    id: '', name: source.name.slice(0, 256 - suffix.length) + suffix, favorite: false,
+    host: source.host, port: source.port, location: source.location, description: source.description,
+    alertsEnabled: !!source.alertsEnabled, service: {kind: 'none'},
+    services: deviceServices(source).map(({name, check, alertsEnabled}) => ({
+      id: crypto.randomUUID(), name, check: {...check}, alertsEnabled,
+    })),
+    macros: source.macros.map(({name, commands, startup, requiresStartup}) => ({
+      id: crypto.randomUUID(), name, commands, ...(startup || requiresStartup ? {requiresStartup: true} : {}),
+    })),
+  }
+}
+
 const serviceOptions = [
   { value: 'http', get label() { return tr("HTTP(S) 상태 URL") } },
   { value: 'tcp', get label() { return tr("TCP 포트") } },

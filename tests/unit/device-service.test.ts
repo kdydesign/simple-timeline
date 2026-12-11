@@ -42,6 +42,10 @@ it('keeps the last run per macro in execution order until its target, command or
     expect(runs(qa.id).map(run => run.id)).toEqual([health, version])
     expect(runs(dev.id).map(run => run.id)).toEqual([other])
 
+    const beforeMove = service.snapshot()
+    service.moveDevice(dev.id, qa.id)
+    expect(service.snapshot()).toEqual({...beforeMove, devices:[dev, qa]})
+
     service.setFavorite(qa.id, true)
     service.save({...qa, favorite:true, name:'QA 수정'})
     expect(runs(qa.id).map(run => [run.id, run.deviceName])).toEqual([[health, qa.name],[version, qa.name]])
@@ -57,6 +61,7 @@ it('keeps the last run per macro in execution order until its target, command or
     expect(runs(dev.id).map(run => run.id)).toEqual([other])
     service.close()
     service = createDeviceService(profile, () => {})
+    expect(service.snapshot().devices.map(item => item.id)).toEqual([dev.id, qa.id])
     expect(runs(qa.id)).toEqual([])
     expect(runs(dev.id)).toEqual([])
   } finally {

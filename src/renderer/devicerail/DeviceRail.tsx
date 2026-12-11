@@ -1,56 +1,22 @@
 import { tr } from '../../shared/locale'
-import { BellOff, Pencil, Plus, RefreshCw, Star, Terminal, Trash2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { BellOff, Plus, RefreshCw, Terminal } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { deviceServices } from '../../shared/device-rail'
 import type { DeviceMacro, DeviceObservation, RailDevice } from '../../shared/device-rail'
 import { Icon } from '../components/Icon'
+import { DeviceTools, DeviceTable, ServerIdentity, type ManageAction } from './DeviceTable'
 import { DeviceConsole } from './DeviceConsole'
 import { DeviceTransfer } from './DeviceTransfer'
 import { DeviceDialog } from './DeviceDialog'
-import { DeviceEditor, MacroEditor } from './DeviceEditors'
+import { DeviceEditor, MacroEditor, copyDeviceDraft } from './DeviceEditors'
 import { DeviceMacros, endpoint } from './DeviceMacros'
 import { DeviceStatus, DeviceTime, ServiceSummary, serviceObservation, useObservationClock } from './DeviceStatus'
 import { deviceError, type DeviceRailController } from './useDeviceRail'
 import './devicerail.css'
 import './device-services.css'
 
-type ManageAction = 'edit' | 'delete'
-type DeviceAction = { kind: 'create' } | { kind: ManageAction; deviceId: string }
+type DeviceAction = { kind: 'create'; draft?: RailDevice } | { kind: ManageAction; deviceId: string }
 type MacroAction = { kind: 'edit'; macro?: DeviceMacro } | { kind: 'delete'; macro: DeviceMacro }
-
-function ServerIdentity({ device, rail, children }: {
-  device: RailDevice; rail: DeviceRailController; children: ReactNode
-}) {
-  const label = device.favorite ? tr("{0} 즐겨찾기 해제", device.name) : tr("{0} 즐겨찾기 추가", device.name)
-  const pending = rail.pendingFavorites.has(device.id)
-  return <div className="device-identity">
-    <button type="button" className="device-icon-button workrail-favorite" title={label}
-      aria-label={label} aria-pressed={device.favorite} aria-disabled={pending}
-      onClick={event => {
-        event.stopPropagation()
-        if (!pending) void rail.toggleFavorite(device)
-      }}>
-      <Star size={18} fill={device.favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
-    </button>
-    {children}
-    {device.alertsEnabled && <span className="device-alert-bell" role="img" title={tr("SSH 이상 알림 켜짐")} aria-label={tr("SSH 이상 알림 켜짐")}>
-      <Icon name="bell"/>
-    </span>}
-  </div>
-}
-
-function DeviceTools({ label, disabled, onAction }: { label: string; disabled: boolean; onAction: (kind: ManageAction) => void }) {
-  return <div className="device-manage-actions" onClick={event => event.stopPropagation()}>
-    <button type="button" className="device-icon-button" aria-label={tr("{0} 수정", label)} title={tr("{0} 수정", label)}
-      disabled={disabled} onClick={() => onAction('edit')}>
-      <Pencil size={15} aria-hidden="true"/>
-    </button>
-    <button type="button" className="device-icon-button" aria-label={tr("{0} 삭제", label)} title={tr("{0} 삭제", label)}
-      disabled={disabled} onClick={() => onAction('delete')}>
-      <Trash2 size={15} aria-hidden="true"/>
-    </button>
-  </div>
-}
 
 function Observation({ label, target, observation, now }: {
   label: string; target?: string; observation?: DeviceObservation; now: number
@@ -186,25 +152,9 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
       {rail.favoriteError && <p role="alert" className="device-error">{rail.favoriteError}</p>}
       {rail.ready && devices.length > 0 ? <div className="device-panels">
         <div className="workrail-surface device-list">
-          <div className="device-table-scroll planrail-scroll">
-            <table className="device-table" aria-label={tr("등록 장비")}>
-              <thead><tr><th scope="col">{tr("서버 이름")}</th><th scope="col">SSH</th><th scope="col">{tr("제품 서비스")}</th><th scope="col" aria-label={tr("행 도구")}/></tr></thead>
-              <tbody>{devices.map(device => {
-                const isSelected = selected?.id === device.id
-                const health = rail.snapshot.health[device.id]
-                return <tr key={device.id} data-selected={isSelected} onClick={() => rail.selectDevice(device.id)}>
-                  <td><ServerIdentity device={device} rail={rail}>
-                    <button ref={isSelected ? selectedName : undefined} type="button" className="device-name"
-                      data-device-id={device.id} aria-pressed={isSelected}>{device.name}</button>
-                  </ServerIdentity></td>
-                  <td><DeviceStatus observation={health?.ssh} now={now}/></td>
-                  <td><ServiceSummary device={device} health={health} now={now}/></td>
-                  <td><DeviceTools label={device.name} disabled={rail.pendingFavorites.has(device.id)}
-                    onAction={kind => setAction({ kind, deviceId: device.id })}/></td>
-                </tr>
-              })}</tbody>
-            </table>
-          </div>
+          <DeviceTable rail={rail} now={now} selectedName={selectedName} reportError={setError}
+            onManage={(kind, deviceId) => setAction({ kind, deviceId })}
+            onCopy={source => setAction({ kind: 'create', draft: copyDeviceDraft(source) })}/>
           <footer className="device-table-footer"><span>{tr("등록 장비 {0}대 · 점검 필요 {1}대", devices.length, rail.needsAttention)}</span><span>{tr("마지막 검사")} <DeviceTime at={lastCheck || null}/></span></footer>
         </div>
         {selected && <DeviceDetail key={selected.id} device={selected} rail={rail} now={now} onOpenSsh={onOpenSsh}
@@ -215,7 +165,7 @@ export function DeviceRail({ rail, onOpenSsh }: { rail: DeviceRailController; on
       </p>}
     </div>
     <DeviceConsole rail={rail}/>
-    {action?.kind === 'create' && <DeviceEditor save={rail.save} close={close}/>}
+    {action?.kind === 'create' && <DeviceEditor device={action.draft} save={rail.save} close={close}/>}
     {action?.kind === 'edit' && actionDevice && <DeviceEditor device={actionDevice} save={rail.save} close={close}/>}
     {action?.kind === 'delete' && actionDevice && <DeviceDialog title={tr("장비 삭제")} confirm={tr("삭제")} danger onClose={close}
       focusAfterSubmit={() => {

@@ -194,6 +194,14 @@
       {
         "title": "Edit or remove",
         "text": "Click the pencil to change a target. Port numbers range from 1 to 65535. Removing a device also removes its saved macros."
+      },
+      {
+        "title": "Reorder the server list",
+        "text": "Drag the handle to the left of the star to move a server. To move it with the keyboard, focus the handle and press the Up or Down arrow key. The order is saved on this computer. Home shows up to five favorites in that order."
+      },
+      {
+        "title": "Register a similar server",
+        "text": "Choose Duplicate on the source row to open the registration form. Review the name, SSH address, service targets and alerts. Favorite starts off. Save to create a separate device with its own macros and commands. Credentials and run history stay with the source. If a copied macro uses a startup file, open its editor and select the file again before running it."
       }
     ]
   },
