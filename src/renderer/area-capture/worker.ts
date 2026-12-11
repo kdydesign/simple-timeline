@@ -1,13 +1,13 @@
 import type { CaptureEngineBridge, CaptureView } from '../../shared/capture-engine'
-import { gifFrame, gifHeader, indexPixels } from './gif'
+import { captureProfiles } from '../../shared/capture-profiles'
+import { createGifBuffers, gifFrame, gifHeader } from './gif'
 
 type WorkerConfig = Extract<CaptureView, {view:'worker'}>
 
 export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) {
   const {region, encoding} = config
   const gif = encoding.format === 'gif'
-  const small = encoding.preset === 'small'
-  const fps = gif ? (small ? 6 : 10) : (small ? 12 : 20)
+  const { maxEdge, fps } = captureProfiles[encoding.format][encoding.preset]
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d', {alpha: false, willReadFrequently: gif})!
   const video = document.createElement('video')
@@ -37,12 +37,12 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
   window.addEventListener('pagehide', release, {once:true})
 
   function setCanvasSize(scaledWidth: number, scaledHeight: number) {
-    const maxEdge = gif ? (small ? 480 : 800) : (small ? 960 : 1600)
     const ratio = config.action === 'screenshot' ? 1 : Math.min(1, maxEdge / Math.max(scaledWidth, scaledHeight))
     const size = (value: number) => config.action === 'record' && !gif
       ? Math.max(2, Math.round(value * ratio / 2) * 2) : Math.max(1, Math.round(value * ratio))
     canvas.width = size(scaledWidth)
     canvas.height = size(scaledHeight)
+    context.imageSmoothingQuality = 'high'
   }
   const draw = (source: CanvasImageSource, width: number, height: number) => {
     const {rect, displayBounds} = region
@@ -106,8 +106,9 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
       return
     }
     running = true
-    let previous: Uint8Array | undefined
-    let encoded: Uint8Array | undefined
+    const gifBuffers = gif ? createGifBuffers(canvas.width, canvas.height) : undefined
+    let previous: Uint8ClampedArray | undefined
+    let encoded: Uint8ClampedArray | undefined
     const startedAt = performance.now()
     let previousAt = startedAt
     let encodedMs = 0
@@ -118,12 +119,13 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
     }
     if (gif) {
       await bridge.chunk(gifHeader(canvas.width, canvas.height))
-      previous = indexPixels(context.getImageData(0, 0, canvas.width, canvas.height).data)
+      previous = context.getImageData(0, 0, canvas.width, canvas.height).data
     } else {
       const mimeType = ['video/mp4;codecs=avc1', 'video/mp4;codecs=avc1.42E02A'].find(type => MediaRecorder.isTypeSupported(type))
       if (!mimeType) throw new Error('H.264 encoder unavailable')
       canvasStream = canvas.captureStream(fps)
-      recorder = new MediaRecorder(canvasStream, {mimeType, videoBitsPerSecond:small ? 800000 : 1800000})
+      canvasStream.getVideoTracks()[0].contentHint = 'detail'
+      recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: captureProfiles.mp4[encoding.preset].videoBitsPerSecond })
       recorder.ondataavailable = e => {
         if (!e.data.size || fault) return
         queuedBytes += e.data.size
@@ -150,14 +152,14 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
         if (!running) break
         const now = performance.now()
         if (previous) {
-          await bridge.chunk(gifFrame(previous, canvas.width, canvas.height, frameDelay(now), encoded))
+          await bridge.chunk(gifFrame(previous, canvas.width, canvas.height, frameDelay(now), encoded, gifBuffers))
           encoded = previous
-          previous = indexPixels(context.getImageData(0, 0, canvas.width, canvas.height).data)
+          previous = context.getImageData(0, 0, canvas.width, canvas.height).data
         }
         previousAt = now
       }
       if (previous && !fault) {
-        await bridge.chunk(gifFrame(previous, canvas.width, canvas.height, frameDelay(stoppedAt ?? performance.now()), encoded))
+        await bridge.chunk(gifFrame(previous, canvas.width, canvas.height, frameDelay(stoppedAt ?? performance.now()), encoded, gifBuffers))
         await bridge.chunk(Uint8Array.of(0x3b))
       }
     })().catch(fail)

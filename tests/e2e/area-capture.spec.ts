@@ -79,8 +79,9 @@ test('discards unconfirmed capture settings and restores the saved folder, forma
   await expect(settings.getByText(folder, { exact: true })).toBeVisible()
   await settings.getByRole('radio', { name: 'GIF', exact: true }).click()
   await expect(settings.getByRole('radio', { name: 'GIF', exact: true })).toBeChecked()
-  await settings.getByRole('radio', { name: '표준', exact: true }).click()
   await expect(settings.getByRole('radio', { name: '표준', exact: true })).toBeChecked()
+  await settings.getByRole('radio', { name: '작게', exact: true }).click()
+  await expect(settings.getByRole('radio', { name: '작게', exact: true })).toBeChecked()
   await settings.getByRole('button', { name: '저장', exact: true }).click()
   await expect(settings).toBeHidden()
 
@@ -88,7 +89,55 @@ test('discards unconfirmed capture settings and restores the saved folder, forma
   const persisted = await openSettings()
   await expect(persisted.getByText(folder, { exact: true })).toBeVisible()
   await expect(persisted.getByRole('radio', { name: 'GIF', exact: true })).toBeChecked()
-  await expect(persisted.getByRole('radio', { name: '표준', exact: true })).toBeChecked()
+  await expect(persisted.getByRole('radio', { name: '작게', exact: true })).toBeChecked()
+})
+
+test('aligns shortcuts and fits screenshot choices in all four languages', async ({ desktop: { page } }) => {
+  const cdp = await page.context().newCDPSession(page)
+  const languages = [
+    ['ko', '캡처 설정'], ['en', 'Capture settings'], ['ja', 'キャプチャ設定'], ['zh-CN', '捕获设置'],
+  ] as const
+  for (const [locale, title] of languages) {
+    await page.evaluate(locale => window.workrailLocale!.save(locale), locale)
+    await captureWidget(page).getByRole('button', { name: title }).click()
+    const dialog = page.getByRole('dialog', { name: title })
+    const output = dialog.getByRole('combobox')
+    for (const [width, deviceScaleFactor] of [[800, 1], [360, 1.5]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 640, deviceScaleFactor, mobile: false })
+      expect(await page.evaluate(() => window.devicePixelRatio)).toBe(deviceScaleFactor)
+      const [record, screenshot] = await dialog.getByRole('textbox').evaluateAll(inputs =>
+        inputs.map(input => {
+          const { left, right } = input.getBoundingClientRect()
+          return { left, right }
+        }),
+      )
+      expect(record).toEqual(screenshot)
+      expect(record.left).toBeGreaterThanOrEqual(0)
+      expect(record.right).toBeLessThanOrEqual(width)
+      expect((await output.boundingBox())!.width).toBeCloseTo(record.right - record.left, 0)
+      await output.click()
+      const options = dialog.getByRole('option')
+      await expect(options).toHaveCount(3)
+      for (const option of await options.all()) {
+        await expect(option).toBeInViewport({ ratio: 1 })
+        const fits = await option.evaluate(el => {
+          const label = el.querySelector('[data-slot="select-item-indicator"] + span')!
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          const text = range.getBoundingClientRect()
+          const bounds = el.getBoundingClientRect()
+          return text.left >= bounds.left && text.right <= bounds.right && bounds.height >= 30
+        })
+        expect(fits).toBe(true)
+      }
+      await options.last().click()
+      expect(await output.locator('[data-slot="select-value"]').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    }
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await cdp.send('Emulation.clearDeviceMetricsOverride')
+  }
+  await cdp.detach()
 })
 
 test('cancels a Home screenshot from the selector and releases the shared capture session', async ({ desktop }) => {

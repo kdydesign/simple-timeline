@@ -5,7 +5,7 @@ import {normalizeCaptureShortcut, type CaptureSettings, type CaptureSettingsPatc
 
 export function defaultCaptureSettings(pictures: string): CaptureSettings {
   return {
-    folder: join(pictures, 'Screenshots'), format:'mp4', preset:'small', cursor:true,
+    folder: join(pictures, 'Screenshots'), format:'mp4', preset:'standard', cursor:true,
     png:'clipboard', recordShortcut:'Ctrl+Shift+G', screenshotShortcut:'Ctrl+Shift+S',
   }
 }

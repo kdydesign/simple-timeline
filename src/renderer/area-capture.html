@@ -6,6 +6,10 @@
 <title>WorkRail</title><link rel="stylesheet" href="./area-capture/view.css">
 </head><body>
 <div id="selection" hidden></div>
-<div id="tools" hidden><span id="instruction"></span><button id="reuse" hidden></button><button id="start" hidden></button><button id="cancel" hidden></button></div>
+<div id="tools" hidden>
+  <div class="message" role="status"><strong id="mode"></strong><span id="instruction"></span></div>
+  <time id="elapsed" hidden></time>
+  <div class="actions"><button id="reuse" hidden></button><button id="start" hidden></button><button id="cancel" hidden></button></div>
+</div>
 <script type="module" src="./area-capture/view.ts"></script>
 </body></html>

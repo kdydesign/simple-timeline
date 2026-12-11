@@ -1,4 +1,4 @@
-import {mkdtempSync, rmSync} from 'node:fs'
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {expect, it} from 'vitest'
@@ -11,12 +11,15 @@ it('accepts capture options while reserving filesystem paths to the main process
   expect(validSettingsPatch({format:'mkv'})).toBe(false)
   expect(validSettingsPatch({cursor:1})).toBe(false)
 })
-it('persists selected folder and settings across restarts', () => {
+it('defaults a new or missing preset to standard and respects a saved small preset on restart', () => {
   const profile = mkdtempSync(join(tmpdir(),'workrail-capture-profile-'))
   try {
     const prefs = new CapturePreferences(profile,profile)
-    prefs.save({...prefs.read(),folder:profile,format:'gif'})
-    expect(new CapturePreferences(profile,profile).read()).toMatchObject({folder:profile,format:'gif'})
+    expect(prefs.read().preset).toBe('standard')
+    writeFileSync(join(profile,'area-capture.json'), JSON.stringify({folder:profile, format:'gif'}))
+    expect(new CapturePreferences(profile,profile).read()).toMatchObject({folder:profile,format:'gif',preset:'standard'})
+    prefs.save({...prefs.read(),folder:profile,format:'gif',preset:'small'})
+    expect(new CapturePreferences(profile,profile).read()).toMatchObject({folder:profile,format:'gif',preset:'small'})
   } finally { rmSync(profile,{force:true,recursive:true}) }
 })
 it('suspends registrations during editing and restores previous shortcuts when an OS registration conflicts', () => {

@@ -111,7 +111,7 @@
     "steps": [
       {
         "title": "Record a demo",
-        "text": "Choose Record area and drag across the part of the screen you want to record. Before starting, you can redraw the area or press Esc to cancel. On the same display, choose Previous area to select the last area again. Check its boundaries, choose Start recording, and return to your work. Recording continues if you hide WorkRail in the tray. If a full-screen selection leaves no room for the Stop control, stop and save using the WorkRail tray menu or the default shortcut Ctrl+Shift+G."
+        "text": "Choose Record area and drag across one display. Drag an edge to adjust the width or height, or a corner to change both. Previous area restores your last selection on that display. Choose Start recording. The outline marks the recorded area, and the recording control shows elapsed time. Use Stop or Ctrl+Shift+G to save. If one display fills the entire recording and there is no space for the control, check the elapsed time on Home and stop with the shortcut or tray menu."
       },
       {
         "title": "Take a screenshot",
@@ -119,7 +119,7 @@
       },
       {
         "title": "Choose a format and folder",
-        "text": "Use the gear to choose H.264 MP4 (the default) or looping GIF, select a quality preset and decide whether to include the pointer. Files go to Screenshots in your Pictures folder by default. The folder button beside the widget title opens the current save location. For GIFs, wait for conversion to finish before opening the file."
+        "text": "Use the gear to choose H.264 MP4 (the default) or looping GIF, select a quality preset and decide whether to include the pointer. Files go to Screenshots in your Pictures folder by default. The folder button beside the widget title opens the current save location. For GIFs, wait for conversion to finish before opening the file. Standard is the default quality. Choose Small for a smaller upload."
       },
       {
         "title": "Capture while using another app",

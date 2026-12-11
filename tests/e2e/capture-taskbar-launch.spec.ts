@@ -34,7 +34,8 @@ test('cold and subsequent capture task launches keep Home hidden and reuse the s
         // Electron may destroy the selector on keydown before CDP delivers keyup.
         if (!overlay.isClosed()) throw error
       })
-      await expect.poll(()=>Boolean(selector())).toBe(false)
+      await expect.poll(() => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()
+        .some(win => win.isVisible() && win.webContents.getURL().endsWith('/area-capture.html')))).toBe(false)
     }
   } finally {
     await cleanup()

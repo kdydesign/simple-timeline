@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { translateRect } from '../../src/main/area-capture/engine-geometry'
+import { recordingControls, recordingOutline, translateRect } from '../../src/main/area-capture/engine-geometry'
 
 import { capturePointer } from '../../src/shared/capture-engine'
 
@@ -26,5 +26,31 @@ describe('capture display and overlay coordinates', () => {
   it('rejects out-of-window coordinates and non-integer sizes', () => {
     expect(translateRect({x:-8,y:46,width:36,height:22}, overlay, screen)).toBeUndefined()
     expect(translateRect({x:20,y:4,width:2.5,height:2}, overlay, screen)).toBeUndefined()
+  })
+})
+
+describe('live recording indicators', () => {
+  const displayBounds = {x:-1280, y:40, width:1280, height:800}
+  const workArea = {...displayBounds, y:64, height:776}
+  const nextDisplay = {x:0, y:0, width:1280, height:800}
+  const region = (rect: typeof displayBounds) => ({rect, displayBounds})
+  it('places four thin strokes outside the crop at mixed-scale global coordinates', () => {
+    expect(recordingOutline(region({x:100,y:200,width:120,height:80}))).toEqual([
+      {x:-1180,y:234,width:120,height:3}, {x:-1180,y:323,width:120,height:3},
+      {x:-1186,y:240,width:3,height:80}, {x:-1057,y:240,width:3,height:80},
+    ])
+  })
+  it('retains only edges with room on screen', () => {
+    expect(recordingOutline(region({x:0,y:0,width:1280,height:200}))).toEqual([{x:-1280,y:243,width:1280,height:3}])
+  })
+  it('keeps the timer near the top of the selected monitor and moves it clear of the recorded area', () => {
+    expect(recordingControls(region({x:20,y:200,width:600,height:400}), [workArea,nextDisplay]).next().value).toEqual({x:-770,y:76,width:260,height:48})
+    expect(recordingControls(region({x:0,y:0,width:1280,height:150}), [workArea]).next().value).toEqual({x:-770,y:193,width:260,height:48})
+  })
+  it('uses the second screen for a full-screen recording, or leaves the sole screen clear', () => {
+    const full = region({x:0, y:0, width:1280, height:800})
+    expect(recordingOutline(full)).toEqual([])
+    expect(recordingControls(full, [workArea,nextDisplay]).next().value).toEqual({x:510,y:12,width:260,height:48})
+    expect(recordingControls(full, [workArea]).next().value).toBeUndefined()
   })
 })

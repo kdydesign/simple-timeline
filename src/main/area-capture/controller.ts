@@ -46,6 +46,10 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
       window.webContents.send(captureChanged, snapshot())
   }
   function stateChanged() {
+    if (session.read().phase === 'idle') {
+      engine.clearIndicators()
+      if (!disposed) engine.prepare()
+    }
     if (!disposed) onState?.(session.read())
     publish()
     const result = session.read().result
@@ -79,6 +83,10 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
         frame !== window.webContents.mainFrame || frame.url !== url) throw new Error('Forbidden')
     if (command === 'read' && !args.length) return snapshot()
     if (blocked()) throw new Error('Capture unavailable')
+    if (command === 'prepare' && !args.length) {
+      if (session.read().phase === 'idle') engine.prepare()
+      return
+    }
     if (command === 'dispatch' && args.length === 1 && (args[0] === 'record' || args[0] === 'screenshot'))
       return dispatch(args[0])
     if (command === 'update' && validSettingsPatch(args[0]) &&
@@ -112,6 +120,7 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
         disposed = true
         ipcMain.removeHandler(captureChannel)
         shortcuts.dispose()
+        engine.discardStandby()
         window.removeListener('blur', endEditing)
         window.removeListener('hide', endEditing)
         if (!window.isDestroyed()) {

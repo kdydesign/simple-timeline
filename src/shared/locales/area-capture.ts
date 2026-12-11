@@ -16,7 +16,7 @@ export default {
   '작게': ['Small', '小容量', '小文件'],
   '표준': ['Standard', '標準', '标准'],
   '약 {0} MB/분': ['About {0} MB/min', '約 {0} MB/分', '约 {0} MB/分钟'],
-  '시연 화면을 기준으로 한 예상치입니다.': ['Estimate based on a sample demonstration.', 'デモ画面の録画に基づく目安です。', '此估算以演示画面为依据。'],
+  'Home에서 스크롤하고 포인터를 움직인 시연 기준입니다.': ['Estimate based on scrolling and moving the pointer on Home.', 'Home でスクロールし、ポインターを動かした場合の目安です。', '此估算基于在 Home 页面上滚动和移动指针的演示。'],
   '목표 비트레이트를 기준으로 한 예상치입니다.': ['Estimate based on the target bitrate.', '目標ビットレートに基づく目安です。', '此估算以目标码率为依据。'],
   '캡처 설정을 저장하지 못했습니다.': ['Could not save capture settings.', 'キャプチャ設定を保存できませんでした。', '无法保存捕获设置。'],
   '실제 용량은 영역 크기와 화면 변화에 따라 달라집니다.': ['Actual size depends on the area and screen activity.', '実際の容量は範囲の大きさや画面の動きによって変わります。', '实际大小取决于区域大小和画面变化。'],

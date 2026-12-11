@@ -1,32 +1,76 @@
-import { BrowserWindow, screen } from 'electron'
-import type { CaptureEncoding, CaptureRegion } from '../../shared/capture-engine'
-import { authorizeWorker, denyCapturePermissions, captureError, checkRegion, controlBounds, handle, makeWindow, sameDisplay, type EngineOptions } from './engine-window'
+import { screen, type BaseWindow, type BrowserWindow } from 'electron'
+import type { CaptureEncoding, CaptureRegion, CaptureView } from '../../shared/capture-engine'
+import { authorizeWorker, denyCapturePermissions, captureError, checkRegion, handle, makeWindow, sameDisplay, type EngineOptions } from './engine-window'
 
 import { tr } from '../../shared/locale'
+import { RecordingIndicators } from './recording-indicators'
 import { translateRect } from './engine-geometry'
 
 export type { CaptureRegion } from '../../shared/capture-engine'
 type Action = 'record' | 'screenshot'
 const aborted = () => new Error('Capture cancelled')
-const destroy = (win: BrowserWindow) => { if (!win.isDestroyed()) win.destroy() }
+const destroy = (win: BaseWindow) => { if (!win.isDestroyed()) win.destroy() }
 const timeout = (milliseconds: number, onTimeout: () => void) => setTimeout(onTimeout, milliseconds)
+
+type SelectorConfig = Extract<CaptureView, {view:'select'}>
+function selectorWindow(options: EngineOptions) {
+  let activate!: (config: SelectorConfig | undefined) => void
+  const config = new Promise<SelectorConfig | undefined>(resolve => { activate = resolve })
+  const win = makeWindow(options, () => config)
+  // Resolve any pending config IPC when an unused standby expires.
+  win.once('closed', () => activate(undefined))
+  let fault: Error | undefined
+  const fail = () => {
+    if (win.isDestroyed()) return
+    fault = new Error('Capture selector unavailable')
+    destroy(win)
+  }
+  win.webContents.once('preload-error', fail)
+  win.webContents.once('render-process-gone', fail)
+  void win.loadURL(options.rendererUrl).catch(fail)
+  return {win, activate, error:() => fault}
+}
 
 export class AreaCaptureEngine {
   private previous = new Map<number, CaptureRegion>()
   private visible = new Set<BrowserWindow>()
+  private indicators?: RecordingIndicators
+  private standby?: ReturnType<typeof selectorWindow>
+  private expiry?: ReturnType<typeof setTimeout>
+  prepare() {
+    clearTimeout(this.expiry)
+    try {
+      if (!this.standby || this.standby.win.isDestroyed()) this.standby = selectorWindow(this.options)
+      this.expiry = setTimeout(() => this.discardStandby(), 15000)
+      this.expiry.unref()
+    } catch { this.discardStandby() } // Explicit selection can retry after a speculative load failed.
+  }
+  discardStandby() {
+    clearTimeout(this.expiry)
+    if (this.standby) destroy(this.standby.win)
+    this.standby = undefined
+  }
+  clearIndicators() {
+    this.indicators?.close()
+    this.indicators = undefined
+  }
   constructor(private options: EngineOptions) { denyCapturePermissions() }
   reveal() {
     const win = [...this.visible].find(it => !it.isDestroyed() && it.isVisible())
     if (win) { win.show(); win.focus() }
+    else this.indicators?.reveal()
   }
   async select(action: Action, signal: AbortSignal): Promise<CaptureRegion | null> {
     signal.throwIfAborted()
     return new Promise((resolve, reject) => {
       const windows: BrowserWindow[] = []
+      const waiting = new Set<BrowserWindow>()
+      let readyTimer: ReturnType<typeof setTimeout> | undefined
       let done = false
       const finish = (region: CaptureRegion | null, error?: Error) => {
         if (done) return
         done = true
+        clearTimeout(readyTimer)
         signal.removeEventListener('abort', abort)
         screen.off('display-removed', changed)
         screen.off('display-metrics-changed', changed)
@@ -39,14 +83,19 @@ export class AreaCaptureEngine {
       signal.addEventListener('abort', abort, {once:true})
       screen.on('display-removed', changed)
       screen.on('display-metrics-changed', changed)
-      const nearest = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+      readyTimer = setTimeout(() => finish(null, new Error('Capture selector unavailable')), 15000)
       try {
+        const nearest = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
         const displays = screen.getAllDisplays()
         if (!displays.length) throw new Error('Capture display unavailable')
+        // Start the display under the pointer first; additional displays load independently.
+        displays.sort((a, b) => Number(b.id === nearest.id) - Number(a.id === nearest.id))
         for (const display of displays) {
-          const previous = this.previous.get(display.id)
-          const win = makeWindow(this.options, {view:'select', action, locale:this.options.locale(),
-            previous:previous && sameDisplay(previous, display) ? previous.rect : undefined}, display.bounds)
+          clearTimeout(this.expiry)
+          const selector = this.standby && !this.standby.win.isDestroyed() ? this.standby : selectorWindow(this.options)
+          this.standby = undefined
+          const {win} = selector
+          waiting.add(win)
           windows.push(win)
           this.visible.add(win)
           handle(win, this.options, 'choose', value => {
@@ -55,19 +104,24 @@ export class AreaCaptureEngine {
             if (!rect) throw new Error('Invalid capture area')
             const region = {displayId:display.id, displayBounds:display.bounds, scaleFactor:display.scaleFactor, rotation:display.rotation, rect}
             checkRegion(region)
+            try {
+              if (action === 'record') this.indicators = new RecordingIndicators(this.options, region)
+            } catch (error) { finish(null, error as Error); return }
             this.previous.set(display.id, region)
             finish(region)
           })
-          win.once('closed', () => finish(null))
-          win.webContents.once('render-process-gone', () => finish(null, new Error('Capture selector closed')))
-          void win.loadURL(this.options.rendererUrl).then(async () => {
-            if (done) return
-            await win.webContents.executeJavaScript('window.captureViewReady')
-            if (done) return
-            win.setBounds(display.bounds)
+          win.once('closed', () => finish(null, selector.error()))
+          handle(win, this.options, 'ready', () => {
+            if (done || !waiting.delete(win)) return
+            if (!waiting.size) clearTimeout(readyTimer)
             if (display.id === nearest.id) win.show()
             else win.showInactive()
-          }).catch(() => finish(null, new Error('Capture selector unavailable')))
+          })
+          win.setBounds(display.bounds)
+          const previous = this.previous.get(display.id)
+          selector.activate({view:'select', action, locale:this.options.locale(),
+            previous:previous && sameDisplay(previous, display) ?
+              translateRect(previous.rect, display.bounds, win.getContentBounds()) : undefined})
         }
       } catch (e) { finish(null, e as Error) }
     })
@@ -79,17 +133,23 @@ export class AreaCaptureEngine {
     if (!png || png.length < 8 || png[0] !== 137 || png[1] !== 80) throw new Error('PNG encoding failed')
     return png
   }
-  record(region: CaptureRegion, encoding: CaptureEncoding, write: (bytes: Uint8Array) => Promise<void>,
+  async record(region: CaptureRegion, encoding: CaptureEncoding, write: (bytes: Uint8Array) => Promise<void>,
     onStop: () => void, onError: (e: Error) => void, signal: AbortSignal) {
-    return this.run('record', region, encoding, write, onStop, onError, signal)
+    try {
+      this.indicators ??= new RecordingIndicators(this.options, region)
+      this.indicators.signal.throwIfAborted()
+      return await this.run('record', region, encoding, write, onStop, onError, signal)
+    } catch (error) { this.clearIndicators(); throw error }
   }
   private async run(action: Action, region: CaptureRegion, encoding: CaptureEncoding, write: (bytes: Uint8Array) => Promise<void>,
     onStop: () => void, onError: (e: Error) => void, signal: AbortSignal) {
     signal.throwIfAborted()
     checkRegion(region)
     const win = makeWindow(this.options, {view:'worker', action, region, encoding})
-    const revoke = authorizeWorker(win, this.options, region, encoding.includeCursor, action === 'screenshot')
-    let control: BrowserWindow | undefined
+    let revoke: () => void
+    try { revoke = authorizeWorker(win, this.options, region, encoding.includeCursor, action === 'screenshot') }
+    catch (error) { denyCapturePermissions(); destroy(win); throw error }
+    const indicators = this.indicators
     let started = false, closed = false, writing = false
     let fault: Error | undefined
     const cleanup = () => {
@@ -98,8 +158,9 @@ export class AreaCaptureEngine {
       signal.removeEventListener('abort', abort)
       screen.off('display-removed', changed)
       screen.off('display-metrics-changed', changed)
+      indicators?.signal.removeEventListener('abort', indicatorFailed)
       revoke()
-      if (control) { this.visible.delete(control); destroy(control) }
+      this.clearIndicators()
       destroy(win)
     }
     const fail = (error: Error) => {
@@ -108,6 +169,8 @@ export class AreaCaptureEngine {
       cleanup()
       if (started) onError(error)
     }
+    const indicatorFailed = () => fail(indicators!.signal.reason)
+    indicators?.signal.addEventListener('abort', indicatorFailed, {once:true})
     const abort = () => fail(aborted())
     const changed = () => { try { checkRegion(region) } catch (e) { fail(e as Error) } }
     signal.addEventListener('abort', abort, {once:true})
@@ -140,19 +203,7 @@ export class AreaCaptureEngine {
       if (fault) throw fault
       if (action === 'screenshot') cleanup()
       else {
-        const bounds = controlBounds(region)
-        if (bounds) {
-          control = makeWindow(this.options, {view:'control', locale:this.options.locale(), startedAt:Date.now()}, bounds)
-          this.visible.add(control)
-          handle(control, this.options, 'stop', () => onStop())
-          const hud = control
-          await Promise.race([hud.loadURL(this.options.rendererUrl), closedPromise])
-          await Promise.race([hud.webContents.executeJavaScript('window.captureViewReady'), closedPromise])
-          // Some window managers reposition auxiliary windows. Verify the actual rectangle before showing it.
-          hud.setBounds(bounds)
-          const actual = hud.getBounds()
-          if (actual.x === bounds.x && actual.y === bounds.y && actual.width === bounds.width && actual.height === bounds.height) hud.showInactive()
-        }
+        indicators?.start(onStop)
         started = true
       }
     } catch (e) { cleanup(); throw fault ?? captureError(e) }

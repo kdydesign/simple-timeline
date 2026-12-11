@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
   dialog:{showOpenDialog:adapters.showOpenDialog}, shell:{openPath:adapters.openPath},
   globalShortcut:adapters.globalShortcut, clipboard:{}, ClipboardItem:class {},
 }))
-vi.mock('../../src/main/area-capture/engine', () => ({AreaCaptureEngine:class {}}))
+vi.mock('../../src/main/area-capture/engine', () => ({AreaCaptureEngine:class { discardStandby() {} }}))
 import {registerAreaCapture} from '../../src/main/area-capture/controller'
 const url = 'file:///app/index.html'
 const frame = {url}

@@ -1,9 +1,9 @@
-import { BrowserWindow, desktopCapturer, screen, session, systemPreferences } from 'electron'
+import { BaseWindow, BrowserWindow, desktopCapturer, screen, session, systemPreferences } from 'electron'
 import type { Display, IpcMainInvokeEvent } from 'electron'
 import type { CaptureRect, CaptureRegion, CaptureView } from '../../shared/capture-engine'
 
 import { tr } from '../../shared/locale'
-import { translateRect, validRect } from './engine-geometry'
+import { validRect } from './engine-geometry'
 
 export interface EngineOptions { rendererUrl: string; preload: string; locale: () => string }
 const partition = 'workrail-area-capture'
@@ -13,17 +13,19 @@ export function denyCapturePermissions() {
   ses.setPermissionCheckHandler(() => false)
   ses.setPermissionRequestHandler((_contents, _name, respond) => respond(false))
 }
-export function makeWindow(options: EngineOptions, config: CaptureView, bounds?: CaptureRect) {
-  const worker = config.view === 'worker'
+type SelectorView = Extract<CaptureView, {view:'select'}>
+export function makeWindow(options: EngineOptions, config: CaptureView | (() => Promise<SelectorView | undefined>), bounds?: CaptureRect) {
+  const view = typeof config === 'function' ? 'select' : config.view
+  const worker = view === 'worker'
   const win = new BrowserWindow({
     ...(bounds ?? {width:2, height:2}), frame:false, show:false,
-    transparent:config.view === 'select', backgroundColor:config.view === 'select' ? '#00000000' : '#17252b',
+    transparent:view === 'select', backgroundColor:view === 'select' ? '#00000000' : '#17252b',
     skipTaskbar:true, resizable:false, movable:false, minimizable:false, maximizable:false,
-    acceptFirstMouse:true,
+    acceptFirstMouse:true, closable:view !== 'control',
     hasShadow:false, alwaysOnTop:!worker, focusable:!worker, enableLargerThanScreen:true,
     ...(process.platform === 'darwin' && !worker ? {type:'panel' as const} : {}),
     webPreferences:{partition, preload:options.preload, sandbox:true, contextIsolation:true,
-      nodeIntegration:false, webviewTag:false, backgroundThrottling:false, autoplayPolicy:'no-user-gesture-required'},
+      nodeIntegration:false, webviewTag:false, backgroundThrottling:!worker, autoplayPolicy:'no-user-gesture-required'},
   })
   win.setMenu(null)
   if (!worker) {
@@ -36,12 +38,7 @@ export function makeWindow(options: EngineOptions, config: CaptureView, bounds?:
   win.webContents.on('will-redirect', e => e.preventDefault())
   win.webContents.on('will-frame-navigate', e => e.preventDefault())
   win.webContents.on('will-attach-webview', e => e.preventDefault())
-  handle(win, options, 'config', () => {
-    if (config.view === 'select' && config.previous && bounds) {
-      return {...config, previous:translateRect(config.previous, bounds, win.getContentBounds())}
-    }
-    return config
-  })
+  handle(win, options, 'config', () => typeof config === 'function' ? config() : config)
   return win
 }
 export function handle(win: BrowserWindow, options: EngineOptions, name: string, callback: (value: unknown) => unknown) {
@@ -125,16 +122,39 @@ export function authorizeWorker(win: BrowserWindow, options: EngineOptions, regi
   return denyCapturePermissions
 }
 
-export function controlBounds(region: CaptureRegion): CaptureRect | undefined {
-  const r = region.rect
-  const x = region.displayBounds.x + r.x, y = region.displayBounds.y + r.y
-  const width = 170, height = 44
-  for (const {workArea:a} of screen.getAllDisplays()) {
-    if (a.width < width || a.height < height) continue
-    for (const left of [a.x, a.x + a.width - width]) {
-      for (const top of [a.y, a.y + a.height - height]) {
-        if (left + width <= x || left >= x + r.width || top + height <= y || top >= y + r.height) return {x:left, y:top, width,height}
-      }
+// Native strips do not allocate renderers or intercept clicks on the underlying application.
+export function outlineWindow(bounds: CaptureRect) {
+  const color = '#ff5364'
+  const win = new BaseWindow({...bounds, frame:false, show:false, hasShadow:false, roundedCorners:false,
+    backgroundColor:color, focusable:false, resizable:false, movable:false, skipTaskbar:true,
+    minimizable:false, maximizable:false, fullscreenable:false, enableLargerThanScreen:true,
+    ...(process.platform === 'darwin' ? {type:'panel' as const} : {})})
+  win.contentView.setBackgroundColor(color)
+  win.setMenu(null)
+  win.setIgnoreMouseEvents(true)
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setVisibleOnAllWorkspaces(true, {visibleOnFullScreen:true, skipTransformProcessType:true})
+  win.setContentProtection(true)
+  return win
+}
+
+export function showAtBounds(win: BaseWindow, bounds: CaptureRect, onDisplaced: () => void, safeBounds: (actual: CaptureRect) => boolean) {
+  // Some compositors impose a minimum size or move a panel clear of the menu bar.
+  const positioned = () => {
+    const actual = win.getBounds()
+    return safeBounds(actual)
+  }
+  const guard = () => {
+    if (!win.isDestroyed() && !positioned()) {
+      win.hide()
+      onDisplaced()
     }
   }
+  win.setBounds(bounds)
+  if (!positioned()) return false
+  win.on('move', guard)
+  win.on('resize', guard)
+  win.showInactive()
+  guard()
+  return true
 }

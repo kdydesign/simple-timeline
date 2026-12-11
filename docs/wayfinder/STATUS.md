@@ -1,6 +1,6 @@
 # 진행 상태
 
-2026-12-11 **WorkRail 2.2.0 · 영역 캡처.** Home의 캡처 위젯과 두 전역 단축키, Windows 작업 표시줄 작업으로 한 모니터의 일부를 녹화하거나 스크린샷으로 저장한다. Windows x64·Apple Silicon 설치본의 화면 기록 권한, 혼합 배율·커서, 출력 파일 재생·용량과 Windows 고정 아이콘 동작은 실기 확인이 남아 있다. [사용 안내](../release/user-guide.md#home에서-영역-캡처하기) · [구현 범위와 실기 인수 항목](../superpowers/plans/2026-12-11-workrail-220-area-capture.md)
+2026-12-11 **WorkRail 2.2.0 · 영역 캡처.** Home의 캡처 위젯과 두 전역 단축키, Windows 작업 표시줄에서 한 모니터의 일부를 촬영한다. 녹화 전 여덟 핸들로 크기를 조절하고, 녹화 중에는 선택 영역 밖의 테두리와 경과 시간으로 범위를 확인한다. 기본 화질은 표준이며 GIF는 화면에 맞춘 팔레트를 쓴다. Windows x64·Apple Silicon 설치본의 화면 기록 권한, 혼합 배율·커서, 출력 파일 재생·용량과 Windows 고정 아이콘 동작은 실기 확인이 남아 있다. [사용 안내](../release/user-guide.md#home에서-영역-캡처하기) · [구현 범위와 실기 인수 항목](../superpowers/plans/2026-12-11-workrail-220-area-capture.md)
 
 2026-12-10 **WorkRail 2.1.0 · 작업 공간 편집.** Home에서 위젯 표시·크기·순서를 이 PC에 저장한다. TermRail은 열린 작업 탭의 분할과 SSH 연결을 함께 옮기고, 저장한 배치를 열 때 교체할 작업을 확인한다. DeviceRail은 서버 정보와 매크로 출력을 분리하고, FileRail은 서버 삭제의 현재 항목과 완료 수를 보여준다. [사용 안내](../release/user-guide.md) · [구현 범위와 검증 항목](../superpowers/plans/2026-12-10-workrail-210.md)
 

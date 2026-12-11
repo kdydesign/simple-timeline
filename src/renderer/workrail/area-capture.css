@@ -39,7 +39,7 @@
   .capture-tools button { min-width: 23px; }
 }
 .workrail-dialog.capture-preferences {
-  display: flex; flex-direction: column; padding: 0; width: min(536px, calc(100vw - 24px)); overflow: hidden;
+  display: flex; flex-direction: column; padding: 0; width: min(580px, calc(100vw - 24px)); overflow: hidden;
 }
 .capture-preferences fieldset { min-width: 0; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
 .capture-preferences fieldset:last-child { margin-bottom: 0; }
@@ -58,9 +58,17 @@
 .capture-choices input[type="radio"] {
   position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: inherit;
 }
-.capture-pref-row .capture-shortcut { width: min(53%, 178px); font-family: monospace; text-align: center; cursor: pointer; }
+.capture-control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 240px);
+  padding-block: 4px;
+}
+.capture-control-row .capture-shortcut { width: 100%; font-family: monospace; text-align: center; cursor: pointer; }
+.capture-control-row .select-trigger { width: 100%; height: 36px; font-size: 13px; }
+.capture-preferences .select-popover { width: var(--radix-select-trigger-width); }
 .capture-pref-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
 .capture-preferences .capture-pref-row + .capture-pref-row { border-top: 1px solid var(--border); }
 @media (max-width: 450px) {
   .capture-pref-row { flex-wrap: wrap; }
+  .capture-control-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }

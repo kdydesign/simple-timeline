@@ -213,6 +213,20 @@
           "home-area-capture.png"
         ]
       }
+    },
+    {
+      "version": "2.2.0",
+      "recordedAt": "2026-12-11T03:02:32.051321+00:00",
+      "source": "169862ddb0a208e066ff2e385bd9dcfb9ed548db",
+      "dirty": true,
+      "platform": "linux",
+      "synthetic": true,
+      "scope": "Updated Korean Home area capture widget in an isolated 1850-pixel renderer with the new Standard preset and MP4 size estimate.",
+      "filesByTest": {
+        "tests/e2e/area-capture.spec.ts": [
+          "home-area-capture.png"
+        ]
+      }
     }
   ]
 }

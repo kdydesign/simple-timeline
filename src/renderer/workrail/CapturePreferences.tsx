@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, type KeyboardEvent} from 'react'
 import {Dialog} from 'radix-ui'
 import {FolderOpen} from 'lucide-react'
 import {normalizeCaptureShortcut, type AreaCaptureApi, type CaptureAction, type CaptureSettings, type CaptureSnapshot, type CaptureSettingsPatch, type ShortcutError} from '../../shared/area-capture'
+import {captureProfiles} from '../../shared/capture-profiles'
 import {tr} from '../../shared/locale'
 import {Select} from '../components/Select'
 import {IconButton} from '../components/Icon'
@@ -15,8 +16,10 @@ interface PreferencesProps {
 }
 
 export function captureEstimate({format,preset}:CaptureSettings) {
-  if (format === 'gif') return tr('약 {0} MB/분', preset === 'small' ? 1.1 : 4.1)
-  return tr('약 {0} MB/분', preset === 'small' ? 6 : 13.5)
+  // One minute of scrolling and moving the pointer on the 1440 × 960 Home screen.
+  if (format === 'gif') return tr('약 {0} MB/분', preset === 'small' ? 12.8 : 13.9)
+  const bytesPerMinute = captureProfiles.mp4[preset].videoBitsPerSecond * 60 / 8
+  return tr('약 {0} MB/분', bytesPerMinute / 1_000_000)
 }
 
 const shortcutMessages:Record<ShortcutError,string> = {
@@ -79,7 +82,7 @@ function ShortcutField({action, value, issue, api, request, onChange}:Pick<Prefe
   }
   const id = 'capture-shortcut-' + action
   return <div>
-    <label className="capture-pref-row" htmlFor={id}><span>{action === 'record' ? tr('녹화 시작·종료') : tr('스크린샷')}</span>
+    <label className="capture-pref-row capture-control-row" htmlFor={id}><span>{action === 'record' ? tr('녹화 시작·종료') : tr('스크린샷')}</span>
       <input ref={input} id={id} type="text" className="capture-shortcut" readOnly
         value={draft ?? value.split('+').join(' + ')} aria-invalid={!!error}
         aria-describedby={error ? id+'-error' : 'capture-shortcut-help'}
@@ -134,7 +137,7 @@ export function CapturePreferences({api,state,request,error,close}:PreferencesPr
   }
   return <Dialog.Portal>
     <Dialog.Overlay className="workrail-dialog-overlay"/>
-    <Dialog.Content className="workrail-dialog glass-popup capture-preferences" aria-describedby={undefined}
+    <Dialog.Content data-slot="dialog-content" className="workrail-dialog glass-popup capture-preferences" aria-describedby={undefined}
       onPointerDownOutside={event => {if (pending) event.preventDefault()}}
       onEscapeKeyDown={event => {
         if (pending || document.activeElement?.matches('.capture-shortcut')) event.preventDefault()
@@ -157,15 +160,15 @@ export function CapturePreferences({api,state,request,error,close}:PreferencesPr
                 checked={settings.preset === preset} onChange={() => change({preset})}/>{preset === 'small' ? tr('작게') : tr('표준')}</label>)}
             </div>
           </div>
-          <p>{captureEstimate(settings)} {settings.format === 'gif' ? tr('시연 화면을 기준으로 한 예상치입니다.') : tr('목표 비트레이트를 기준으로 한 예상치입니다.')} {tr('실제 용량은 영역 크기와 화면 변화에 따라 달라집니다.')}</p>
+          <p>{captureEstimate(settings)} {settings.format === 'gif' ? tr('Home에서 스크롤하고 포인터를 움직인 시연 기준입니다.') : tr('목표 비트레이트를 기준으로 한 예상치입니다.')} {tr('실제 용량은 영역 크기와 화면 변화에 따라 달라집니다.')}</p>
           <label className="capture-pref-row"><span>{tr('마우스 커서 포함')}</span><input type="checkbox" checked={settings.cursor}
             onChange={event => change({cursor:event.target.checked})}/></label>
         </fieldset>
         <fieldset disabled={busy}><legend>{tr('저장')}</legend>
           <div className="capture-pref-row"><span>{tr('저장 폴더')}</span><output className="capture-folder" title={settings.folder}>{settings.folder}</output>
             <button type="button" className="workrail-control" onClick={() => void chooseFolder()}><FolderOpen size={15}/>{tr('폴더 선택')}</button></div>
-          <div className="capture-pref-row"><label htmlFor="capture-png">{tr('스크린샷 처리')}</label>
-            <Select id="capture-png" compact label={tr('스크린샷 처리')} value={settings.png} disabled={busy}
+          <div className="capture-pref-row capture-control-row"><label htmlFor="capture-png">{tr('스크린샷 처리')}</label>
+            <Select id="capture-png" escapeClipping label={tr('스크린샷 처리')} value={settings.png} disabled={busy}
               options={[{value:'clipboard',label:tr('클립보드 복사')},{value:'file',label:tr('PNG 파일 저장')},{value:'both',label:tr('저장하고 복사')}]}
               onChange={png => change({png:png as CaptureSettings['png']})}/>
           </div>

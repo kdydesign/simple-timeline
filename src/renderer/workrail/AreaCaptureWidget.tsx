@@ -64,6 +64,9 @@ export function AreaCaptureWidget() {
   }, [api, request])
   const recording = state?.phase === 'recording'
   const idle = state?.phase === 'idle'
+  function prepareSelector() {
+    if (idle && api) void api.prepare().catch(() => {})
+  }
   const controls = state?.settings
   return <section className="workrail-surface capture-widget" aria-labelledby="capture-widget-title">
     <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
@@ -82,7 +85,7 @@ export function AreaCaptureWidget() {
       <span>{controls.preset === 'small' ? tr('작게') : tr('표준')}</span><span>{captureEstimate(controls)}</span></div>}
     {state && <CaptureStatus state={state}/>}
     {error && !settingsOpen && <div className="capture-result" role="alert">{error}</div>}
-    <div className="capture-actions">
+    <div className="capture-actions" onPointerEnter={prepareSelector} onFocus={prepareSelector}>
       <button type="button" disabled={!idle && !recording} className="capture-record" title={controls?.recordShortcut}
         onClick={() => api && void request(api.dispatch('record'))}>
         {recording ? <Square aria-hidden="true" fill="currentColor"/> : <RecordIcon/>}

@@ -6,12 +6,12 @@ import type {CaptureSnapshot} from '../../src/shared/area-capture'
 
 function setup() {
   let state:CaptureSnapshot = {phase:'idle', action:null, startedAt:null, result:null, shortcutErrors:{},
-    settings:{folder:'/pictures/Screenshots', format:'mp4', preset:'small', cursor:true, png:'clipboard',
+    settings:{folder:'/pictures/Screenshots', format:'mp4', preset:'standard', cursor:true, png:'clipboard',
       recordShortcut:'Ctrl+Shift+G', screenshotShortcut:'Ctrl+Shift+S'}}
   let listener: ((snapshot:CaptureSnapshot) => void) | undefined
   function publish(next:CaptureSnapshot) {state = next; listener?.(next); return next}
   const api = {
-    read:vi.fn(async () => state), dispatch:vi.fn(async () => state), openFolder:vi.fn(async () => {}),
+    read:vi.fn(async () => state), prepare:vi.fn(async () => {}), dispatch:vi.fn(async () => state), openFolder:vi.fn(async () => {}),
     chooseFolder:vi.fn(async () => '/captures'),
     editShortcuts:vi.fn(async () => state),
     update:vi.fn(async (patch:Partial<CaptureSnapshot['settings']>, chosen=false) =>
@@ -24,6 +24,20 @@ function setup() {
 }
 afterEach(() => {vi.unstubAllGlobals(); setLocale('ko')})
 const button = (name:string) => screen.getByRole('button',{name})
+
+it('prepares the idle selector on pointer or keyboard intent without starting a capture', async () => {
+  const {api,setState} = setup()
+  const record = button('영역 녹화')
+  await waitFor(() => expect(record).toBeEnabled())
+  expect(api.prepare).not.toHaveBeenCalled()
+  fireEvent.pointerEnter(record)
+  fireEvent.focus(record)
+  expect(api.prepare).toHaveBeenCalledTimes(2)
+  expect(api.dispatch).not.toHaveBeenCalled()
+  setState({phase:'recording', action:'record', startedAt:Date.now()})
+  fireEvent.pointerEnter(button('녹화 종료'))
+  expect(api.prepare).toHaveBeenCalledTimes(2)
+})
 
 it('dispatches Home actions, opens the actual folder, and shows recording and partial results', async () => {
   const {api,setState} = setup()
@@ -67,6 +81,21 @@ it('edits capture preferences and shortcuts, shows partial chords, and restores 
   fireEvent.click(dialog.getByRole('button',{name:'저장'}))
   await waitFor(() => expect(api.update).toHaveBeenCalledWith({format:'gif',recordShortcut:'Ctrl+Shift+K'}, true))
   expect(api.editShortcuts).toHaveBeenLastCalledWith(false)
+})
+
+it('updates MP4 and GIF estimates when the draft format or quality changes', async () => {
+  setup()
+  await waitFor(() => expect(button('캡처 설정')).toBeEnabled())
+  expect(screen.getByText('약 45 MB/분')).toBeVisible()
+  fireEvent.click(button('캡처 설정'))
+  const dialog = within(screen.getByRole('dialog',{name:'캡처 설정'}))
+  expect(dialog.getByRole('radio',{name:'표준'})).toBeChecked()
+  fireEvent.click(dialog.getByRole('radio',{name:'작게'}))
+  expect(dialog.getByText(/약 22\.5 MB\/분/)).toBeVisible()
+  fireEvent.click(dialog.getByRole('radio',{name:'GIF'}))
+  expect(dialog.getByText(/약 12\.8 MB\/분/)).toHaveTextContent('Home에서 스크롤')
+  fireEvent.click(dialog.getByRole('radio',{name:'표준'}))
+  expect(dialog.getByText(/약 13\.9 MB\/분/)).toBeVisible()
 })
 
 it('discards format and folder changes when the settings dialog is cancelled', async () => {
