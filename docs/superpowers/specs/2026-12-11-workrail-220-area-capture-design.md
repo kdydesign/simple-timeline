@@ -1,6 +1,6 @@
 # WorkRail 2.2.0 영역 캡처 설계안
 
-Home에서 시연할 영역을 골라 업로드용 저용량 영상 또는 스크린샷을 만든다. 대상은 Windows와 Apple Silicon Mac이다. 작업 표시줄 작업은 Windows 범위다. 이 문서는 2.2.0 검토안이며 현재 배포 버전은 2.1.0이다. [클릭 가능한 Home·작업 표시줄 시안](../../design/mockups/area-capture-220.html)
+Home에서 시연할 영역을 골라 업로드용 저용량 영상 또는 스크린샷을 만든다. 대상은 Windows와 Apple Silicon Mac이다. 작업 표시줄 작업은 Windows 범위다. 2026-12-11에 Home 위젯과 작업 표시줄 시안을 확정했다. 대상 제품 버전은 2.2.0이며, 시안 확정 시점의 배포 버전은 2.1.0이다. [구현 계획](../plans/2026-12-11-workrail-220-area-capture.md) [클릭 가능한 Home·작업 표시줄 시안](../../design/mockups/area-capture-220.html)
 
 ## 기본 Home 배치
 
