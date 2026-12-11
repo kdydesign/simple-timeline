@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { createHash } from 'node:crypto'
-import { createMessage, readKeys, readSignature, verify } from 'openpgp'
+import type {readKeys} from 'openpgp'
 import releaseKeyring from '../../../resources/node-release-keys/releases.asc?raw'
 import { isNodeVersion, type NodeOperation } from '../../shared/node-management'
 import { readDownload, type NodeFetch } from './catalog'
@@ -8,6 +8,7 @@ import { readDownload, type NodeFetch } from './catalog'
 let keys: ReturnType<typeof readKeys> | undefined
 
 export async function signedZipDigest(manifest: Buffer, signature: Buffer, filename: string) {
+  const {createMessage, readKeys, readSignature, verify} = await import('openpgp')
   keys ??= readKeys({ armoredKeys: releaseKeyring })
   await verify({
     verificationKeys: await keys,

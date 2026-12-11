@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {Camera, FolderOpen, ScanLine, Settings2, Square} from 'lucide-react'
 import {Dialog} from 'radix-ui'
 import {tr} from '../../shared/locale'
-import type {CaptureSnapshot} from '../../shared/area-capture'
+import type {CaptureAction, CaptureSnapshot} from '../../shared/area-capture'
 import {HomeWidgetHeader} from './HomeWidgetHeader'
 import {CapturePreferences, captureEstimate} from './CapturePreferences'
 import './area-capture.css'
@@ -64,8 +64,8 @@ export function AreaCaptureWidget() {
   }, [api, request])
   const recording = state?.phase === 'recording'
   const idle = state?.phase === 'idle'
-  function prepareSelector() {
-    if (idle && api) void api.prepare().catch(() => {})
+  function prepareSelector(action: CaptureAction) {
+    if (idle && api) void api.prepare(action).catch(() => {})
   }
   const controls = state?.settings
   return <section className="workrail-surface capture-widget" aria-labelledby="capture-widget-title">
@@ -85,13 +85,15 @@ export function AreaCaptureWidget() {
       <span>{controls.preset === 'small' ? tr('작게') : tr('표준')}</span><span>{captureEstimate(controls)}</span></div>}
     {state && <CaptureStatus state={state}/>}
     {error && !settingsOpen && <div className="capture-result" role="alert">{error}</div>}
-    <div className="capture-actions" onPointerEnter={prepareSelector} onFocus={prepareSelector}>
+    <div className="capture-actions">
       <button type="button" disabled={!idle && !recording} className="capture-record" title={controls?.recordShortcut}
+        onPointerEnter={() => prepareSelector('record')} onFocus={() => prepareSelector('record')}
         onClick={() => api && void request(api.dispatch('record'))}>
         {recording ? <Square aria-hidden="true" fill="currentColor"/> : <RecordIcon/>}
         <span>{recording ? tr('녹화 종료') : tr('영역 녹화')}</span>
       </button>
       <button type="button" disabled={!idle} className="capture-shot" title={controls?.screenshotShortcut}
+        onPointerEnter={() => prepareSelector('screenshot')} onFocus={() => prepareSelector('screenshot')}
         onClick={() => api && void request(api.dispatch('screenshot'))}>
         <Camera aria-hidden="true"/><span>{tr('스크린샷')}</span>
       </button>

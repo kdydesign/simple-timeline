@@ -38,6 +38,14 @@ it('allows startup to prepare an idle selector before Home hover or a global sho
   expect(adapters.prepare).toHaveBeenCalledOnce()
 })
 
+it('prepares the intended capture mode and rejects malformed prepare requests', async () => {
+  await invoke('prepare', 'screenshot')
+  expect(adapters.prepare).toHaveBeenCalledExactlyOnceWith('screenshot')
+  await expect(invoke('prepare', 'other')).rejects.toThrow('Invalid capture command')
+  await expect(invoke('prepare', 'record', 'screenshot')).rejects.toThrow('Invalid capture command')
+  expect(adapters.prepare).toHaveBeenCalledOnce()
+})
+
 it('accepts only main-frame capture IPC and native-selected directories', async () => {
   const handler = adapters.handle.mock.lastCall![1]
   for (const event of [{sender,senderFrame:{url}},{sender:{},senderFrame:frame}])

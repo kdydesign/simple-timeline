@@ -3,7 +3,8 @@ import {updateTarget} from '../shared/updates'
 import {setLocale, tr} from '../shared/locale'
 import {openLocalePreference,readLocalePreference} from './locale-preference'
 import {registerLocaleIpc} from './locale-ipc'
-import {parseCaptureLaunch, captureTasks} from './area-capture/launch'
+import {captureTasks} from './area-capture/tasks'
+import type {DesktopLaunch} from './desktop-launch'
 import {registerAreaCapture} from './area-capture/controller'
 import {configureTaskbarDetails} from './taskbar-details'
 import {createNotificationStore} from './db/notifications'
@@ -15,7 +16,7 @@ import { windowsLoginStartup } from './windows-login-startup'
 import { createHelpPerformance } from './help-performance'
 import { createHelpWindow } from './help-window'
 import { createReleaseWindow } from './release-window'
-import { parseInstallExit, createInstallExit } from './install-exit'
+import { createInstallExit } from './install-exit'
 import { UpdateCatalog } from './updates/catalog'
 import { createPublisherAuthority } from './updates/publisher-authority'
 import { createPublisherRuntime } from './updates/publisher-runtime'
@@ -54,11 +55,9 @@ import { app, Menu, dialog, net, powerMonitor, safeStorage, shell } from 'electr
 import icon from '../../resources/icon.png?asset'
 import windowsIcon from '../../resources/icon.ico?asset'
 import { startupRecorder, rendererStartupProbe, observeStartupRequests } from './startup'
-import { mkdirSync } from 'node:fs'
 import { join,dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { initializeStorage, type StorageState } from './db/lifecycle'
-import { profileDirectory } from './profile'
 import { createWindow } from './window'
 import { registerTimelineIpc } from './ipc'
 import { registerWindowIpc } from './window-ipc'
@@ -97,25 +96,15 @@ export interface BootstrapOptions {
   confirmClose?: () => Promise<boolean>
   chooseClose?: (canHide: boolean) => Promise<CloseChoice>
 }
-export async function bootstrap(options: BootstrapOptions = {}) {
-  const installRequest = parseInstallExit(process.argv, process.execPath)
-  if (installRequest === 'invalid') { app.exit(2); return null }
-  const initialCapture = parseCaptureLaunch(process.argv)
-  let pendingCapture = initialCapture
-  let capture: ReturnType<typeof registerAreaCapture> | undefined
-  const autoStart = process.argv.includes('--planrail-autostart')
-  const profile = options.profileDir ?? profileDirectory(app.getPath('appData'))
-  try {
-    if (installRequest === 'none') mkdirSync(profile, { recursive: true })
-    app.setName('WorkRail')
-    app.setPath('userData', profile)
-  } catch (error) {
+export async function bootstrap(launch: DesktopLaunch, options: BootstrapOptions = {}) {
+  const {profile} = launch
+  if (launch.state === 'blocked') {
     // The profile can fail before Electron exposes the full OS language list.
     const languages=options.preferredLanguages ?? [Intl.DateTimeFormat().resolvedOptions().locale]
     setLocale(readLocalePreference(profile,languages).locale)
     const blocked: StorageState = {
       state: 'blocked',
-      error: toPublicError(error),
+      error: toPublicError(launch.error),
     }
     if (options.notifyBlocked) options.notifyBlocked(blocked)
     else
@@ -126,12 +115,9 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     app.exit(1)
     return null
   }
-  if (!app.requestSingleInstanceLock({planrailInstallTarget:installRequest === 'valid' ? process.execPath : null,planrailAutoStart:autoStart,workrailCapture:initialCapture ?? null})) {
-    app.quit()
-    return null
-  }
-  // A cold request helper must never initialize services, SQLite, or a window.
-  if (installRequest === 'valid') { app.exit(0); return null }
+  const {autoStart} = launch
+  let pendingCapture = launch.initialCapture
+  let capture: ReturnType<typeof registerAreaCapture> | undefined
   const installExit = createInstallExit(appMutationBarrier)
   let nodeIpc: ReturnType<typeof registerNodeManagementIpc> | undefined
   const nodeFetch: Parameters<typeof loadNodeCatalog>[0] = (url, init) => net.fetch(url, init)
@@ -165,22 +151,12 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   let installPending = false, pendingShow = false, installExitFailed = false
   let freezeInputs = () => {}
   let showExisting = () => { pendingShow = true }
-  app.on('second-instance', (_event, argv, _cwd, data) => {
-    // Chromium reorders switches before positional arguments in second-instance.
-    // Transport the already validated separate CLI target through Electron's data.
-    const launchData = data as {planrailInstallTarget?:unknown;planrailAutoStart?:unknown;workrailCapture?:unknown} | undefined
-    const request = typeof launchData?.planrailInstallTarget === 'string'
-      ? parseInstallExit(['--planrail-install-exit','--planrail-install-target',launchData.planrailInstallTarget], process.execPath)
-      : parseInstallExit(argv, process.execPath)
-    if (request === 'valid') {
-      requestInstallExit()
-    } else if (request === 'none' && launchData?.planrailAutoStart !== true && !argv.includes('--planrail-autostart')) {
-      const forwarded = launchData?.workrailCapture
-      const action = forwarded === 'record' || forwarded === 'screenshot' ? forwarded : parseCaptureLaunch(argv)
-      if (action && !installPending) {
-        if (capture) capture.dispatch(action)
-        else pendingCapture ??= action
-      } else if (!action) showExisting()
+  launch.onSecondLaunch(action => {
+    if (action === 'install') requestInstallExit()
+    else if (action === 'show') showExisting()
+    else if (!installPending) {
+      if (capture) capture.dispatch(action)
+      else pendingCapture ??= action
     }
   })
   function requestInstallExit() {
@@ -225,6 +201,17 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     desktopIcon,
     { hidden: (pendingCapture !== undefined || autoStart || (process.platform === 'darwin' && app.isPackaged && app.getLoginItemSettings().wasOpenedAtLogin)) && storage.state === 'ready' && !pendingShow, mark: startup.mark, observeRequests: w => { stopRequestObservation = observeStartupRequests(w, startup) } },
   )
+  let exiting = false, shutdownComplete = false, finishingShutdown = false
+  let tray: ReturnType<typeof createTray> | undefined
+  const stopRecording = () => capture?.dispatch('record')
+  if (storage.state === 'ready') {
+    capture = registerAreaCapture({window, url:rendererUrl, profile,
+      onState:state => {if (tray) updateRecordingTray(tray,state.phase === 'recording' ? stopRecording : undefined)},
+      blocked:()=>exiting || installPending || appMutationBarrier.blocked()})
+    if (pendingCapture) capture.dispatch(pendingCapture)
+    pendingCapture = undefined
+    refreshCaptureTasks()
+  }
   function refreshCaptureTasks() {
     if (process.platform === 'win32' && app.isPackaged) app.setUserTasks(captureTasks(process.execPath,process.resourcesPath))
   }
@@ -256,15 +243,6 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   configureTaskbarDetails(window,{platform:process.platform,packaged:app.isPackaged,exePath:process.execPath,shellIconName:__WORKRAIL_SHELL_ICON_NAME__})
   let help:ReturnType<typeof createHelpWindow>|undefined
   freezeInputs = () => { window.setEnabled(false); window.hide();help?.hideWithMain();releases.hideWithMain() }
-  let exiting = false, shutdownComplete = false, finishingShutdown = false
-  let tray: ReturnType<typeof createTray> | undefined
-  const stopRecording = () => capture?.dispatch('record')
-  if (storage.state === 'ready') {
-    capture = registerAreaCapture({window, url:rendererUrl, profile,
-      onState:state => {if (tray) updateRecordingTray(tray,state.phase === 'recording' ? stopRecording : undefined)},
-      blocked:()=>exiting || installPending || appMutationBarrier.blocked()})
-    refreshCaptureTasks()
-  }
   const notificationPolicy=storage.state==='ready'?createNotificationStore(storage.db):undefined
   const localReminderStore=storage.state==='ready'?createReminderStore(storage.db):undefined
   const nativeReminders = createNativeReminderSender(icon)
@@ -505,8 +483,6 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   if (process.platform === 'darwin') app.on('activate', () => { if (!exiting) show() })
   showExisting = show
   if (pendingShow) show()
-  if (pendingCapture && !installPending) capture?.dispatch(pendingCapture)
-  pendingCapture = undefined
   app.on('before-quit', event => {
     if (exiting) return
     event.preventDefault()

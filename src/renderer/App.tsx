@@ -875,16 +875,16 @@ export function App({
         {fileWidgetHost !== undefined && <HomeWidgetEditContext value={fileWidgetEdit}><HomeFileRail host={fileWidgetHost}/></HomeWidgetEditContext>}
         <FileRailConflicts/>
       </Suspense>}
-      {openedPostRail && <Suspense fallback={tool === "postrail" ? <div role="status">{tr("PostRail 여는 중…")}</div> : null}>
+      {openedPostRail && <Suspense fallback={tool === "postrail" ? <div className="workrail-tool-progress" role="progressbar" aria-label={tr("PostRail 여는 중…")}/> : null}>
         <PostRail postrail={postrail} active={tool === "postrail"} onDirtyChange={setPostRailDirty} resultTarget={postRailResult} onResultOpened={()=>setPostRailResult(null)}/>
       </Suspense>}
-      {tool === 'devicerail' && <Suspense fallback={<div role="status">{tr("DeviceRail 여는 중…")}</div>}>
+      {tool === 'devicerail' && <Suspense fallback={<div className="workrail-tool-progress" role="progressbar" aria-label={tr("DeviceRail 여는 중…")}/>}>
         <DeviceRail rail={deviceRail} onOpenSsh={sshVisible ? openDeviceSsh : undefined}/>
       </Suspense>}
       {openedFileRail && <div className="workrail-file-seat" hidden={tool !== 'filerail'} inert={tool !== 'filerail'}>
-        <Suspense fallback={<div role="status">{tr('FileRail 여는 중…')}</div>}><FileRail active={tool === 'filerail'} sharedConflicts/></Suspense>
+        <Suspense fallback={<div className="workrail-tool-progress" role="progressbar" aria-label={tr('FileRail 여는 중…')}/>}><FileRail active={tool === 'filerail'} sharedConflicts/></Suspense>
       </div>}
-      {openedTermRail && <Suspense fallback={tool === "termrail" ? <div role="status">{tr("TermRail 여는 중…")}</div> : null}>
+      {openedTermRail && <Suspense fallback={tool === "termrail" ? <div className="workrail-tool-progress" role="progressbar" aria-label={tr("TermRail 여는 중…")}/> : null}>
         <TermRail active={tool === "termrail"} deviceTarget={deviceSsh} onDeviceOpened={()=>setDeviceSsh(null)} />
       </Suspense>}
       <div className="workrail-node-seat" aria-hidden={tool!=="node"||undefined} inert={tool!=="node"}><NodeScreen active={tool === "node"} node={node} installedHeading={installedHeading} onEnvironment={environmentPicker.openPicker}/></div>

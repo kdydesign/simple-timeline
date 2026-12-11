@@ -1,44 +1,31 @@
 import {exposeUpdateFixture} from './update-fixture';
 import {createUpdateService,type UpdateService} from '../../src/main/updates/service';
-import { app } from "electron";
-import { resolve, relative, isAbsolute, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
+import {pathToFileURL} from 'node:url'
 import { writeFileSync } from "node:fs";
-import { pathToFileURL } from 'node:url';
-import { tmpdir } from "node:os";
+import type {DesktopLaunch} from "../../src/main/desktop-launch";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { createProtectedSecrets } from '../../src/main/sharing/secrets';
 import { SharingClient } from '../../src/main/sharing/client';
 import { bootstrap } from "../../src/main/bootstrap";
 import { hotfix, schedule, project, overlaps } from "../fixtures/timeline";
 import type { Result } from "../../src/shared/types";
-const requested = process.env.SIMPLE_TIMELINE_TEST_PROFILE;
-if (!requested) throw Error("Test profile required");
-const profile = resolve(requested),
-  rel = relative(tmpdir(), profile);
-if (
-  isAbsolute(rel) ||
-  rel.startsWith("..") ||
-  !rel.startsWith("simple-timeline-")
-)
-  throw Error("Isolated temporary profile required");
-// Direct file launches set appPath to the file's directory. Use Electron's
-// default-entry setter to point the isolated test bundle at its package root.
-(app as typeof app & {setAppPath(path:string):void}).setAppPath(resolve(__dirname, "../../.."));
 let changed = false,
   injected = false;
 const fault = process.env.SIMPLE_TIMELINE_TEST_FAULT;
 let bootstrapUpdates:Promise<UpdateService>|undefined;
 let sendBootstrapUpdate:(()=>Promise<void>)|undefined;
 let bootstrapUpdatesAttached=true;
-void bootstrap({
+export const startTestApp = (launch:DesktopLaunch) => bootstrap(launch,{
+  preferredLanguages:(process.env.SIMPLE_TIMELINE_TEST_LANGUAGES ?? 'ko').split(','),
+  rendererUrl:(fault === 'missing-renderer' || fault === 'autostart-renderer-failure') ? pathToFileURL(join(launch.profile,'missing.html')).href : undefined,
   ...(fault==='updates'?{createUpdates:(options:Parameters<typeof createUpdateService>[0])=>{
     const changed:typeof options.changed=state=>{if(bootstrapUpdatesAttached)options.changed?.(state)};
     bootstrapUpdates=createUpdateService({...options,changed});
     sendBootstrapUpdate=async()=>changed((await bootstrapUpdates!).getState());
     return bootstrapUpdates;
   }}:{}),
-  preferredLanguages: (process.env.SIMPLE_TIMELINE_TEST_LANGUAGES ?? 'ko').split(','),
-  profileDir: profile,
+  profileDir: launch.profile,
   // All E2E profiles use an independent change queue; never invoke real OS notifications.
   changeSender: async(message,onClick,onFailure) => {
     const g=globalThis as any;
@@ -72,7 +59,7 @@ void bootstrap({
     },
   } : {}),
   chooseClose: async canHide => {
-    writeFileSync(join(profile,'close-choice.txt'),'requested')
+    writeFileSync(join(launch.profile,'close-choice.txt'),'requested')
     return fault === 'tray-failure-cancel' ? 'cancel' : canHide ? 'hide' : 'quit'
   },
   ...(fault?.startsWith('reminder-') ? {
@@ -85,19 +72,18 @@ void bootstrap({
   } : {}),
   ...((fault?.startsWith("tray-failure") || fault === "autostart-tray-failure") ? {
     createTray: () => { throw Error("Injected tray creation failure") },
-    notifyTrayFailure: () => writeFileSync(join(profile,"tray-error.txt"),"reported"),
+    notifyTrayFailure: () => writeFileSync(join(launch.profile,"tray-error.txt"),"reported"),
   } : {}),
-  rendererUrl: (fault === "missing-renderer" || fault === "autostart-renderer-failure") ? pathToFileURL(join(profile, "missing.html")).href : undefined,
   notifyBlocked(storage) {
     if (fault === "startup" && storage.state === "blocked")
       writeFileSync(
-        join(dirname(profile), "startup-error.json"),
+        join(dirname(launch.profile), "startup-error.json"),
         JSON.stringify(storage.error),
       );
   },
   confirmClose: async () => {
     if (fault === "close-denied") {
-      writeFileSync(join(profile, "close-confirmed.txt"), "requested");
+      writeFileSync(join(launch.profile, "close-confirmed.txt"), "requested");
       return false;
     }
     return true;
@@ -140,7 +126,7 @@ void bootstrap({
     (globalThis as any).testStorage = result.storage;
     if(fault==='updates'){
       (globalThis as any).sendBootstrapUpdate=()=>sendBootstrapUpdate?.();
-      exposeUpdateFixture(result.window,profile,()=>{if(result.storage.state==='ready'&&result.storage.db.open)result.storage.db.close()},async()=>{
+      exposeUpdateFixture(result.window,launch.profile,()=>{if(result.storage.state==='ready'&&result.storage.db.open)result.storage.db.close()},async()=>{
         bootstrapUpdatesAttached=false;
         await (await bootstrapUpdates)?.dispose();
       });
@@ -214,8 +200,4 @@ void bootstrap({
         return original(input);
       };
     }
-  })
-  .catch((error) => {
-    console.error(error);
-    app.exit(1);
   });

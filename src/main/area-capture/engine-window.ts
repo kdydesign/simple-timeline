@@ -3,7 +3,7 @@ import type { Display, IpcMainInvokeEvent } from 'electron'
 import type { CaptureRect, CaptureRegion, CaptureView } from '../../shared/capture-engine'
 
 import { tr } from '../../shared/locale'
-import { validRect } from './engine-geometry'
+import { recordingControlSize, validRect } from './engine-geometry'
 
 export interface EngineOptions { rendererUrl: string; preload: string; locale: () => string }
 const partition = 'workrail-area-capture'
@@ -18,20 +18,21 @@ export function makeWindow(options: EngineOptions, config: CaptureView | (() => 
   const view = typeof config === 'function' ? deferredView : config.view
   const worker = view === 'worker'
   const win = new BrowserWindow({
-    ...(bounds ?? {width:2, height:2}), frame:false, show:false,
+    ...(bounds ?? (view === 'control' ? recordingControlSize : {width:2, height:2})), frame:false, show:false,
+    ...(!worker ? {thickFrame:false} : {}),
     transparent:view === 'select', backgroundColor:view === 'select' ? '#00000000' : '#17252b',
     skipTaskbar:true, resizable:false, movable:false, minimizable:false, maximizable:false,
     acceptFirstMouse:true, closable:view !== 'control',
     hasShadow:false, alwaysOnTop:!worker, focusable:!worker, enableLargerThanScreen:true,
     ...(process.platform === 'darwin' && !worker ? {type:'panel' as const} : {}),
     webPreferences:{partition, preload:options.preload, sandbox:true, contextIsolation:true,
-      nodeIntegration:false, webviewTag:false, backgroundThrottling:!worker, autoplayPolicy:'no-user-gesture-required'},
+      nodeIntegration:false, webviewTag:false, backgroundThrottling:view === 'control', autoplayPolicy:'no-user-gesture-required'},
   })
   win.setMenu(null)
   if (!worker) {
     win.setAlwaysOnTop(true, 'screen-saver')
     win.setVisibleOnAllWorkspaces(true, {visibleOnFullScreen:true, skipTransformProcessType:true})
-    win.setContentProtection(true)
+    if (view === 'select') win.setContentProtection(true)
   }
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
@@ -123,23 +124,18 @@ export function authorizeWorker(win: BrowserWindow, options: EngineOptions, regi
 }
 
 // Native strips do not allocate renderers or intercept clicks on the underlying application.
-export const useShapedOutline = process.platform === 'win32'
-export function outlineWindow(bounds: CaptureRect, shape?: CaptureRect[]) {
+export function outlineWindow(bounds: CaptureRect) {
   const color = '#ff5364'
-  const win = new BaseWindow({...bounds, frame:false, show:false, hasShadow:false, roundedCorners:false,
+  const win = new BaseWindow({...bounds, frame:false, thickFrame:false, show:false, hasShadow:false, roundedCorners:false,
     backgroundColor:color, focusable:false, resizable:false, movable:false, skipTaskbar:true,
     minimizable:false, maximizable:false, fullscreenable:false, enableLargerThanScreen:true,
     ...(process.platform === 'darwin' ? {type:'panel' as const} : {})})
   try {
-    if (shape) win.setShape(shape)
     win.contentView.setBackgroundColor(color)
     win.setMenu(null)
     win.setIgnoreMouseEvents(true)
     win.setAlwaysOnTop(true, 'screen-saver')
     win.setVisibleOnAllWorkspaces(true, {visibleOnFullScreen:true, skipTransformProcessType:true})
-    // Only the shaped edge pixels exist on screen. Excluding the entire
-    // bounding window could black out its transparent center on capture backends.
-    if (!shape) win.setContentProtection(true)
     return win
   } catch (error) {
     win.destroy()
@@ -149,12 +145,11 @@ export function outlineWindow(bounds: CaptureRect, shape?: CaptureRect[]) {
 
 export function showAtBounds(win: BaseWindow, bounds: CaptureRect, onDisplaced: () => void, safeBounds: (actual: CaptureRect) => boolean) {
   // Some compositors impose a minimum size or move a panel clear of the menu bar.
-  const positioned = () => {
-    const actual = win.getBounds()
-    return safeBounds(actual)
-  }
+  const positioned = () => safeBounds(win.getBounds())
   const guard = () => {
     if (!win.isDestroyed() && !positioned()) {
+      win.off('move', guard)
+      win.off('resize', guard)
       win.hide()
       onDisplaced()
     }

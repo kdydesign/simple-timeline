@@ -34,6 +34,7 @@ let renderedRevision = 0
 
 function showSelector(config: Extract<CaptureView, { view: 'select' }>, strings: typeof viewLabels.en) {
   selectorInput?.abort()
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   selectorInput = new AbortController()
   selection.replaceChildren()
   selection.hidden = true
@@ -64,7 +65,7 @@ function showSelector(config: Extract<CaptureView, { view: 'select' }>, strings:
       cancel.hidden = true
       selection.classList.remove('adjustable')
     }
-    void bridge.choose(rect)
+    void bridge.choose(rect, config.revision)
   }
   const updateSelection = (rect?: CaptureRect) => {
     selected = rect

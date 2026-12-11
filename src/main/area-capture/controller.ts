@@ -45,8 +45,8 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
     if (!disposed && !window.isDestroyed() && !window.webContents.isDestroyed() && window.webContents.getURL() === url)
       window.webContents.send(captureChanged, snapshot())
   }
-  function prepare() {
-    if (!disposed && !blocked() && session.read().phase === 'idle') engine.prepare()
+  function prepare(action?: CaptureAction) {
+    if (!disposed && !blocked() && session.read().phase === 'idle') engine.prepare(action)
   }
   function stateChanged() {
     if (session.read().phase === 'idle') {
@@ -86,12 +86,13 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
         frame !== window.webContents.mainFrame || frame.url !== url) throw new Error('Forbidden')
     if (command === 'read' && !args.length) return snapshot()
     if (blocked()) throw new Error('Capture unavailable')
-    if (command === 'prepare' && !args.length) {
-      prepare()
+    const action = args[0]
+    const validAction = args.length === 1 && (action === 'record' || action === 'screenshot')
+    if (command === 'prepare' && (!args.length || validAction)) {
+      prepare(validAction ? action : undefined)
       return
     }
-    if (command === 'dispatch' && args.length === 1 && (args[0] === 'record' || args[0] === 'screenshot'))
-      return dispatch(args[0])
+    if (command === 'dispatch' && validAction) return dispatch(action)
     if (command === 'update' && validSettingsPatch(args[0]) &&
         (args.length === 1 || (args.length === 2 && typeof args[1] === 'boolean'))) {
       const current = store.read()

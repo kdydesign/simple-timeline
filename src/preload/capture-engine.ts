@@ -10,7 +10,7 @@ const bridge: CaptureEngineBridge = {
     return () => { ipcRenderer.removeListener('capture:selector-changed', listener) }
   },
   config: () => ipcRenderer.invoke('capture:config'),
-  choose: rect => ipcRenderer.invoke('capture:choose', rect),
+  choose: (rect, revision) => ipcRenderer.invoke('capture:choose', {rect, revision}),
   onStarted(callback) {
     const listener = (_event: Electron.IpcRendererEvent, startedAt: number) => callback(startedAt)
     ipcRenderer.on('capture:started', listener)

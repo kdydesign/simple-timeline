@@ -47,7 +47,7 @@ it('keeps the recording area editable after release, ignores unrelated pointers 
   expect(selection.style.width).toBe('120px')
   fireEvent.keyDown(east, { key: 'ArrowRight' })
   fireEvent.keyDown(east, { key: 'Enter' })
-  expect(bridge.choose.mock.calls).toEqual([[{ x: 100, y: 80, width: 121, height: 100 }]])
+  expect(bridge.choose.mock.calls).toEqual([[{ x: 100, y: 80, width: 121, height: 100 }, 1]])
   expect(screen.getByText('녹화 준비 중')).toBeVisible()
   expect(selection).toBeVisible()
 })
@@ -59,10 +59,10 @@ it('submits a screenshot on release and reuses a previous screenshot area immedi
   fireEvent.pointerDown(document.body, point(90, 60))
   fireEvent.pointerUp(document.body, point(-4, -16))
   const rect = { x: 0, y: 0, width: 90, height: 60 }
-  expect(bridge.choose.mock.calls).toEqual([[rect]])
+  expect(bridge.choose.mock.calls).toEqual([[rect, 1]])
   const reuse = await openView({ ...config, previous: rect })
   fireEvent.click(screen.getByRole('button', { name: '이전 영역' }))
-  expect(reuse.choose.mock.calls).toEqual([[rect]])
+  expect(reuse.choose.mock.calls).toEqual([[rect, 1]])
 })
 
 it('replaces the prepared recording handlers and ignores a late older configuration', async () => {
@@ -75,7 +75,7 @@ it('replaces the prepared recording handlers and ignores a late older configurat
   expect(document.documentElement.lang).toBe('en')
   fireEvent.click(document.querySelector('#reuse')!)
   fireEvent.keyDown(window, {key:'Escape'})
-  expect(bridge.choose.mock.calls).toEqual([[rect]])
+  expect(bridge.choose.mock.calls).toEqual([[rect, 2]])
   expect(bridge.ready.mock.calls).toEqual([[1], [2]])
 })
 

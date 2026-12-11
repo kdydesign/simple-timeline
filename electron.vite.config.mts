@@ -25,7 +25,8 @@ export default defineConfig({
         input: {index:resolve('src/main/index.ts'),'node-maintenance':resolve('src/main/node-maintenance/main.ts')},
         // Share the pinned updater's redaction registry rather than bundling a second copy.
         external: ['builder-util-runtime/out/httpExecutor'],
-        output: { entryFileNames: '[name].cjs', format: 'cjs' },
+        // Desktop modules resolve installed assets relative to the main directory.
+        output: { entryFileNames: '[name].cjs', chunkFileNames: '[name]-[hash].js', format: 'cjs' },
       },
     },
   },

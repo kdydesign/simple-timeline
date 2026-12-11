@@ -31,7 +31,7 @@ export interface CaptureEngineBridge {
   ready(revision: number): Promise<void>
   onSelectorChange(callback: (config: SelectorView) => void): () => void
   config(): Promise<CaptureView | undefined>
-  choose(rect: CaptureRect | null): Promise<void>
+  choose(rect: CaptureRect | null, revision: number): Promise<void>
   onStarted(callback: (startedAt: number) => void): () => void
   stop(): Promise<void>
   chunk(bytes: Uint8Array): Promise<void>

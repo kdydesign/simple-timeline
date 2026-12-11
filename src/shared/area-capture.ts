@@ -27,7 +27,7 @@ export interface CaptureSnapshot extends CaptureState {
   shortcutErrors: Partial<Record<CaptureAction, ShortcutError>>
 }
 export interface AreaCaptureApi {
-  prepare(): Promise<void>
+  prepare(action?: CaptureAction): Promise<void>
   read(): Promise<CaptureSnapshot>
   dispatch(action: CaptureAction): Promise<CaptureSnapshot>
   update(patch: CaptureSettingsPatch, useChosenFolder?: boolean): Promise<CaptureSnapshot>

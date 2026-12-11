@@ -2,8 +2,12 @@
   "2.2.1": {
     "summary": "Faster area selection and recording startup",
     "menus": {
+      "settings": [
+        "A thin progress bar appears below the menu when a tool takes time to open."
+      ],
       "home": [
-        "The area selector opens sooner from Home or a shortcut. The outline stays visible while recording is being prepared, and the timer starts when recording begins."
+        "The area selector opens sooner from Home or a shortcut. The outline stays visible while recording is being prepared, and the timer starts when recording begins.",
+        "Recording and screenshots reuse the area selector. The Windows recording outline keeps the selected content visible."
       ]
     }
   },

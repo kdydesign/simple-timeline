@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recordingControls, recordingOutline, recordingOutlineWindows, translateRect } from '../../src/main/area-capture/engine-geometry'
+import { recordingControls, recordingOutline, translateRect } from '../../src/main/area-capture/engine-geometry'
 
 import { capturePointer } from '../../src/shared/capture-engine'
 
@@ -39,23 +39,6 @@ describe('live recording indicators', () => {
       {x:-1180,y:234,width:120,height:3}, {x:-1180,y:323,width:120,height:3},
       {x:-1186,y:240,width:3,height:80}, {x:-1057,y:240,width:3,height:80},
     ])
-  })
-  it('uses one normally sized Windows window with only the visible edge pixels in its shape', () => {
-    for (const rect of [
-      {x:100, y:200, width:120, height:80},
-      {x:0, y:0, width:2, height:2},
-      {x:0, y:0, width:1280, height:200},
-      {x:1275, y:795, width:5, height:5},
-    ]) {
-      const [frame] = recordingOutlineWindows(region(rect), true)
-      expect(frame.bounds.width).toBeGreaterThanOrEqual(160)
-      expect(frame.bounds.height).toBeGreaterThanOrEqual(96)
-      expect(frame.shape!.map(edge => ({...edge, x:edge.x + frame.bounds.x, y:edge.y + frame.bounds.y})))
-        .toEqual(recordingOutline(region(rect)))
-      expect(frame.bounds.x + frame.bounds.width).toBeLessThanOrEqual(0)
-      expect(frame.bounds.y + frame.bounds.height).toBeLessThanOrEqual(840)
-    }
-    expect(recordingOutlineWindows(region({x:0,y:0,width:1280,height:800}), true)).toEqual([])
   })
   it('retains only edges with room on screen', () => {
     expect(recordingOutline(region({x:0,y:0,width:1280,height:200}))).toEqual([{x:-1280,y:243,width:1280,height:3}])

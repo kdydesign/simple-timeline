@@ -1,6 +1,4 @@
-import 'reflect-metadata'
 import { createHash, webcrypto, X509Certificate } from 'node:crypto'
-import { BasicConstraintsExtension, ExtendedKeyUsage, ExtendedKeyUsageExtension, KeyUsageFlags, KeyUsagesExtension, SubjectAlternativeNameExtension, X509CertificateGenerator } from '@peculiar/x509'
 import { validateSharingIdentity } from '../../domain/sharing'
 
 export interface HostIdentity {
@@ -18,6 +16,8 @@ export function hostServerName(hostId: string): string {
 }
 /** Generate once per profile; callers persist both PEM secrets using protected storage. */
 export async function createHostIdentity(hostId: string): Promise<HostIdentity> {
+  await import('reflect-metadata')
+  const { BasicConstraintsExtension, ExtendedKeyUsage, ExtendedKeyUsageExtension, KeyUsageFlags, KeyUsagesExtension, SubjectAlternativeNameExtension, X509CertificateGenerator } = await import('@peculiar/x509')
   const serverName = hostServerName(hostId)
   const crypto = webcrypto as unknown as Crypto
   const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])

@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest'
-import {parseCaptureLaunch,captureTasks} from '../../src/main/area-capture/launch'
+import {parseCaptureLaunch} from '../../src/main/area-capture/launch'
+import {captureTasks} from '../../src/main/area-capture/tasks'
 import {setLocale} from '../../src/shared/locale'
 
 it('accepts only one known capture switch, independent of Electron argument order', () => {

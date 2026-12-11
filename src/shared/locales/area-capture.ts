@@ -39,6 +39,7 @@ export default {
   '클립보드에 이미지를 복사하지 못했습니다.': ['Could not copy the image to the clipboard.', '画像をクリップボードにコピーできませんでした。', '无法将图像复制到剪贴板。'],
   '캡처된 이미지가 비어 있습니다.': ['The captured image is empty.', 'キャプチャした画像が空です。', '捕获的图像为空。'],
   '저장 폴더에서 파일을 안전하게 확정할 수 없습니다. 다른 폴더를 선택하세요.': ['Could not finalize the file safely in this folder. Choose another folder.', 'このフォルダーではファイルの保存を安全に完了できません。別のフォルダーを選んでください。', '无法在此文件夹中安全地完成保存，请选择其他文件夹。'],
+  '영역 선택 창을 열 수 없습니다. 다시 시도하세요.': ['The area selector could not open. Try again.', '範囲選択画面を開けませんでした。もう一度お試しください。', '无法打开区域选择窗口。请重试。'],
   '선택한 화면이 변경되었습니다. 영역을 다시 선택하세요.': ['The selected display changed. Select the area again.', '選択したディスプレイが変更されました。範囲を選び直してください。', '所选显示器已更改，请重新选择区域。'],
   '화면 기록 권한이 필요합니다. 시스템 설정의 개인정보 보호 및 보안에서 WorkRail의 화면 기록을 허용하고 앱을 다시 여세요.': ['Screen Recording permission is required. Allow WorkRail to record the screen in System Settings under Privacy & Security, then reopen the app.', '画面収録の権限が必要です。システム設定の「プライバシーとセキュリティ」で WorkRail の画面収録を許可し、アプリを開き直してください。', '需要录屏权限。请在系统设置的“隐私与安全性”中允许 WorkRail 录制屏幕，然后重新打开应用。'],
   '화면을 캡처할 수 없습니다. 화면 공유 권한과 선택한 모니터를 확인하세요.': ['Screen capture failed. Check screen sharing permission and the selected display.', '画面をキャプチャできません。画面共有の権限と選択したディスプレイを確認してください。', '无法捕获屏幕，请检查屏幕共享权限和所选显示器。'],
