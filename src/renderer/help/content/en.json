@@ -105,6 +105,32 @@
       }
     ]
   },
+  "home-area-capture": {
+    "title": "Record an area or take a screenshot",
+    "intro": "Use Area capture on Home to capture part of one display. If you hid the widget, add it again under Edit widgets.",
+    "steps": [
+      {
+        "title": "Record a demo",
+        "text": "Choose Record area and drag across the part of the screen you want to record. Before starting, you can redraw the area or press Esc to cancel. On the same display, choose Previous area to select the last area again. Check its boundaries, choose Start recording, and return to your work. Recording continues if you hide WorkRail in the tray. If a full-screen selection leaves no room for the Stop control, stop and save using the WorkRail tray menu or the default shortcut Ctrl+Shift+G."
+      },
+      {
+        "title": "Take a screenshot",
+        "text": "Choose Screenshot or press Ctrl+Shift+S. Drag across the area and release to capture it as a PNG. Choose Previous area to take a screenshot of the last selection immediately. By default, the image is copied to the clipboard, ready to paste into a document or message. To keep a file, choose file output or both options in Capture settings before taking the screenshot."
+      },
+      {
+        "title": "Choose a format and folder",
+        "text": "Use the gear to choose H.264 MP4 (the default) or looping GIF, select a quality preset and decide whether to include the pointer. Files go to Screenshots in your Pictures folder by default. The folder button beside the widget title opens the current save location. For GIFs, wait for conversion to finish before opening the file."
+      },
+      {
+        "title": "Capture while using another app",
+        "text": "The global shortcuts work while WorkRail is running. On Windows, you can also right-click the WorkRail taskbar icon to record an area or take a screenshot. If a shortcut is already in use, enter a different combination in Capture settings and choose Save. Press Esc to cancel a shortcut edit."
+      }
+    ],
+    "image": {
+      "alt": "Red Record area and blue Screenshot buttons, with folder and settings controls beside the widget title.",
+      "caption": "The folder button opens the current save location. The gear opens Capture settings."
+    }
+  },
   "device-favorites": {
     "title": "Favorite devices on Home",
     "intro": "Home shows the first five starred devices in DeviceRail list order.",

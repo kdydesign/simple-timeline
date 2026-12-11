@@ -21,6 +21,10 @@ win:
   extraResources:
     - from: resources/icon.ico
       to: ${env.ST_SHELL_ICON_NAME}
+    - from: resources/windows/capture-record.ico
+      to: capture-record.ico
+    - from: resources/windows/capture-screenshot.ico
+      to: capture-screenshot.ico
     - from: resources/windows/login-startup.ps1
       to: windows/login-startup.ps1
   icon: resources/icon.ico

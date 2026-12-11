@@ -55,6 +55,9 @@ function verifyApp(appPath) {
   assert.equal(metadata.sourceSha, sourceSha)
   assert.equal(metadata.version, version)
   assert.equal(metadata.main, 'out/main/index.cjs')
+  for (const entry of ['out/preload/capture-engine.cjs', 'out/renderer/area-capture.html']) {
+    assert.ok(asar.statFile(archive, entry).size > 0, `Missing capture entry: ${entry}`)
+  }
   const sqlite = join(archive + '.unpacked', 'node_modules/better-sqlite3')
   const binding = ['prebuilds/darwin-arm64.node', 'build/Debug/better_sqlite3.node', 'build/Release/better_sqlite3.node']
     .map(name => join(sqlite, name)).find(path => existsSync(path))

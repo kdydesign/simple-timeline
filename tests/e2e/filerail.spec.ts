@@ -465,14 +465,18 @@ test('uploads operating-system files from the Home widget and confirms remote de
     expect(await list.evaluate(el => el.scrollHeight > el.clientHeight && el.clientHeight >= 50)).toBe(true)
     const status = await bounds(page.getByRole('region', {name:'PlanRail 상태'}))
     const node = await bounds(page.getByRole('region', {name:'Node 작업'}))
+    const capture = await bounds(page.getByRole('region', {name:'영역 캡처'}))
+    const post = await bounds(page.getByRole('region', {name:'PostRail 즐겨찾기'}))
     const box = await bounds(widget)
     await info.attach('compact-home-panels', {
       body:JSON.stringify({viewport:page.viewportSize(), planRail:status, fileRail:box}),
       contentType:'application/json',
     })
     expect(Math.abs(status.height - box.height)).toBeLessThanOrEqual(1)
-    expect(Math.abs(status.x - box.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(node.x + node.width - box.x - box.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(status.x - capture.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(status.width - capture.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(node.x - box.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(post.x + post.width - box.x - box.width)).toBeLessThanOrEqual(1)
     expect(box.y).toBeGreaterThanOrEqual(status.y + status.height)
     await page.screenshot({path:info.outputPath('home-filerail.png')})
 

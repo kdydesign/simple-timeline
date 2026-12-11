@@ -4,7 +4,7 @@ import {Menu,Tray,nativeImage} from 'electron'
 import type {createLoginStartup,LoginStartupState} from './login-startup'
 import type {SharingState} from '../shared/sharing'
 export interface TrayNotifications {read:()=>boolean;set:(muted:boolean)=>boolean;error?:(error:unknown)=>void}
-interface Actions {show:()=>void;quit:()=>void;about?:()=>void;settings?:()=>void;startup?:ReturnType<typeof createLoginStartup>;startupState?:LoginStartupState;startupError?:(error:unknown)=>void;state?:SharingState;notifications?:TrayNotifications;muted?:boolean;sequence:number;queue:Promise<unknown>;reading?:Promise<void>;writing:boolean}
+interface Actions {stopRecording?:()=>void;show:()=>void;quit:()=>void;about?:()=>void;settings?:()=>void;startup?:ReturnType<typeof createLoginStartup>;startupState?:LoginStartupState;startupError?:(error:unknown)=>void;state?:SharingState;notifications?:TrayNotifications;muted?:boolean;sequence:number;queue:Promise<unknown>;reading?:Promise<void>;writing:boolean}
 const actions=new WeakMap<Tray,Actions>()
 const rendered=new WeakMap<Tray,string>()
 const menus=new WeakMap<Tray,ReturnType<typeof Menu.buildFromTemplate>>()
@@ -27,15 +27,23 @@ function statusIcon(color:'green'|'red'|'gray') {
  for(let y=0;y<16;y++)for(let x=0;x<16;x++)if((x-7.5)**2+(y-7.5)**2<=36){const i=(y*16+x)*4;bitmap[i]=rgb[0];bitmap[i+1]=rgb[1];bitmap[i+2]=rgb[2];bitmap[i+3]=255}
  return nativeImage.createFromBitmap(bitmap,{width:16,height:16,scaleFactor:1})
 }
+export function updateRecordingTray(tray: Tray, stop: (() => void) | undefined) {
+ const callback = actions.get(tray)
+ if (!callback || callback.stopRecording === stop || tray.isDestroyed?.()) return
+ callback.stopRecording = stop
+ if (process.platform === 'darwin') tray.setTitle(stop ? '●' : '')
+ updateSharingTray(tray, callback.state)
+}
 export function updateSharingTray(tray:Tray,state?:SharingState) {
  const callback=actions.get(tray);if(!callback)return;
  callback.state=state
- const key=JSON.stringify([getLocale(),state?.role,state?.status,state?.message,state?.hostingEnabled,callback.startupState,callback.muted,callback.writing]);if(rendered.get(tray)===key)return
+ const key=JSON.stringify([getLocale(),state?.role,state?.status,state?.message,state?.hostingEnabled,callback.startupState,callback.muted,callback.writing,!!callback.stopRecording]);if(rendered.get(tray)===key)return
  const normal=state?.role==='member'?state.status==='connected':state?.role==='host'&&state.hostingEnabled&&state.status==='connected';
  const label=state?.role==='host'?tr('호스트 · {0}',tr(sharingDescription(state))):state?.role==='member'?tr(sharingDescription(state)):tr('공유 미설정');
  rendered.set(tray,key)
- tray.setToolTip(`WorkRail · ${label}`)
+ tray.setToolTip(`WorkRail · ${callback.stopRecording ? tr('녹화 중') : label}`)
  const menu=Menu.buildFromTemplate([
+  ...(callback.stopRecording ? [{label:tr('녹화 종료'),icon:statusIcon('red'),click:()=>callback.stopRecording?.()},{type:'separator' as const}] : []),
   {label:tr('연결 상태'),icon:statusIcon(state?.role==='personal'||!state?'gray':normal?'green':'red'),enabled:false},
   {type:'separator'}, {label:tr('앱 정보'),click:callback.about},
   ...(callback.startup?[{label:callback.startupState?(process.platform==='darwin'?tr('로그인 시 자동 실행'):tr('Windows 시작 시 자동 실행')):tr('자동 실행 상태 확인 불가'),type:callback.startupState?'checkbox' as const:'normal' as const,checked:callback.startupState?.enabled??false,enabled:!callback.writing&&(callback.startupState?.supported??false),click:async(item:{checked:boolean})=>{

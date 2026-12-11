@@ -1,0 +1,66 @@
+.home-tile[data-kind="capture"]:not([data-height]) { align-self: start; }
+.capture-widget {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 145px;
+  padding: 12px 15px;
+  overflow: auto;
+}
+.capture-widget .workrail-widget-heading { gap: 3px 8px; margin: 0; align-items: center; }
+.capture-widget h3 { min-width: 0; overflow-wrap: anywhere; }
+.capture-tools { display: flex; align-items: center; margin-inline-start: auto; }
+.capture-tools button { display: grid; place-items: center; min-width: 26px; min-height: 26px; padding: 3px; }
+.capture-meta, .capture-result { font-size: 12px; line-height: 1.35; }
+.capture-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; color: var(--muted); }
+.capture-meta b {
+  padding: 1px 5px; border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  border-radius: 4px; color: var(--accent); font-family: monospace;
+}
+.capture-result { overflow-wrap: anywhere; }
+.capture-result[role="alert"] { color: var(--danger); }
+.capture-result time { font-variant-numeric: tabular-nums; }
+.capture-actions { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.capture-actions button {
+  display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; min-height: 54px;
+  padding: 5px; border: 1px solid #506c80; border-radius: 7px;
+  background: #304c61; color: #f4f9ff; font-family: inherit; font-size: 15px; font-weight: 600;
+  line-height: 1.15; overflow-wrap: anywhere;
+}
+.capture-actions .capture-record { border-color: #a26368; background: #593337; color: #fff3f3; }
+.capture-actions .capture-record svg { color: #ff817c; }
+.capture-actions svg { width: 25px; height: 25px; flex: none; }
+.capture-actions button:enabled:hover { filter: brightness(1.16); }
+.capture-actions button:disabled { opacity: .65; }
+.capture-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@container (max-width: 295px) {
+  .capture-actions button { flex-direction: column; gap: 3px; min-height: 64px; font-size: 13px; }
+  .capture-tools button { min-width: 23px; }
+}
+.workrail-dialog.capture-preferences {
+  display: flex; flex-direction: column; padding: 0; width: min(536px, calc(100vw - 24px)); overflow: hidden;
+}
+.capture-preferences fieldset { min-width: 0; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.capture-preferences fieldset:last-child { margin-bottom: 0; }
+.capture-preferences legend { font-size: 13px; font-weight: 650; padding: 0 4px; }
+.capture-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; font-size: 13px; }
+.capture-pref-row .workrail-control { display: inline-flex; flex: none; align-items: center; gap: 5px; }
+.capture-pref-row .capture-folder { min-width: 0; margin-inline-start: auto; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+.capture-pref-row > span:first-child { flex: none; }
+.capture-choices { display: flex; flex-wrap: wrap; gap: 3px; }
+.capture-choices label {
+  position: relative; display: inline-grid; place-items: center; padding: 4px 12px;
+  border: 1px solid var(--control-border); border-radius: 4px; cursor: pointer;
+}
+.capture-choices label:has(:checked) { background: var(--selected-control); border-color: var(--accent); }
+.capture-choices label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.capture-choices input[type="radio"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: inherit;
+}
+.capture-pref-row .capture-shortcut { width: min(53%, 178px); font-family: monospace; text-align: center; cursor: pointer; }
+.capture-pref-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.capture-preferences .capture-pref-row + .capture-pref-row { border-top: 1px solid var(--border); }
+@media (max-width: 450px) {
+  .capture-pref-row { flex-wrap: wrap; }
+}

@@ -1,6 +1,6 @@
 export const widgetTitles = {
   today:'오늘의 일정', environment:'내 개발 환경', sharing:'PlanRail 상태', node:'Node 작업',
-  post:'PostRail 즐겨찾기', device:'DeviceRail 즐겨찾기', file:'FileRail 서버',
+  post:'PostRail 즐겨찾기', device:'DeviceRail 즐겨찾기', capture:'영역 캡처', file:'FileRail 서버',
 } as const
 
 export type WidgetId = keyof typeof widgetTitles
@@ -29,6 +29,8 @@ export function readLayout(): HomeLayout {
   try {
     const saved = JSON.parse(localStorage.getItem(layoutKey) ?? 'null')
     const order = ids(saved?.order)
+    const fileIndex = order.indexOf('file')
+    if (fileIndex !== -1 && !order.includes('capture')) order.splice(fileIndex, 0, 'capture')
     const sizes:HomeLayout['sizes'] = {}
     for (const id of widgetOrder) {
       const size = saved?.sizes?.[id]

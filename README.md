@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.2.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -27,7 +27,7 @@ Check today’s deadlines, open a terminal on a test server, send a saved API re
 
 | Menu | What you can do |
 | --- | --- |
-| **Home** | Choose **Edit widgets** beside the date to keep your schedules, requests and servers in view. Drag a title to move a widget or its lower-right corner to resize it. |
+| **Home** | Use **Area capture** to record a demo or take a screenshot. Choose **Edit widgets** beside the date to keep your schedules, requests and servers in view. Drag a title to move a widget or its lower-right corner to resize it. |
 | **PlanRail** | Plan design, development and QA on a Gantt chart or calendar. Share selected projects with approved teammates. |
 | **NodeRail** | Manage Node.js with nvm-windows, nodenv in WSL2, or nvm and nodenv on Apple Silicon. |
 | **TermRail** | Drag an open SSH tab to the edge of another terminal to view both sessions side by side. Save the layout to reopen that group of servers. |

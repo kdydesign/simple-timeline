@@ -28,6 +28,21 @@ describe.each(['ko','en','ja','zh-CN'] as AppLocale[])('offline content in %s',l
       expect(repeat.steps[2].table!.rows.map(row=>row[1])).toEqual(['QA_10','QA_11','QA_12'])
     }
   })
+  it('finds the area capture instructions by shortcut and connects them to Home',()=>{
+    for(const mac of [false,true]){
+      const articles=localizedHelpArticles(locale,mac)
+      const home=articles.find(article=>article.id==='workrail-home')!
+      expect(home.related).toContain('home-area-capture')
+      const capture=articles.find(article=>article.id==='home-area-capture')!
+      expect(capture.image?.file).toBe('home-area-capture.png')
+      expect(capture.image?.alt).toBeTruthy()
+      expect(capture.image?.caption).toBeTruthy()
+      for(const term of ['Ctrl+Shift+G','Ctrl+Shift+S','PNG','GIF','MP4']){
+        const hits=searchHelp(term,articles).map(result=>result.article.id)
+        expect(hits).toContain('home-area-capture')
+      }
+    }
+  })
   it('preserves every historical release and type without falling back to another language',()=>{
     const localized=releaseNotes.map(note=>localizedReleaseNote(note,locale))
     expect(validateReleaseNotes(localized,helpSectionIds)).toEqual([])

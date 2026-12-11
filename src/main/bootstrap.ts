@@ -3,6 +3,8 @@ import {updateTarget} from '../shared/updates'
 import {setLocale, tr} from '../shared/locale'
 import {openLocalePreference,readLocalePreference} from './locale-preference'
 import {registerLocaleIpc} from './locale-ipc'
+import {parseCaptureLaunch, captureTasks} from './area-capture/launch'
+import {registerAreaCapture} from './area-capture/controller'
 import {configureTaskbarDetails} from './taskbar-details'
 import {createNotificationStore} from './db/notifications'
 import {createUpdateNotifications} from './notifications/updates'
@@ -66,7 +68,7 @@ import { TermRailStartupFiles } from './termrail/startup-files'
 import { isTrustedSender, resolveRendererUrl } from './ipc-core'
 import { createAbout } from './about'
 import { installCloseGuard, type CloseChoice } from './close'
-import { createTray, updateSharingTray } from './tray'
+import { createTray, updateSharingTray, updateRecordingTray } from './tray'
 import { toPublicError } from './errors'
 import type { Result } from '../shared/types'
 declare const __WORKRAIL_SHELL_ICON_NAME__: string
@@ -98,6 +100,9 @@ export interface BootstrapOptions {
 export async function bootstrap(options: BootstrapOptions = {}) {
   const installRequest = parseInstallExit(process.argv, process.execPath)
   if (installRequest === 'invalid') { app.exit(2); return null }
+  const initialCapture = parseCaptureLaunch(process.argv)
+  let pendingCapture = initialCapture
+  let capture: ReturnType<typeof registerAreaCapture> | undefined
   const autoStart = process.argv.includes('--planrail-autostart')
   const profile = options.profileDir ?? profileDirectory(app.getPath('appData'))
   try {
@@ -121,7 +126,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     app.exit(1)
     return null
   }
-  if (!app.requestSingleInstanceLock({planrailInstallTarget:installRequest === 'valid' ? process.execPath : null,planrailAutoStart:autoStart})) {
+  if (!app.requestSingleInstanceLock({planrailInstallTarget:installRequest === 'valid' ? process.execPath : null,planrailAutoStart:autoStart,workrailCapture:initialCapture ?? null})) {
     app.quit()
     return null
   }
@@ -163,13 +168,20 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   app.on('second-instance', (_event, argv, _cwd, data) => {
     // Chromium reorders switches before positional arguments in second-instance.
     // Transport the already validated separate CLI target through Electron's data.
-    const launchData = data as {planrailInstallTarget?:unknown;planrailAutoStart?:unknown} | undefined
+    const launchData = data as {planrailInstallTarget?:unknown;planrailAutoStart?:unknown;workrailCapture?:unknown} | undefined
     const request = typeof launchData?.planrailInstallTarget === 'string'
       ? parseInstallExit(['--planrail-install-exit','--planrail-install-target',launchData.planrailInstallTarget], process.execPath)
       : parseInstallExit(argv, process.execPath)
     if (request === 'valid') {
       requestInstallExit()
-    } else if (request === 'none' && launchData?.planrailAutoStart !== true && !argv.includes('--planrail-autostart')) showExisting()
+    } else if (request === 'none' && launchData?.planrailAutoStart !== true && !argv.includes('--planrail-autostart')) {
+      const forwarded = launchData?.workrailCapture
+      const action = forwarded === 'record' || forwarded === 'screenshot' ? forwarded : parseCaptureLaunch(argv)
+      if (action && !installPending) {
+        if (capture) capture.dispatch(action)
+        else pendingCapture ??= action
+      } else if (!action) showExisting()
+    }
   })
   function requestInstallExit() {
     if (nodeOperationPreventsExit()) return
@@ -211,10 +223,13 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     rendererUrl,
     () => startup.mark('window-shown'),
     desktopIcon,
-    { hidden: (autoStart || (process.platform === 'darwin' && app.isPackaged && app.getLoginItemSettings().wasOpenedAtLogin)) && storage.state === 'ready' && !pendingShow, mark: startup.mark, observeRequests: w => { stopRequestObservation = observeStartupRequests(w, startup) } },
+    { hidden: (pendingCapture !== undefined || autoStart || (process.platform === 'darwin' && app.isPackaged && app.getLoginItemSettings().wasOpenedAtLogin)) && storage.state === 'ready' && !pendingShow, mark: startup.mark, observeRequests: w => { stopRequestObservation = observeStartupRequests(w, startup) } },
   )
+  function refreshCaptureTasks() {
+    if (process.platform === 'win32' && app.isPackaged) app.setUserTasks(captureTasks(process.execPath,process.resourcesPath))
+  }
   const unregisterLocale = registerLocaleIpc(window, rendererUrl, language, () => installPending || appMutationBarrier.blocked(),
-    () => { nodeMaintenance.updateLocale(); if (tray) updateSharingTray(tray, sharing?.getState()) })
+    () => { refreshCaptureTasks(); nodeMaintenance.updateLocale(); if (tray) updateSharingTray(tray, sharing?.getState()) })
   const fileRailIpc = registerFileRailIpc(window, rendererUrl, profile, () => installPending || appMutationBarrier.blocked())
   const postRailIpc = registerPostRailIpc(window, rendererUrl, profile, () => installPending || appMutationBarrier.blocked())
   const termRailSsh = new TermRailSshService(join(profile, 'termrail-known-hosts.json'))
@@ -242,6 +257,14 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   let help:ReturnType<typeof createHelpWindow>|undefined
   freezeInputs = () => { window.setEnabled(false); window.hide();help?.hideWithMain();releases.hideWithMain() }
   let exiting = false, shutdownComplete = false, finishingShutdown = false
+  let tray: ReturnType<typeof createTray> | undefined
+  const stopRecording = () => capture?.dispatch('record')
+  if (storage.state === 'ready') {
+    capture = registerAreaCapture({window, url:rendererUrl, profile,
+      onState:state => {if (tray) updateRecordingTray(tray,state.phase === 'recording' ? stopRecording : undefined)},
+      blocked:()=>exiting || installPending || appMutationBarrier.blocked()})
+    refreshCaptureTasks()
+  }
   const notificationPolicy=storage.state==='ready'?createNotificationStore(storage.db):undefined
   const localReminderStore=storage.state==='ready'?createReminderStore(storage.db):undefined
   const nativeReminders = createNativeReminderSender(icon)
@@ -255,7 +278,6 @@ export async function bootstrap(options: BootstrapOptions = {}) {
     if (details.isMainFrame && !details.isSameDocument) deviceRailIpc.resetDocument()
   })
   let evaluateReminders = () => {}
-  let tray: ReturnType<typeof createTray> | undefined
   let updates:UpdateService|undefined,updateRoutes:UpdateRoutes|undefined,uiReady=false
   let publisher:ReturnType<typeof createPublisherRuntime>|undefined
   const refreshUpdates=()=>{if(!exiting)void publisher?.refresh().catch(()=>{})}
@@ -424,7 +446,7 @@ export async function bootstrap(options: BootstrapOptions = {}) {
       clearInterval(reminderTimer)
       deviceRailIpc.shutdown()
       updateNotifications?.dispose()
-      shutdown=Promise.all([fileRailIpc.shutdown(),postRailIpc.shutdown(),reminderEngine?.dispose(),sharedReminderEngine?.dispose(),publisher?.dispose(),sharing?.dispose()]).then(()=>{})
+      shutdown=Promise.all([capture?.shutdown(),fileRailIpc.shutdown(),postRailIpc.shutdown(),reminderEngine?.dispose(),sharedReminderEngine?.dispose(),publisher?.dispose(),sharing?.dispose()]).then(()=>{})
     }
     return shutdown
   }
@@ -473,6 +495,8 @@ export async function bootstrap(options: BootstrapOptions = {}) {
   if (process.platform === 'darwin') app.on('activate', () => { if (!exiting) show() })
   showExisting = show
   if (pendingShow) show()
+  if (pendingCapture && !installPending) capture?.dispatch(pendingCapture)
+  pendingCapture = undefined
   app.on('before-quit', event => {
     if (exiting) return
     event.preventDefault()

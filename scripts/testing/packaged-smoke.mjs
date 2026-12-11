@@ -62,6 +62,13 @@ export async function inspectPackage(directory, { sourceSha, version } = {}) {
     throw Error("Production preload missing");
   if (!has.has("out/renderer/index.html"))
     throw Error("Production renderer missing");
+  for (const entry of ["out/preload/capture-engine.cjs", "out/renderer/area-capture.html"])
+    if (!has.has(entry)) throw Error(`Area capture entry missing: ${entry}`);
+  for (const name of ["capture-record.ico", "capture-screenshot.ico"]) {
+    const installed = await readFile(join(root, "resources", name));
+    const expected = await readFile(new URL(`../../resources/windows/${name}`, import.meta.url));
+    if (!installed.equals(expected)) throw Error(`Installed task icon differs: ${name}`);
+  }
   if (
     files.some(
       (p) =>

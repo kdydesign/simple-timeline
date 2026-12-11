@@ -10,6 +10,14 @@
       }
     }
   },
+  "home-area-capture": {
+    "steps": {
+      "3": {
+        "title": "在使用其他应用时拍摄",
+        "text": "WorkRail 运行时可以使用 Control 组合键。如果 macOS 请求权限，请前往系统设置的“隐私与安全性”，允许 WorkRail 录制屏幕，然后重试。如果快捷键已被占用，请在捕获设置中按下另一组键，然后点击“保存”。按 Esc 可取消快捷键编辑。"
+      }
+    }
+  },
   "home-node": {
     "intro": "Home 和 NodeRail 共用此 Mac 上选定的 Node 管理器。Home 最多显示五个已安装版本，当前版本在首位。",
     "steps": {

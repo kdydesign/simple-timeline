@@ -1,7 +1,7 @@
 import {it,expect,vi,beforeEach,afterEach} from 'vitest'
 const mocks=vi.hoisted(()=>({menu:vi.fn(v=>v),bitmap:vi.fn((data)=>({data,setTemplateImage:vi.fn()})),icon:vi.fn(()=>({resize:()=>({toBitmap:()=>Buffer.alloc(44*44*4)})})),tray:class {setToolTip=vi.fn();setContextMenu=vi.fn();on=vi.fn();destroy=vi.fn();popUpContextMenu=vi.fn()}}))
 vi.mock('electron',()=>({Menu:{buildFromTemplate:mocks.menu},Tray:mocks.tray,nativeImage:{createFromBitmap:mocks.bitmap,createFromPath:mocks.icon}}))
-import {createTray,updateSharingTray} from '../../src/main/tray'
+import {createTray,updateSharingTray,updateRecordingTray} from '../../src/main/tray'
 import type {SharingState} from '../../src/shared/sharing'
 const actualPlatform=Object.getOwnPropertyDescriptor(process,'platform')!
 beforeEach(()=>Object.defineProperty(process,'platform',{value:'win32'}))
@@ -62,4 +62,17 @@ it('opens the menu-bar menu on a primary click and uses a macOS template image',
  await (tray.on as any).mock.calls.find((row:any[])=>row[0]==='click')[1]()
  expect(tray.popUpContextMenu).toHaveBeenCalledOnce()
  expect(show).not.toHaveBeenCalled()
+})
+
+it('offers stop from the tray for a full-display recording and restores the normal menu on completion',()=>{
+ const stop=vi.fn(), tray=createTray('icon',vi.fn(),vi.fn())
+ updateRecordingTray(tray,stop)
+ const entry=mocks.menu.mock.calls.at(-1)![0].find((item:{label?:string})=>item.label==='녹화 종료')
+ expect(entry).toBeDefined()
+ entry.click()
+ expect(stop).toHaveBeenCalledOnce()
+ updateRecordingTray(tray,undefined)
+ expect(mocks.menu.mock.calls.at(-1)![0].some((item:{label?:string})=>item.label==='녹화 종료')).toBe(false)
+ entry.click()
+ expect(stop).toHaveBeenCalledOnce()
 })

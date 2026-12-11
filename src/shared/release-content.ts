@@ -13,6 +13,16 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.2.0',
+    summary: 'Home에서 영역 녹화와 스크린샷 촬영',
+    menus: {
+      home: [
+        {type:'Feat',text:'영역 캡처에서 화면 일부를 H.264 MP4나 반복 GIF로 녹화할 수 있습니다. 스크린샷은 PNG로 저장하거나 클립보드에 복사합니다. 기본 배치에서 영역 캡처는 FileRail 서버 왼쪽에 있습니다.'},
+        {type:'Usage',text:'Ctrl+Shift+G로 영역 녹화를 시작하거나 종료하고 Ctrl+Shift+S로 스크린샷을 찍으세요. Windows에서는 작업 표시줄의 WorkRail 아이콘을 우클릭해 두 작업을 열 수 있습니다. 위젯의 톱니바퀴에서 단축키와 저장 폴더를 바꿀 수 있습니다.'},
+      ],
+    },
+  },
+  {
     version: '2.1.0',
     summary: 'Home 위젯 편집, 터미널 탭 합치기, 매크로 출력과 서버 파일 삭제 진행 상황',
     menus: {

@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.2.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -27,7 +27,7 @@
 
 | 菜单 | 用途 |
 | --- | --- |
-| **Home** | 点击日期旁的“编辑小组件”，选择常用的日程、请求和服务器。拖动标题可移动小组件，拖动右下角可调整大小。 |
+| **Home** | 使用**区域捕获**录制操作过程或截取屏幕的一部分。 点击日期旁的“编辑小组件”，选择常用的日程、请求和服务器。拖动标题可移动小组件，拖动右下角可调整大小。 |
 | **PlanRail** | 在甘特图和日历中安排设计、开发及测试，把选定的项目共享给已获批准的成员。 |
 | **NodeRail** | 通过 Windows 上的 nvm-windows、WSL2 中的 nodenv，或 Apple 芯片 Mac 上的 nvm 和 nodenv 管理 Node.js。 |
 | **TermRail** | 将打开的 SSH 标签页拖到另一终端的边缘，即可并排查看两个会话。保存布局后，可再次打开同一组服务器。 |

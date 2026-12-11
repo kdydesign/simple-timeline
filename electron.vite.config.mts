@@ -40,6 +40,7 @@ export default defineConfig({
           'release-notes': resolve('src/preload/release-notes.ts'),
           'node-maintenance': resolve('src/preload/node-maintenance.ts'),
           'run-confirmation': resolve('src/preload/run-confirmation.ts'),
+          'capture-engine': resolve('src/preload/capture-engine.ts'),
         },
         output: {
           entryFileNames: '[name].cjs',
@@ -87,6 +88,7 @@ export default defineConfig({
           help: resolve('src/renderer/help.html'),
           'release-notes': resolve('src/renderer/release-notes.html'),
           'run-confirmation': resolve('src/renderer/run-confirmation.html'),
+          'area-capture': resolve('src/renderer/area-capture.html'),
         },
       },
     },

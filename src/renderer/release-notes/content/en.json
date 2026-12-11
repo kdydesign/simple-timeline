@@ -1,4 +1,13 @@
 {
+  "2.2.0": {
+    "summary": "Area recording and screenshots from Home",
+    "menus": {
+      "home": [
+        "Use Area capture to record part of a display as an H.264 MP4 or looping GIF. Save a PNG screenshot, copy it to the clipboard, or do both. In the default layout, Area capture is to the left of FileRail servers.",
+        "Press Ctrl+Shift+G to start or stop recording and Ctrl+Shift+S to take a screenshot. On Windows, right-click the WorkRail taskbar icon for both actions. Use the gear on the widget to change shortcuts or the save folder."
+      ]
+    }
+  },
   "2.1.0": {
     "summary": "Arrange Home widgets, merge terminal tabs, follow macro output and track server deletions",
     "menus": {

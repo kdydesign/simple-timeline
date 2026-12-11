@@ -387,7 +387,7 @@ test('shows borderless edit controls on the hovered widget and on keyboard focus
   await edit.click()
   const finish = page.getByRole('button', {name:'편집 완료'})
   const tiles = page.locator('.home-tile')
-  await expect(tiles).toHaveCount(7)
+  await expect(tiles).toHaveCount(8)
   for (const tile of await tiles.all()) {
     const header = tile.locator('header').first()
     const title = header.getByRole('heading')

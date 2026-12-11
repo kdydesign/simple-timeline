@@ -24,6 +24,7 @@ function pe(machine = 0x8664) {
 async function fixture(
   t,
   {
+    captureWorker = true,
     staleIcon = false,
     addon = true,
     machine = 0x8664,
@@ -53,6 +54,8 @@ async function fixture(
   );
   if (preload) await writeFile(join(source, "out/preload/index.cjs"), "bridge");
   await writeFile(join(source, "out/renderer/index.html"), "<html></html>");
+  await writeFile(join(source, "out/renderer/area-capture.html"), "<html></html>");
+  if (captureWorker) await writeFile(join(source, "out/preload/capture-engine.cjs"), "bridge");
   if (testEntry) {
     await mkdir(join(source, "tests/e2e"), { recursive: true });
     await writeFile(join(source, "tests/e2e/main.js"), "test");
@@ -85,6 +88,8 @@ async function fixture(
   );
   // ASAR returns the ended stream before its pending writes have finished.
   await finished(archiveStream);
+  for (const name of ["capture-record.ico", "capture-screenshot.ico"])
+    await writeFile(join(unpacked, "resources", name), await readFile(join("resources/windows", name)));
   const ico = await readFile("resources/icon.ico");
   await writeFile(join(unpacked, "resources", shellIconName), ico);
   const exe = join(unpacked, "Planrail.exe");
@@ -174,4 +179,11 @@ test("rejects a selected native binding that is still packed inside ASAR", async
 
 test("rejects one stale frame in the first executable icon group", async (t) => {
   await assert.rejects(() => fixture(t, {staleIcon: true}).then(inspectPackage), /icon frame/i);
+});
+
+test("checks the capture preload and both shell task icons in the packaged app", async t => {
+  await assert.rejects(() => fixture(t, {captureWorker:false}).then(inspectPackage), /capture-engine/);
+  const installed = await fixture(t);
+  await rm(join(installed, "resources/capture-record.ico"));
+  await assert.rejects(() => inspectPackage(installed), /capture-record/);
 });

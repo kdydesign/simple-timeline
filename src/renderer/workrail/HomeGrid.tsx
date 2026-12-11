@@ -1,5 +1,5 @@
 import {Activity, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {CalendarDays, Monitor, Pencil} from 'lucide-react'
+import {CalendarDays, Monitor, Pencil, ScanLine} from 'lucide-react'
 import {HomeWidgetEditContext, type HomeWidgetEdit} from './HomeWidgetHeader'
 import {tr} from '../../shared/locale'
 import {ToolIcon} from './ToolIcon'
@@ -7,15 +7,16 @@ import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '../
 import {defaultLayout, layoutKey, limitHeight, limitWidth, readLayout, widgetOrder, widgetTitles,
   type HomeLayout, type WidgetId, type WidgetSize} from './homeLayout'
 
-const defaultShares:Record<WidgetId, number> = {today:65, environment:35, sharing:20, node:20, post:25, device:35, file:40}
+const defaultShares:Record<WidgetId, number> = {today:65, environment:35, sharing:20, node:20, post:25, device:35, capture:20, file:45}
 const primary = (id:WidgetId) => id === 'today' || id === 'environment'
-const summary = (id:WidgetId) => !primary(id) && id !== 'file'
+const summary = (id:WidgetId) => !primary(id) && id !== 'file' && id !== 'capture'
 const step:Record<string, number> = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-1, ArrowDown:1}
 
 const widgetTools = {sharing:'planrail', node:'node', post:'postrail', device:'devicerail', file:'filerail'} as const
 function WidgetOptionIcon({id}: {id:WidgetId}) {
   if (id === 'today') return <CalendarDays size={15} aria-hidden="true"/>
   if (id === 'environment') return <Monitor size={15} aria-hidden="true"/>
+  if (id === 'capture') return <ScanLine size={15} aria-hidden="true"/>
   return <ToolIcon tool={widgetTools[id]} size={15}/>
 }
 
@@ -39,6 +40,7 @@ export function HomeGrid({date, widgets, onFileEditChange}: {
   const summaryCount = visible.filter(summary).length
   const topCount = visible.filter(primary).length
   const hasStatus = visible.includes('sharing')
+  const hasCapture = visible.includes('capture')
   const hasFile = visible.includes('file')
   const custom = visible.some((id, index) => layout.sizes[id]?.width !== undefined ||
     (index > 0 && widgetOrder.indexOf(id) < widgetOrder.indexOf(visible[index-1]))) || preview?.size.width !== undefined
@@ -104,7 +106,7 @@ export function HomeGrid({date, widgets, onFileEditChange}: {
     '--wide-rows':fileRows(Number(topCount > 0) + Number(summaryCount > 0)),
     '--medium-rows':fileRows(Number(topCount > 0) + Math.ceil(summaryCount / 2)),
     '--small-rows':fileRows(topCount + Math.ceil(summaryCount / 2)),
-    '--narrow-rows':fileRows(topCount + summaryCount),
+    '--narrow-rows':fileRows(topCount + summaryCount + Number(hasCapture)),
   } as CSSProperties
   return <>
     <div className="workrail-page-heading home-grid-heading">
@@ -125,12 +127,12 @@ export function HomeGrid({date, widgets, onFileEditChange}: {
       {saveError && <span role="alert">{tr('위젯 배치를 저장하지 못했습니다.')}</span>}
     </div>
     <div ref={grid} className="workrail-home-grid" style={style} data-custom={custom || undefined} data-editing={editing || undefined}
-      data-top-count={topCount} data-summary-count={summaryCount} data-file={hasFile || undefined} data-status={hasStatus || undefined}>
+      data-capture={hasCapture || undefined} data-top-count={topCount} data-summary-count={summaryCount} data-file={hasFile || undefined} data-status={hasStatus || undefined}>
       {available.map(id => {
         const index = visible.indexOf(id)
         const size = preview?.id === id ? preview.size : layout.sizes[id]
         const title = tr(widgetTitles[id])
-        return <Activity key={id} mode={index < 0 ? 'hidden' : 'visible'}><div className="home-tile" data-widget={id} data-kind={primary(id) ? 'primary' : summary(id) ? 'summary' : 'file'}
+        return <Activity key={id} mode={index < 0 ? 'hidden' : 'visible'}><div className="home-tile" data-widget={id} data-kind={primary(id) ? 'primary' : summary(id) ? 'summary' : id}
           data-width={size?.width !== undefined || undefined} data-height={size?.height !== undefined || undefined} data-drag-over={dragOver === id || undefined}
           style={{'--tile-width':(size?.width ?? defaultShares[id]) / 100, height:size?.height} as CSSProperties}>
           <TileEdit id={id} title={title} editing={editing} previous={visible[index - 1]} next={visible[index + 1]}

@@ -10,6 +10,14 @@
       }
     }
   },
+  "home-area-capture": {
+    "steps": {
+      "3": {
+        "title": "Capture while using another app",
+        "text": "Use the Control shortcuts while WorkRail is running. If macOS requests permission, allow screen recording for WorkRail in System Settings under Privacy & Security and try again. If a shortcut is already in use, enter a different combination in Capture settings and choose Save. Press Esc to cancel a shortcut edit."
+      }
+    }
+  },
   "home-node": {
     "intro": "Home and NodeRail share the selected Node manager on this Mac. Home lists up to five installed versions with the active version first.",
     "steps": {

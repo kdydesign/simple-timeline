@@ -1,3 +1,4 @@
+import {areaCaptureApi} from './area-capture'
 import './filerail'
 import './plan-transfer'
 import './postrail'
@@ -30,6 +31,7 @@ const api = Object.fromEntries(
   ]),
 ) as unknown as TimelineApi
 contextBridge.exposeInMainWorld('simpleTimeline', api)
+contextBridge.exposeInMainWorld('workrailAreaCapture', areaCaptureApi)
 
 contextBridge.exposeInMainWorld('timelineWindow', {
   command: async (...args: Parameters<WindowApi['command']>) => {

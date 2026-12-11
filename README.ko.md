@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.2.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -27,7 +27,7 @@
 
 | 메뉴 | 할 수 있는 일 |
 | --- | --- |
-| **Home** | 날짜 옆 **위젯 편집**에서 자주 보는 일정·요청·서버를 고르세요. 제목을 끌어 위치를 바꾸고 오른쪽 아래 모서리를 끌어 크기를 조절할 수 있습니다. |
+| **Home** | **영역 캡처**에서 시연을 녹화하거나 스크린샷을 찍을 수 있습니다. 날짜 옆 **위젯 편집**에서 자주 보는 일정·요청·서버를 고르세요. 제목을 끌어 위치를 바꾸고 오른쪽 아래 모서리를 끌어 크기를 조절할 수 있습니다. |
 | **PlanRail** | 설계·개발·QA 일정을 간트와 달력으로 보고, 선택한 프로젝트를 승인된 팀원과 공유 |
 | **NodeRail** | Windows의 nvm-windows, WSL2의 nodenv, Apple Silicon의 nvm·nodenv로 Node.js 버전을 관리 |
 | **TermRail** | 열린 SSH 탭을 다른 터미널 가장자리로 끌어 두 세션을 나란히 보세요. 레이아웃을 저장하면 같은 서버 조합을 다시 열 수 있습니다. |

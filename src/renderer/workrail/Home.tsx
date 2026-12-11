@@ -14,6 +14,7 @@ import { NodeOperationOverlay, NodeOperationStatus, NodeTooltip, NodeVersionActi
 import { HomeWidgetHeading, HomeWidgetFooter } from './HomeWidget'
 import { SharingWidget } from './SharingWidget'
 import { PostRailWidget, type HomePostRail, type PostRailResultTarget } from './PostRailWidget'
+import {AreaCaptureWidget} from './AreaCaptureWidget'
 import {HomeGrid} from './HomeGrid'
 import {HomeWidgetHeader, type HomeWidgetEdit} from './HomeWidgetHeader'
 import './home.css'
@@ -146,6 +147,7 @@ export function Home({ fileWidgetRef, onFileEditChange, showPlan = true, showNod
         node:showNode && <HomeNodeWidget node={node} inventory={inventory} working={working} onNode={onNode}/>,
         post:postrail && onPostRail && <PostRailWidget postrail={postrail} onOpen={onPostRail} onResult={onPostRailResult}/>,
         device:deviceWidget,
+        capture:<AreaCaptureWidget/>,
         file:fileWidgetRef && <div ref={fileWidgetRef} className="workrail-home-file-slot"/>,
       }}/>
     </main>

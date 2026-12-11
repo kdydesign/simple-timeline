@@ -8,7 +8,7 @@ export const isHelpSection = (value:unknown):value is HelpSection => helpSection
 export const helpTopicIds = [
  'workrail-start', 'notifications-mute', 'settings', 'personal-holidays', 'window-tray',
  'installation', 'help-reading', 'troubleshoot-notifications',
- 'workrail-home', 'home-today', 'home-node', 'home-requests', 'device-favorites',
+ 'workrail-home', 'home-today', 'home-node', 'home-requests', 'home-area-capture', 'device-favorites',
  'app-overview', 'projects', 'schedules', 'gantt-navigation', 'schedule-drag',
  'calendar', 'calendar-dates', 'personal-reminders', 'saving-errors', 'getting-started',
  'host-start', 'host-participants', 'shared-holidays', 'host-projects', 'host-access',

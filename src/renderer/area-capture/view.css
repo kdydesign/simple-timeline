@@ -1,0 +1,14 @@
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { font: 14px system-ui, sans-serif; color: #fff; user-select: none; }
+body.select { cursor: crosshair; background: rgb(12 20 26 / 18%); }
+#selection { position: absolute; pointer-events: none; border: 2px solid #9ee6da; box-shadow: 0 0 0 16000px rgb(15 24 30 / 30%); }
+#tools { position: absolute; display: flex; align-items: center; gap: 8px; top: 18px; left: 50%; transform: translateX(-50%); max-width: 95vw; padding: 8px 12px; background: #17252b; border: 1px solid #65767b; border-radius: 6px; cursor: default; }
+#tools[hidden], [hidden] { display: none !important; }
+button { border: 1px solid #63817e; border-radius: 4px; background: #284641; color: white; font: inherit; padding: 5px 10px; white-space: nowrap; cursor: pointer; }
+button:focus-visible { outline: 2px solid #b5f5e8; }
+body.control {background: #17252b;}
+.control #tools {inset: 0; max-width: none; transform: none; justify-content: space-evenly; border: none; border-radius: 0; padding: 4px;}
+.control #instruction {font-variant-numeric: tabular-nums; white-space: nowrap;}
+.control #instruction::before {content: ''; display: inline-block; border-radius: 50%; background: #f26a66; width: 8px; height: 8px; margin-right: 6px;}
+.control button, #start {background: #733a3c;}

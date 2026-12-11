@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/kdydesign/work-rail/stargazers"><img src="docs/readme/badge-star.svg" alt="GitHub stars"></a>
   <a href="https://github.com/kdydesign/work-rail/releases"><img src="docs/readme/badge-platform.svg" alt="Windows 11 x64 · macOS arm64"></a>
-  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.1.0"></a>
+  <a href="package.json"><img src="docs/readme/badge-version.svg" alt="WorkRail 2.2.0"></a>
   <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Apache-2.0"></a>
   <a href="https://github.com/kdydesign/work-rail/actions/workflows/app.yml"><img src="https://github.com/kdydesign/work-rail/actions/workflows/app.yml/badge.svg?branch=main" alt="Application CI"></a>
 </p>
@@ -27,7 +27,7 @@
 
 | メニュー | できること |
 | --- | --- |
-| **Home** | 日付の横の「ウィジェットを編集」で、よく使う予定やリクエスト、サーバーを選びます。タイトルをドラッグすると移動し、右下の角をドラッグするとサイズを変更できます。 |
+| **Home** | **範囲キャプチャ**で操作を録画したり、スクリーンショットを撮ったりできます。 日付の横の「ウィジェットを編集」で、よく使う予定やリクエスト、サーバーを選びます。タイトルをドラッグすると移動し、右下の角をドラッグするとサイズを変更できます。 |
 | **PlanRail** | 設計・開発・QA の日程をガントチャートやカレンダーで管理し、選んだプロジェクトを承認済みのメンバーと共有できます。 |
 | **NodeRail** | Windows の nvm-windows、WSL2 の nodenv、Apple Silicon の nvm・nodenv で Node.js を管理できます。 |
 | **TermRail** | 開いている SSH タブを別のターミナルの端にドラッグすると、2 つのセッションを並べて表示できます。レイアウトを保存すれば、同じサーバーの組み合わせを再び開けます。 |

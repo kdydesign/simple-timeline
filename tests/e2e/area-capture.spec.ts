@@ -1,0 +1,108 @@
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Page } from 'playwright'
+import { expect, test } from './fixture'
+
+test.use({ initialTool: 'home' })
+
+function captureWidget(page: Page) {
+  return page.locator('.home-tile[data-widget="capture"]')
+}
+
+async function widgetBounds(page: Page, id: string) {
+  return page.locator(`.home-tile[data-widget="${id}"]`).evaluate(element => {
+    const { left, right, top, bottom } = element.getBoundingClientRect()
+    return { left, right, top, bottom }
+  })
+}
+
+test('aligns capture and FileRail with the summary cards at each Home breakpoint', async ({ desktop: { page } }) => {
+  const capture = captureWidget(page)
+  await expect(capture.getByRole('button', { name: '영역 녹화', exact: true })).toBeVisible()
+  await expect(capture.getByRole('button', { name: '스크린샷', exact: true })).toBeVisible()
+
+  await page.setViewportSize({ width: 1850, height: 1000 })
+  await expect(capture.getByRole('button', { name: '캡처 설정', exact: true })).toBeEnabled()
+  await mkdir('artifacts/help-assets', { recursive: true })
+  await capture.getByRole('region', { name: '영역 캡처' }).screenshot({ path: 'artifacts/help-assets/home-area-capture.png' })
+
+  await page.setViewportSize({ width: 1160, height: 900 })
+  const [record, file, status, node, post] = await Promise.all(
+    ['capture', 'file', 'sharing', 'node', 'post'].map(id => widgetBounds(page, id)),
+  )
+  expect(record.left).toBeCloseTo(status.left, 0)
+  expect(record.right).toBeCloseTo(status.right, 0)
+  expect(file.left).toBeCloseTo(node.left, 0)
+  expect(file.right).toBeCloseTo(post.right, 0)
+  expect(record.top).toBeCloseTo(file.top, 0)
+  expect(record.top).toBeGreaterThanOrEqual(status.bottom)
+
+  for (const width of [1159, 620]) {
+    await page.setViewportSize({ width, height: 900 })
+    const [left, right] = await Promise.all(['capture', 'file'].map(id => widgetBounds(page, id)))
+    expect(left.top).toBeCloseTo(right.top, 0)
+    expect(left.right).toBeLessThan(right.left)
+    expect(left.right - left.left).toBeCloseTo(right.right - right.left, 0)
+  }
+
+  await page.setViewportSize({ width: 619, height: 900 })
+  const [top, bottom] = await Promise.all(['capture', 'file'].map(id => widgetBounds(page, id)))
+  expect(top.left).toBeCloseTo(bottom.left, 0)
+  expect(top.right).toBeCloseTo(bottom.right, 0)
+  expect(bottom.top).toBeGreaterThanOrEqual(top.bottom)
+})
+
+test('discards unconfirmed capture settings and restores the saved folder, format and quality on restart', async ({ desktop }) => {
+  async function openSettings() {
+    await captureWidget(desktop.page).getByRole('button', { name: '캡처 설정', exact: true }).click()
+    return desktop.page.getByRole('dialog', { name: '캡처 설정', exact: true })
+  }
+
+  const folder = join(desktop.profile, 'Screenshots')
+  await mkdir(folder)
+  const pictures = await desktop.app.evaluate(({ app, dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    return app.getPath('pictures')
+  }, folder)
+
+  const draft = await openSettings()
+  await expect(draft.getByText(join(pictures, 'Screenshots'), { exact: true })).toBeVisible()
+  await draft.getByRole('button', { name: '폴더 선택', exact: true }).click()
+  await expect(draft.getByText(folder, { exact: true })).toBeVisible()
+  await draft.getByRole('radio', { name: 'GIF', exact: true }).click()
+  await draft.getByRole('button', { name: '취소', exact: true }).click()
+
+  const settings = await openSettings()
+  await expect(settings.getByText(join(pictures, 'Screenshots'), { exact: true })).toBeVisible()
+  await expect(settings.getByRole('radio', { name: 'MP4', exact: true })).toBeChecked()
+  await settings.getByRole('button', { name: '폴더 선택', exact: true }).click()
+  await expect(settings.getByText(folder, { exact: true })).toBeVisible()
+  await settings.getByRole('radio', { name: 'GIF', exact: true }).click()
+  await expect(settings.getByRole('radio', { name: 'GIF', exact: true })).toBeChecked()
+  await settings.getByRole('radio', { name: '표준', exact: true }).click()
+  await expect(settings.getByRole('radio', { name: '표준', exact: true })).toBeChecked()
+  await settings.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(settings).toBeHidden()
+
+  await desktop.restart()
+  const persisted = await openSettings()
+  await expect(persisted.getByText(folder, { exact: true })).toBeVisible()
+  await expect(persisted.getByRole('radio', { name: 'GIF', exact: true })).toBeChecked()
+  await expect(persisted.getByRole('radio', { name: '표준', exact: true })).toBeChecked()
+})
+
+test('cancels a Home screenshot from the selector and releases the shared capture session', async ({ desktop }) => {
+  const { app, page } = desktop
+  await captureWidget(page).getByRole('button', { name: '스크린샷', exact: true }).click()
+  const selector = () => app.windows().find(window => new URL(window.url()).pathname.endsWith('/area-capture.html'))
+  await expect.poll(() => Boolean(selector())).toBe(true)
+  const overlay = selector()!
+  await expect(overlay.locator('body.select #cancel')).toBeVisible()
+  // Escape destroys the selector on keydown, before Playwright can send keyup.
+  await Promise.all([overlay.waitForEvent('close'), overlay.keyboard.down('Escape')])
+  await expect.poll(() => page.evaluate(async () => {
+    const state = await window.workrailAreaCapture!.read()
+    return { phase: state.phase, result: state.result }
+  })).toEqual({ phase: 'idle', result: null })
+  await expect(captureWidget(page).getByRole('button', { name: '영역 녹화', exact: true })).toBeEnabled()
+})
