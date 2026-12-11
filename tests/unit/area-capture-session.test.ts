@@ -142,6 +142,7 @@ it.each(['record','screenshot'] as const)('cancels %s while the capture worker a
   session.dispatch(action)
   selection.resolve(1)
   await waiting.promise
+  if (action === 'record') expect(session.read()).toMatchObject({phase:'preparing', startedAt:null})
   const drain = session.shutdown()
   expect(workerSignal?.aborted).toBe(true)
   await drain

@@ -20,7 +20,7 @@ function Elapsed({start}: {start:number}) {
 function CaptureStatus({state}: {state:CaptureSnapshot}) {
   const {result, phase} = state
   if (phase !== 'idle') {
-    const label = phase === 'saving' ? tr('저장 중…') : phase === 'selecting' ? tr('영역 선택 중…') : tr('녹화 중')
+    const label = {saving:tr('저장 중…'), selecting:tr('영역 선택 중…'), preparing:tr('녹화 준비 중'), recording:tr('녹화 중')}[phase]
     return <div className="capture-result"><span role="status">{label}</span>{phase === 'recording' && state.startedAt !== null &&
       <> · <Elapsed start={state.startedAt}/></>}</div>
   }

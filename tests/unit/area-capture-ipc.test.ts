@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, expect, it, vi} from 'vitest'
 import type {BrowserWindow} from 'electron'
 const adapters = vi.hoisted(() => ({
-  handle:vi.fn(), removeHandler:vi.fn(), showOpenDialog:vi.fn(), openPath:vi.fn(),
+  prepare:vi.fn(), handle:vi.fn(), removeHandler:vi.fn(), showOpenDialog:vi.fn(), openPath:vi.fn(),
   globalShortcut:{register:vi.fn((key:string) => key !== 'Alt+G'), unregister:vi.fn()},
 }))
 vi.mock('electron', () => ({
@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
   dialog:{showOpenDialog:adapters.showOpenDialog}, shell:{openPath:adapters.openPath},
   globalShortcut:adapters.globalShortcut, clipboard:{}, ClipboardItem:class {},
 }))
-vi.mock('../../src/main/area-capture/engine', () => ({AreaCaptureEngine:class { discardStandby() {} }}))
+vi.mock('../../src/main/area-capture/engine', () => ({AreaCaptureEngine:class { prepare = adapters.prepare; discardStandby() {} }}))
 import {registerAreaCapture} from '../../src/main/area-capture/controller'
 const url = 'file:///app/index.html'
 const frame = {url}
@@ -29,6 +29,14 @@ beforeEach(() => {
   invoke = (...args) => handler({sender,senderFrame:frame},...args)
 })
 afterEach(async () => {await control.shutdown(); rmSync(profile,{force:true,recursive:true}); vi.clearAllMocks()})
+
+it('allows startup to prepare an idle selector before Home hover or a global shortcut', async () => {
+  control.prepare()
+  expect(adapters.prepare).toHaveBeenCalledOnce()
+  await control.shutdown()
+  control.prepare()
+  expect(adapters.prepare).toHaveBeenCalledOnce()
+})
 
 it('accepts only main-frame capture IPC and native-selected directories', async () => {
   const handler = adapters.handle.mock.lastCall![1]

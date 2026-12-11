@@ -44,6 +44,29 @@ export function recordingOutline(region: DisplayRegion) {
   ].filter(strip => contains(region.displayBounds, strip))
 }
 
+interface OutlineWindow {
+  bounds: CaptureRect
+  shape?: CaptureRect[]
+}
+
+export function recordingOutlineWindows(region: DisplayRegion, shaped: boolean): OutlineWindow[] {
+  const edges = recordingOutline(region)
+  if (!shaped || !edges.length) return edges.map(bounds => ({bounds}))
+
+  // Windows may enlarge a three-DIP native window. Give it a normal-sized host
+  // and clip drawing to the exterior edge pixels before the window is shown.
+  const display = region.displayBounds
+  const left = Math.min(...edges.map(edge => edge.x))
+  const top = Math.min(...edges.map(edge => edge.y))
+  const right = Math.max(...edges.map(edge => edge.x + edge.width))
+  const bottom = Math.max(...edges.map(edge => edge.y + edge.height))
+  const width = Math.min(display.width, Math.max(160, right - left))
+  const height = Math.min(display.height, Math.max(96, bottom - top))
+  const x = Math.min(left, display.x + display.width - width)
+  const y = Math.min(top, display.y + display.height - height)
+  return [{bounds:{x, y, width, height}, shape:edges.map(edge => ({...edge, x:edge.x - x, y:edge.y - y}))}]
+}
+
 export function outsideRecording(region: DisplayRegion, bounds: CaptureRect) {
   const r = absoluteRegion(region)
   return bounds.x + bounds.width + gap <= r.x || bounds.x >= r.x + r.width + gap ||

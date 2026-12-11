@@ -15,14 +15,22 @@ export interface CaptureEncoding {
   preset: 'small' | 'standard'
   includeCursor: boolean
 }
+export interface SelectorView {
+  view: 'select'
+  locale: string
+  action: 'record' | 'screenshot'
+  previous?: CaptureRect
+  revision: number
+}
 export type CaptureView =
-  | { view: 'select'; locale: string; action: 'record' | 'screenshot'; previous?: CaptureRect }
+  | SelectorView
   | { view: 'control'; locale: string; startedAt: number | null }
   | { view: 'worker'; region: CaptureRegion; encoding: CaptureEncoding; action: 'record' | 'screenshot' }
 
 export interface CaptureEngineBridge {
-  ready(): Promise<void>
-  config(): Promise<CaptureView>
+  ready(revision: number): Promise<void>
+  onSelectorChange(callback: (config: SelectorView) => void): () => void
+  config(): Promise<CaptureView | undefined>
   choose(rect: CaptureRect | null): Promise<void>
   onStarted(callback: (startedAt: number) => void): () => void
   stop(): Promise<void>

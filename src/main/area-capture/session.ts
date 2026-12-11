@@ -83,6 +83,7 @@ export class CaptureSession<Region> {
 
   private async record(region: Region, settings: CaptureSettings, controller: AbortController): Promise<CaptureResult> {
     const signal = controller.signal
+    this.set({...this.state, phase:'preparing'})
     const output = await openCaptureOutput(settings.folder, settings.format)
     let resolveStop!: () => void
     const stopped = new Promise<void>(resolve => { resolveStop = resolve })
@@ -116,7 +117,7 @@ export class CaptureSession<Region> {
     this.closing = true
     if (this.state.phase === 'recording') this.requestStop?.()
     // PNG publication already holding native bytes drains independently of the worker signal.
-    if (this.state.phase === 'selecting' || this.state.action === 'screenshot') this.active?.abort()
+    if (this.state.phase === 'selecting' || this.state.phase === 'preparing' || this.state.action === 'screenshot') this.active?.abort()
     await this.operation
   }
 }

@@ -117,6 +117,7 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
       encodedMs += delay
       return delay
     }
+    let encoderStarted: Promise<void> | undefined
     if (gif) {
       await bridge.chunk(gifHeader(canvas.width, canvas.height))
       previous = context.getImageData(0, 0, canvas.width, canvas.height).data
@@ -137,8 +138,10 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
       }
       stopped = new Promise<void>(resolve => { recorder!.onstop = () => resolve() })
       recorder.onerror = fail
+      encoderStarted = new Promise<void>(resolve => { recorder!.onstart = () => resolve() })
       recorder.start(1000)
-      await sample()
+      // Deliver the already cropped first frame to the canvas stream, including on a stationary desktop.
+      context.drawImage(canvas, 0, 0)
     }
     recordingLoop = (async () => {
       while (running) {
@@ -163,6 +166,7 @@ export function createWorker(config: WorkerConfig, bridge: CaptureEngineBridge) 
         await bridge.chunk(Uint8Array.of(0x3b))
       }
     })().catch(fail)
+    await encoderStarted
   }
   async function stop() {
     stoppedAt = performance.now()

@@ -43,5 +43,5 @@ test('opens independent offline release notes and help, restores reading in a ne
  const afterNativeClose=await nativeReopen
  await expect(afterNativeClose.getByRole('heading',{name:'Planrail 0.8.3',exact:true})).toBeVisible()
  await expect.poll(()=>afterNativeClose.locator('main').evaluate(e=>e.scrollTop)).toBe(160)
- expect(d.app.windows().length).toBe(3);await expect(p.getByLabel('프로젝트 이름',{exact:true})).toHaveValue('입력 유지');
+ expect(d.app.windows().filter(w=>w.url().endsWith('/release-notes.html'))).toEqual([afterNativeClose]);await expect(p.getByLabel('프로젝트 이름',{exact:true})).toHaveValue('입력 유지');
 })

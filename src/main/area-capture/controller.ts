@@ -45,10 +45,13 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
     if (!disposed && !window.isDestroyed() && !window.webContents.isDestroyed() && window.webContents.getURL() === url)
       window.webContents.send(captureChanged, snapshot())
   }
+  function prepare() {
+    if (!disposed && !blocked() && session.read().phase === 'idle') engine.prepare()
+  }
   function stateChanged() {
     if (session.read().phase === 'idle') {
       engine.clearIndicators()
-      if (!disposed) engine.prepare()
+      prepare()
     }
     if (!disposed) onState?.(session.read())
     publish()
@@ -84,7 +87,7 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
     if (command === 'read' && !args.length) return snapshot()
     if (blocked()) throw new Error('Capture unavailable')
     if (command === 'prepare' && !args.length) {
-      if (session.read().phase === 'idle') engine.prepare()
+      prepare()
       return
     }
     if (command === 'dispatch' && args.length === 1 && (args[0] === 'record' || args[0] === 'screenshot'))
@@ -114,7 +117,7 @@ export function registerAreaCapture({window, url, profile, blocked, onState}: Ca
   })
 
   return {
-    dispatch,
+    dispatch, prepare,
     async shutdown() {
       if (!disposed) {
         disposed = true

@@ -17,7 +17,7 @@ export interface CaptureResult {
   error: string | null
 }
 export interface CaptureState {
-  phase: 'idle' | 'selecting' | 'recording' | 'saving'
+  phase: 'idle' | 'selecting' | 'preparing' | 'recording' | 'saving'
   action: CaptureAction | null
   startedAt: number | null
   result: CaptureResult | null

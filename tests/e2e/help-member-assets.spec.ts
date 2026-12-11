@@ -22,7 +22,10 @@ test('captures authenticated member toolbar without network addresses or credent
   await mkdir('artifacts/help-assets',{recursive:true})
   await member.page.screenshot({path:'artifacts/help-assets/member-toolbar.png'})
   // The PlanRail entry starts at its first article and keeps the member articles available.
-  await member.page.getByRole('button',{name:'도움말',exact:true}).click();await expect.poll(()=>member.app.windows().length).toBe(2);const help=member.app.windows().find(p=>p!==member.page)!
+  await member.page.getByRole('button',{name:'도움말',exact:true}).click()
+  const helpPages=()=>member.app.windows().filter(p=>p.url().endsWith('/help.html'))
+  await expect.poll(()=>helpPages().length).toBe(1)
+  const help=helpPages()[0]
   await expect(help.getByRole('heading',{name:'PlanRail 시작하기'})).toBeVisible()
   await help.getByRole('navigation').getByRole('button',{name:'호스트 연결하기',exact:true}).click()
   await expect(help.getByRole('heading',{name:'호스트 연결하기'})).toBeVisible()

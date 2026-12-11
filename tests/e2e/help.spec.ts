@@ -1,18 +1,19 @@
 import {test,expect} from './fixture'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
+const helpPages = (d:import('./fixture').Desktop) => d.app.windows().filter(p => p.url().endsWith('/help.html'))
 async function openHelp(d:import('./fixture').Desktop){
  await d.page.evaluate(()=>window.timelineWindow!.command('help'));
- await expect.poll(()=>d.app.windows().length).toBe(2);
- return d.app.windows().find(p=>p!==d.page)!
+ await expect.poll(()=>helpPages(d).length).toBe(1)
+ return helpPages(d)[0]
 }
 test.use({seed:'hotfix',fault:'close-denied'})
 test('opens contextual help through the title bar, F1 and settings, and reports the local runtime',async({desktop:d},info)=>{
  const p=d.page,dock=p.getByRole('navigation',{name:'WorkRail 도구'})
  const help=p.getByRole('button',{name:'도움말',exact:true})
  await help.click()
- await expect.poll(()=>d.app.windows().length).toBe(2)
- const h=d.app.windows().find(w=>w!==p)!
+ await expect.poll(()=>helpPages(d).length).toBe(1)
+ const h=helpPages(d)[0]
  await expect(h.getByRole('heading',{name:'PlanRail 시작하기',exact:true})).toBeVisible()
  expect(await p.evaluate(()=>window.timelineWindow!.command('help','../../outside' as never))).toEqual({ok:false})
  await p.bringToFront()
@@ -67,7 +68,7 @@ test('opens contextual help through the title bar, F1 and settings, and reports 
  await help.click()
  await expect(h.getByRole('heading',{name:'WorkRail 홈과 도구 전환',exact:true})).toBeVisible()
  await expect(h.getByRole('searchbox')).toHaveValue('')
- expect(d.app.windows()).toHaveLength(2)
+ expect(helpPages(d)).toHaveLength(1)
 })
 test('offline help isolates capabilities, remembers reading and follows tray without changing drafts',async({desktop:d},info)=>{
  const p=d.page
@@ -79,7 +80,7 @@ test('offline help isolates capabilities, remembers reading and follows tray wit
  expect(await h.evaluate(()=>window.planrailHelp!.command('deleteProject' as never))).toEqual({ok:false})
  await expect.poll(async()=>{try{return JSON.parse(await readFile(join(d.profile,'help-latest.json'),'utf8')).requests[0]?.readyMs}catch{return undefined}}).toBeDefined()
  await p.evaluate(()=>window.timelineWindow!.command('help'))
- expect(await d.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length)).toBe(2)
+ expect(helpPages(d)).toHaveLength(1)
  await h.getByRole('button',{name:'참여자 등록과 승인',exact:true}).click()
  const image=h.getByRole('button',{name:/화면 확대:/});await expect(image.locator('img')).toHaveJSProperty('complete',true)
  expect(await image.locator('img').evaluate((e:HTMLImageElement)=>e.naturalWidth)).toBeGreaterThan(0)
@@ -89,10 +90,11 @@ test('offline help isolates capabilities, remembers reading and follows tray wit
  await p.evaluate(()=>window.timelineWindow!.command('close'))
  await expect.poll(()=>d.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().every(w=>!w.isVisible()))).toBe(true)
  await d.app.evaluate(()=> (globalThis as any).desktopController.show())
- await expect.poll(()=>d.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().every(w=>w.isVisible()))).toBe(true)
+ await expect.poll(()=>d.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().filter(w=>w.isVisible())
+   .map(w => new URL(w.webContents.getURL()).pathname.split('/').pop()).sort())).toEqual(['help.html','index.html'])
  await expect(p.getByLabel('프로젝트 이름',{exact:true})).toHaveValue('도움말 중 보존할 입력')
  // Help X hides the reusable window but must not revive it with the main window.
- await h.getByRole('button',{name:'도움말 닫기'}).click();expect(d.app.windows().length).toBe(2)
+ await h.getByRole('button',{name:'도움말 닫기'}).click();expect(helpPages(d)).toHaveLength(1)
  await p.evaluate(()=>window.timelineWindow!.command('close'));await d.app.evaluate(()=>(globalThis as any).desktopController.show())
  await expect.poll(()=>d.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().filter(w=>w.isVisible()).length)).toBe(1)
  expect(await openHelp(d)).toBe(h)

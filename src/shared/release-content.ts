@@ -13,6 +13,15 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '2.2.1',
+    summary: '영역 녹화 선택과 녹화 시작 응답 개선',
+    menus: {
+      home: [
+        {type:'Perf',text:'영역 녹화를 누르거나 단축키를 사용할 때 선택 도구가 더 빨리 열립니다. 녹화를 준비하는 동안에도 선택한 범위를 확인할 수 있고, 실제 녹화가 시작되면 경과 시간이 표시됩니다.'},
+      ],
+    },
+  },
+  {
     version: '2.2.0',
     summary: 'Home에서 영역 녹화와 스크린샷 촬영',
     menus: {

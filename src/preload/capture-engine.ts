@@ -1,9 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { CaptureEngineBridge } from '../shared/capture-engine'
+import type { CaptureEngineBridge, SelectorView } from '../shared/capture-engine'
 
 // Each channel has a handler only on the specific window performing that operation.
 const bridge: CaptureEngineBridge = {
-  ready: () => ipcRenderer.invoke('capture:ready'),
+  ready: revision => ipcRenderer.invoke('capture:ready', revision),
+  onSelectorChange(callback) {
+    const listener = (_event: Electron.IpcRendererEvent, config: SelectorView) => callback(config)
+    ipcRenderer.on('capture:selector-changed', listener)
+    return () => { ipcRenderer.removeListener('capture:selector-changed', listener) }
+  },
   config: () => ipcRenderer.invoke('capture:config'),
   choose: rect => ipcRenderer.invoke('capture:choose', rect),
   onStarted(callback) {

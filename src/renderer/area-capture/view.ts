@@ -29,7 +29,16 @@ function draw(rect: CaptureRect) {
   Object.assign(selection.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.width + 'px', height: rect.height + 'px' })
 }
 
+let selectorInput: AbortController | undefined
+let renderedRevision = 0
+
 function showSelector(config: Extract<CaptureView, { view: 'select' }>, strings: typeof viewLabels.en) {
+  selectorInput?.abort()
+  selectorInput = new AbortController()
+  selection.replaceChildren()
+  selection.hidden = true
+  selection.classList.remove('adjustable')
+  instruction.hidden = false
   const recording = config.action === 'record'
   mode.textContent = recording ? strings.record : strings.screenshot
   instruction.textContent = recording ? strings.select : strings.snap
@@ -47,6 +56,14 @@ function showSelector(config: Extract<CaptureView, { view: 'select' }>, strings:
   const choose = (rect: CaptureRect | null) => {
     if (submitted) return
     submitted = true
+    if (recording && rect) {
+      mode.textContent = strings.preparing
+      instruction.hidden = true
+      start.hidden = true
+      reuse.hidden = true
+      cancel.hidden = true
+      selection.classList.remove('adjustable')
+    }
     void bridge.choose(rect)
   }
   const updateSelection = (rect?: CaptureRect) => {
@@ -72,7 +89,7 @@ function showSelector(config: Extract<CaptureView, { view: 'select' }>, strings:
       event.preventDefault()
       choose(selected)
     }
-  })
+  }, {signal:selectorInput.signal})
 
   if (recording) {
     resizeHandles.forEach((handle, index) => {
@@ -135,13 +152,17 @@ async function showView(config: CaptureView) {
     window.captureWorker = createWorker(config, bridge)
     return
   }
+  if (config.view === 'select') {
+    if (config.revision <= renderedRevision) return
+    renderedRevision = config.revision
+  }
   const strings = viewLabels[config.locale as keyof typeof viewLabels] ?? viewLabels.en
   document.documentElement.lang = config.locale
   document.body.className = config.view
   tools.hidden = false
   if (config.view === 'select') {
     showSelector(config, strings)
-    await bridge.ready()
+    await bridge.ready(config.revision)
     return
   }
 
@@ -173,6 +194,8 @@ async function showView(config: CaptureView) {
   window.addEventListener('pagehide', () => clearInterval(timer), { once: true })
 }
 
-export const captureViewReady = bridge.config().then(showView)
+const stopSelectorUpdates = bridge.onSelectorChange(config => { void showView(config) })
+window.addEventListener('pagehide', () => { stopSelectorUpdates(); selectorInput?.abort() }, {once:true})
+export const captureViewReady = bridge.config().then(config => config && showView(config))
 // Main waits for the exact document's initialization before dispatching a user-activated capture.
 Object.assign(window, { captureViewReady })

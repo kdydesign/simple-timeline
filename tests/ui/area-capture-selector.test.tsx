@@ -6,7 +6,8 @@ import page from '../../src/renderer/area-capture.html?raw'
 async function openView(config: CaptureView) {
   document.body.innerHTML = new DOMParser().parseFromString(page, 'text/html').body.innerHTML
   const onStarted = vi.fn((_receive: (time: number) => void) => () => {})
-  const bridge = { config: async () => config, choose: vi.fn(), ready: vi.fn(), stop: vi.fn(), onStarted }
+  const onSelectorChange = vi.fn((_receive: (view: Extract<CaptureView, {view:'select'}>) => void) => () => {})
+  const bridge = { onSelectorChange, config: async () => config, choose: vi.fn(), ready: vi.fn(), stop: vi.fn(), onStarted }
   vi.stubGlobal('captureEngine', bridge)
   vi.resetModules()
   const { captureViewReady } = await import('../../src/renderer/area-capture/view')
@@ -26,7 +27,7 @@ const point = (x: number, y: number, id = 1) => ({
 })
 
 it('keeps the recording area editable after release, ignores unrelated pointers and restores a cancelled resize', async () => {
-  const bridge = await openView({ view: 'select', action: 'record', locale: 'ko' })
+  const bridge = await openView({ view: 'select', action: 'record', locale: 'ko', revision:1 })
   const start = screen.getByRole('button', { name: '녹화 시작' })
   expect(bridge.ready).toHaveBeenCalledOnce()
   expect(start).toBeDisabled()
@@ -47,10 +48,12 @@ it('keeps the recording area editable after release, ignores unrelated pointers 
   fireEvent.keyDown(east, { key: 'ArrowRight' })
   fireEvent.keyDown(east, { key: 'Enter' })
   expect(bridge.choose.mock.calls).toEqual([[{ x: 100, y: 80, width: 121, height: 100 }]])
+  expect(screen.getByText('녹화 준비 중')).toBeVisible()
+  expect(selection).toBeVisible()
 })
 
 it('submits a screenshot on release and reuses a previous screenshot area immediately', async () => {
-  const config = { view: 'select', action: 'screenshot', locale: 'ko' } as const
+  const config = { view: 'select', action: 'screenshot', locale: 'ko', revision:1 } as const
   const bridge = await openView(config)
   expect(document.querySelector('.handle')).toBeNull()
   fireEvent.pointerDown(document.body, point(90, 60))
@@ -60,6 +63,20 @@ it('submits a screenshot on release and reuses a previous screenshot area immedi
   const reuse = await openView({ ...config, previous: rect })
   fireEvent.click(screen.getByRole('button', { name: '이전 영역' }))
   expect(reuse.choose.mock.calls).toEqual([[rect]])
+})
+
+it('replaces the prepared recording handlers and ignores a late older configuration', async () => {
+  const bridge = await openView({view:'select', action:'record', locale:'ko', revision:1})
+  const receive = bridge.onSelectorChange.mock.calls[0][0]
+  const rect = {x:75, y:80, width:195, height:110}
+  receive({view:'select', action:'screenshot', locale:'en', previous:rect, revision:2})
+  receive({view:'select', action:'record', locale:'ko', revision:1})
+  expect(document.querySelector('.handle')).toBeNull()
+  expect(document.documentElement.lang).toBe('en')
+  fireEvent.click(document.querySelector('#reuse')!)
+  fireEvent.keyDown(window, {key:'Escape'})
+  expect(bridge.choose.mock.calls).toEqual([[rect]])
+  expect(bridge.ready.mock.calls).toEqual([[1], [2]])
 })
 
 it('retains the toolbar through preparation and starts timing on encoder confirmation', async () => {

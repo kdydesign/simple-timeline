@@ -390,7 +390,17 @@ export async function bootstrap(options: BootstrapOptions = {}) {
         else if (performance.now() >= deadline) resolve(false);
         else setTimeout(check, 20);
       }; check();
-    })`).then(ready => { if (ready) { startup.mark('ui-ready');uiReady=true;const idleHelp=setTimeout(()=>{try{help?.prepare()}catch{/* Explicit help opening can retry after a failed prewarm. */}},1000);idleHelp.unref();if(storage.state==='ready')void updates?.confirmHealthyStartup() } }).catch(() => {})
+    })`).then(ready => {
+      if (!ready) return
+      startup.mark('ui-ready')
+      uiReady = true
+      capture?.prepare()
+      const idleHelp = setTimeout(() => {
+        try { help?.prepare() } catch { /* Explicit help opening can retry after a failed prewarm. */ }
+      }, 1000)
+      idleHelp.unref()
+      if (storage.state === 'ready') void updates?.confirmHealthyStartup()
+    }).catch(() => {})
   })
   if (storage.state === 'blocked') {
     if (options.notifyBlocked) options.notifyBlocked(storage)

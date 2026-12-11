@@ -1,4 +1,12 @@
 {
+  "2.2.1": {
+    "summary": "Faster area selection and recording startup",
+    "menus": {
+      "home": [
+        "The area selector opens sooner from Home or a shortcut. The outline stays visible while recording is being prepared, and the timer starts when recording begins."
+      ]
+    }
+  },
   "2.2.0": {
     "summary": "Area recording and screenshots from Home",
     "menus": {

@@ -142,10 +142,16 @@ test('aligns shortcuts and fits screenshot choices in all four languages', async
 
 test('cancels a Home screenshot from the selector and releases the shared capture session', async ({ desktop }) => {
   const { app, page } = desktop
-  await captureWidget(page).getByRole('button', { name: '스크린샷', exact: true }).click()
-  const selector = () => app.windows().find(window => new URL(window.url()).pathname.endsWith('/area-capture.html'))
+  const selector = () => app.windows().find(window => window.url().endsWith('/area-capture.html'))
   await expect.poll(() => Boolean(selector())).toBe(true)
   const overlay = selector()!
+  const selectorVisible = () => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()
+    .find(win => win.webContents.getURL().endsWith('/area-capture.html'))?.isVisible())
+  await expect(overlay.locator('body.select #start')).toHaveText('녹화 시작')
+  expect(await selectorVisible()).toBe(false)
+  await captureWidget(page).getByRole('button', { name: '스크린샷', exact: true }).click()
+  await expect.poll(selectorVisible).toBe(true)
+  await expect(overlay.locator('#start')).toBeHidden()
   await expect(overlay.locator('body.select #cancel')).toBeVisible()
   // Escape destroys the selector on keydown, before Playwright can send keyup.
   await Promise.all([overlay.waitForEvent('close'), overlay.keyboard.down('Escape')])

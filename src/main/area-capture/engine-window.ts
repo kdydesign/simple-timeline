@@ -13,9 +13,9 @@ export function denyCapturePermissions() {
   ses.setPermissionCheckHandler(() => false)
   ses.setPermissionRequestHandler((_contents, _name, respond) => respond(false))
 }
-type SelectorView = Extract<CaptureView, {view:'select'}>
-export function makeWindow(options: EngineOptions, config: CaptureView | (() => Promise<SelectorView | undefined>), bounds?: CaptureRect) {
-  const view = typeof config === 'function' ? 'select' : config.view
+export function makeWindow(options: EngineOptions, config: CaptureView | (() => Promise<CaptureView | undefined>),
+  bounds?: CaptureRect, deferredView: 'select' | 'worker' = 'select') {
+  const view = typeof config === 'function' ? deferredView : config.view
   const worker = view === 'worker'
   const win = new BrowserWindow({
     ...(bounds ?? {width:2, height:2}), frame:false, show:false,
@@ -123,19 +123,28 @@ export function authorizeWorker(win: BrowserWindow, options: EngineOptions, regi
 }
 
 // Native strips do not allocate renderers or intercept clicks on the underlying application.
-export function outlineWindow(bounds: CaptureRect) {
+export const useShapedOutline = process.platform === 'win32'
+export function outlineWindow(bounds: CaptureRect, shape?: CaptureRect[]) {
   const color = '#ff5364'
   const win = new BaseWindow({...bounds, frame:false, show:false, hasShadow:false, roundedCorners:false,
     backgroundColor:color, focusable:false, resizable:false, movable:false, skipTaskbar:true,
     minimizable:false, maximizable:false, fullscreenable:false, enableLargerThanScreen:true,
     ...(process.platform === 'darwin' ? {type:'panel' as const} : {})})
-  win.contentView.setBackgroundColor(color)
-  win.setMenu(null)
-  win.setIgnoreMouseEvents(true)
-  win.setAlwaysOnTop(true, 'screen-saver')
-  win.setVisibleOnAllWorkspaces(true, {visibleOnFullScreen:true, skipTransformProcessType:true})
-  win.setContentProtection(true)
-  return win
+  try {
+    if (shape) win.setShape(shape)
+    win.contentView.setBackgroundColor(color)
+    win.setMenu(null)
+    win.setIgnoreMouseEvents(true)
+    win.setAlwaysOnTop(true, 'screen-saver')
+    win.setVisibleOnAllWorkspaces(true, {visibleOnFullScreen:true, skipTransformProcessType:true})
+    // Only the shaped edge pixels exist on screen. Excluding the entire
+    // bounding window could black out its transparent center on capture backends.
+    if (!shape) win.setContentProtection(true)
+    return win
+  } catch (error) {
+    win.destroy()
+    throw error
+  }
 }
 
 export function showAtBounds(win: BaseWindow, bounds: CaptureRect, onDisplaced: () => void, safeBounds: (actual: CaptureRect) => boolean) {
@@ -152,9 +161,12 @@ export function showAtBounds(win: BaseWindow, bounds: CaptureRect, onDisplaced: 
   }
   win.setBounds(bounds)
   if (!positioned()) return false
+  win.showInactive()
+  if (!positioned()) {
+    win.hide()
+    return false
+  }
   win.on('move', guard)
   win.on('resize', guard)
-  win.showInactive()
-  guard()
   return true
 }
